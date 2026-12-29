@@ -1,4 +1,4 @@
-/* RIVALS ARENA v8.0 — static game data: 24 distinct maps (+ 구름 성채 · 벚꽃 정원 · 네온 시티), 48 weapons (+9 OP), skins, 7 rank tiers, difficulties, expanded avatar cosmetics */
+/* RIVALS ARENA v9.0 — static game data: 24 distinct maps (+ 구름 성채 · 벚꽃 정원 · 네온 시티), 48 weapons (+9 OP), skins, 7 rank tiers, difficulties, expanded avatar cosmetics */
 window.RA = window.RA || {};
 (function (RA) {
   'use strict';
@@ -2152,7 +2152,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '8.0';
+  RA.VERSION = '9.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2338,7 +2338,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '8.0';
+  RA.VERSION = '9.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {

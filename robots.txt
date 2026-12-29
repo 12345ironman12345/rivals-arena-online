@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://12345ironman12345.github.io/rivals-arena-online/sitemap.xml

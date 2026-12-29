@@ -1,4 +1,4 @@
-/* RIVALS ARENA v5.0 — static game data: 20 maps, 48 weapons (+9 OP), skins, ranks, difficulties */
+/* RIVALS ARENA v6.0 — static game data: 21 distinct, larger maps (MEGA UPDATE), 48 weapons (+9 OP), skins, ranks, difficulties */
 window.RA = window.RA || {};
 (function (RA) {
   'use strict';
@@ -8,2150 +8,1682 @@ window.RA = window.RA || {};
     return { x: x, z: z, w: w, d: d, h: h, y: y || 0, color: color, tile: tile || 0, uv: uv || 0.5, em: emis ? 1 : 0 };
   }
 
-  /* ============================== ARENA ============================== */
+  /* ============================== SHARED STRUCTURE HELPERS ============================== */
+  function bx(B, x, z, w, d, h, color, tile, y, uv, em) { B.push(b(x, z, w, d, h, color, tile, y, uv, em)); }
+
+  // Boundary shell: floor + 4 walls + wall caps + optional neon trim line
+  function shell(B, half, H, o) {
+    o = o || {};
+    var size = half * 2, t = o.th || 1.8;
+    var wT = o.wallTile == null ? 0 : o.wallTile;
+    var wUv = o.wallUv || 0.45;
+    bx(B, 0, 0, size, size, 0.2, o.floor, o.floorTile == null ? 7 : o.floorTile, -0.2, o.floorUv || 0.3);
+    bx(B, 0, -half, size + t, t, H, o.wall, wT, 0, wUv);
+    bx(B, 0, half, size + t, t, H, o.wall, wT, 0, wUv);
+    bx(B, -half, 0, t, size + t, H, o.wall, wT, 0, wUv);
+    bx(B, half, 0, t, size + t, H, o.wall, wT, 0, wUv);
+    var capC = o.cap || o.wall, capT = o.capTile == null ? 1 : o.capTile, ch = o.capH || 0.45;
+    var ct = t + 0.18;
+    bx(B, 0, -half, size + t + 0.12, ct, ch, capC, capT, H, 0.5);
+    bx(B, 0, half, size + t + 0.12, ct, ch, capC, capT, H, 0.5);
+    bx(B, -half, 0, ct, size + t + 0.12, ch, capC, capT, H, 0.5);
+    bx(B, half, 0, ct, size + t + 0.12, ch, capC, capT, H, 0.5);
+    if (o.trim) {
+      var ty = H - 1.0, tw = 0.24, inn = half - t / 2 - 0.08;
+      bx(B, 0, -inn, size - t - 0.4, tw, 0.3, o.trim, 6, ty, 0.5, 1);
+      bx(B, 0, inn, size - t - 0.4, tw, 0.3, o.trim, 6, ty, 0.5, 1);
+      bx(B, -inn, 0, tw, size - t - 0.4, 0.3, o.trim, 6, ty, 0.5, 1);
+      bx(B, inn, 0, tw, size - t - 0.4, 0.3, o.trim, 6, ty, 0.5, 1);
+    }
+  }
+
+  // Team spawns facing each other along X (blue at -x, red at +x)
+  function spawnsX(half, d, inset) {
+    d = d || 4.2; inset = inset || 4.2;
+    var x = half - inset;
+    return {
+      0: [{ x: -x, z: 0, yaw: Math.PI / 2 }, { x: -x, z: -d, yaw: Math.PI / 2 }, { x: -x, z: d, yaw: Math.PI / 2 }],
+      1: [{ x: x, z: 0, yaw: -Math.PI / 2 }, { x: x, z: -d, yaw: -Math.PI / 2 }, { x: x, z: d, yaw: -Math.PI / 2 }]
+    };
+  }
+  // Team spawns facing each other along Z (blue at -z looking +z, red at +z looking -z)
+  function spawnsZ(half, d, inset) {
+    d = d || 4.2; inset = inset || 4.2;
+    var z = half - inset;
+    return {
+      0: [{ x: 0, z: -z, yaw: Math.PI }, { x: -d, z: -z, yaw: Math.PI }, { x: d, z: -z, yaw: Math.PI }],
+      1: [{ x: 0, z: z, yaw: 0 }, { x: -d, z: z, yaw: 0 }, { x: d, z: z, yaw: 0 }]
+    };
+  }
+  function addPads(B, pads, baseCol) {
+    pads.forEach(function (p) {
+      bx(B, p.x, p.z, 2.4, 2.4, 0.14, baseCol || '#46587a', 1, 0, 0.7);
+      bx(B, p.x, p.z, 1.9, 1.9, 0.08, p.color || '#4fd8ff', 6, 0.14, 0.5, 1);
+    });
+  }
+  function pillar(B, x, z, w, h, col, tile, capCol, capH) {
+    bx(B, x, z, w, w, h, col, tile, 0, 0.6);
+    if (capCol) bx(B, x, z, w + 0.35, w + 0.35, capH || 0.3, capCol, 6, h, 0.5, 1);
+  }
+  function tower(B, x, z, w, h, col, tile, capCol, capH) {
+    bx(B, x, z, w, w, h, col, tile, 0, 0.5);
+    if (capCol) bx(B, x, z, w + 0.5, w + 0.5, capH || 0.45, capCol, 6, h, 0.5, 1);
+  }
+  // Arch: two posts + lintel. along = 'x' (posts separated along x) or 'z'
+  function arch(B, cx, cz, along, span, h, th, col, tile, capCol) {
+    var d = span / 2;
+    if (along === 'z') {
+      bx(B, cx, cz - d, th, th, h, col, tile, 0, 0.5);
+      bx(B, cx, cz + d, th, th, h, col, tile, 0, 0.5);
+      bx(B, cx, cz, th + 0.15, span + th, 0.6, col, tile, h, 0.5);
+      if (capCol) bx(B, cx, cz, th + 0.5, span + th + 0.4, 0.28, capCol, 6, h + 0.6, 0.5, 1);
+    } else {
+      bx(B, cx - d, cz, th, th, h, col, tile, 0, 0.5);
+      bx(B, cx + d, cz, th, th, h, col, tile, 0, 0.5);
+      bx(B, cx, cz, span + th, th + 0.15, 0.6, col, tile, h, 0.5);
+      if (capCol) bx(B, cx, cz, span + th + 0.4, th + 0.5, 0.28, capCol, 6, h + 0.6, 0.5, 1);
+    }
+  }
+  function ringOf(B, cx, cz, r, n, w, h, col, tile, capCol, a0) {
+    a0 = a0 || 0;
+    for (var i = 0; i < n; i++) {
+      var a = a0 + i / n * Math.PI * 2;
+      var x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+      bx(B, x, z, w, w, h, col, tile, 0, 0.6);
+      if (capCol) bx(B, x, z, w + 0.3, w + 0.3, 0.26, capCol, 6, h, 0.5, 1);
+    }
+  }
+  // Stairs ascending along axis ('x','-x','z','-z') starting at (x,z); w = width across
+  function steps(B, x, z, w, n, stepH, stepD, axis, col, tile) {
+    for (var i = 0; i < n; i++) {
+      var h = (i + 1) * stepH;
+      var off = i * stepD;
+      var cx = x, cz = z, sw = w, sd = stepD;
+      if (axis === 'x') { cx = x + off; sd = stepD; sw = w; }
+      else if (axis === '-x') { cx = x - off; }
+      else if (axis === 'z') { cz = z + off; sw = w; sd = stepD; cx = x; }
+      else { cz = z - off; }
+      bx(B, cx, cz, sw, sd, h, col, tile, 0, 0.55);
+    }
+  }
+  function container(B, x, z, len, along, h, col) {
+    var w = 2.9, d = len;
+    if (along === 'x') { bx(B, x, z, len, w, h, col, 3, 0, 0.5); bx(B, x, z, len + 0.1, w + 0.16, 0.18, col, 3, h, 0.5); }
+    else { bx(B, x, z, w, len, h, col, 3, 0, 0.5); bx(B, x, z, w + 0.16, len + 0.1, 0.18, col, 3, h, 0.5); }
+  }
+  function crate(B, x, z, s, y, col) {
+    bx(B, x, z, s, s, s, col || '#dd9b54', 2, y || 0, 0.85);
+  }
+  function treePine(B, x, z, s, leafCol, snowCap) {
+    s = s || 1; leafCol = leafCol || '#2f7d4f';
+    bx(B, x, z, 0.55 * s, 0.55 * s, 2.2 * s, '#6b4a2a', 2, 0, 0.7);
+    bx(B, x, z, 2.8 * s, 2.8 * s, 1.4 * s, leafCol, 11, 2.0 * s, 0.5);
+    bx(B, x, z, 2.0 * s, 2.0 * s, 1.2 * s, leafCol, 11, 3.3 * s, 0.5);
+    bx(B, x, z, 1.1 * s, 1.1 * s, 1.0 * s, snowCap ? '#f4fbff' : leafCol, 11, 4.4 * s, 0.5);
+  }
+  function palmTree(B, x, z, s) {
+    s = s || 1;
+    bx(B, x, z, 0.55 * s, 0.55 * s, 4.2 * s, '#9c7444', 2, 0, 0.7);
+    bx(B, x, z, 4.2 * s, 0.8 * s, 0.4 * s, '#2f9e55', 11, 4.1 * s, 0.5);
+    bx(B, x, z, 0.8 * s, 4.2 * s, 0.4 * s, '#37b866', 11, 4.0 * s, 0.5);
+    bx(B, x, z, 1.4 * s, 1.4 * s, 0.5 * s, '#2a8b4a', 11, 4.5 * s, 0.5);
+  }
+  function pyramid(B, cx, cz, base, levels, levelH, col, tile, capCol) {
+    for (var i = 0; i < levels; i++) {
+      var s = base - i * (base / (levels + 0.8));
+      bx(B, cx, cz, s, s, levelH, i % 2 ? col : col, tile, i * levelH, 0.5);
+    }
+    if (capCol) bx(B, cx, cz, base / (levels + 0.8) * 1.25, base / (levels + 0.8) * 1.25, 0.9, capCol, 6, levels * levelH, 0.5, 1);
+  }
+
+  /* ============================== 1. ARENA (스타디움) ============================== */
   function buildArena() {
-    var B = [];
-    var size = 46, half = 23;
-    var RED = '#ff4655', BLUE = '#2f8bff';
-    B.push(b(0, 0, size, size, 0.2, '#eef3f8', 7, -0.2, 0.32));
-    B.push(b(0, -half, size + 2, 1.2, 5.5, '#f8fafc', 0, 0, 0.5));
-    B.push(b(0, half, size + 2, 1.2, 5.5, '#f8fafc', 0, 0, 0.5));
-    B.push(b(-half, 0, 1.2, size + 2, 5.5, '#f8fafc', 0, 0, 0.5));
-    B.push(b(half, 0, 1.2, size + 2, 5.5, '#f8fafc', 0, 0, 0.5));
-    B.push(b(0, -half, size + 2, 1.3, 0.35, '#dbe4ee', 0, 5.5, 0.5));
-    B.push(b(0, half, size + 2, 1.3, 0.35, '#dbe4ee', 0, 5.5, 0.5));
-    B.push(b(-half, 0, 1.3, size + 2, 0.35, '#dbe4ee', 0, 5.5, 0.5));
-    B.push(b(half, 0, 1.3, size + 2, 0.35, '#dbe4ee', 0, 5.5, 0.5));
-    B.push(b(-22.28, 0, 0.22, 40, 0.42, BLUE, 6, 4.2, 0.5, 1));
-    B.push(b(22.28, 0, 0.22, 40, 0.42, RED, 6, 4.2, 0.5, 1));
-    B.push(b(0, -22.28, 40, 0.22, 0.34, '#9fdcff', 6, 4.3, 0.5, 1));
-    B.push(b(0, 22.28, 40, 0.22, 0.34, '#ffb8c4', 6, 4.3, 0.5, 1));
-    B.push(b(-22.28, 0, 0.2, 40, 0.18, BLUE, 6, 0.55, 0.5, 1));
-    B.push(b(22.28, 0, 0.2, 40, 0.18, RED, 6, 0.55, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLUE : RED;
-      var pc = sx < 0 ? '#c6e0f8' : '#ffd3d8';
-      B.push(b(sx * 18.4, 0, 7.2, 13.0, 0.10, pc, 0, 0, 0.5));
-      B.push(b(sx * 18.4, 5.6, 7.2, 0.34, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.4, -5.6, 7.2, 0.34, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.7, 5.6, 0.34, 13.0, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.7, -5.6, 0.34, 13.0, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.35, 0, 0.55, 11.2, 2.9, sx < 0 ? '#b5dcf2' : '#f6b8c2', 0, 0, 0.55));
-      B.push(b(sx * 21.6, 0, 0.16, 9.6, 0.28, tc, 6, 2.3, 0.5, 1));
-      B.push(b(sx * 21.63, 0, 0.14, 7.0, 0.16, '#ffffff', 6, 1.55, 0.5, 1));
-      B.push(b(sx * 20.9, 0, 0.5, 0.5, 1.05, tc, 4, 0, 0.8));
-    });
-    B.push(b(0, 0, 11, 11, 0.8, '#d8e0e9', 12, 0, 0.45));
-    B.push(b(0, 0, 11.4, 11.4, 0.2, '#f6f9fc', 0, 0, 0.5));
-    B.push(b(0, 0, 11.0, 11.0, 0.04, '#f0f5fa', 7, 0.8, 0.32));
-    [-1, 1].forEach(function (s) {
-      B.push(b(0, s * 6.05, 4.2, 1.1, 0.53, '#e1e8f0', 12, 0, 0.5));
-      B.push(b(0, s * 6.85, 4.2, 0.5, 0.27, '#eef3f8', 12, 0, 0.5));
-      B.push(b(s * 6.05, 0, 1.1, 4.2, 0.53, '#e1e8f0', 12, 0, 0.5));
-      B.push(b(s * 6.85, 0, 0.5, 4.2, 0.27, '#eef3f8', 12, 0, 0.5));
-    });
-    B.push(b(-5.2, 0, 0.22, 4.6, 0.24, BLUE, 6, 0.8, 0.5, 1));
-    B.push(b(5.2, 0, 0.22, 4.6, 0.24, RED, 6, 0.8, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 3.9, sz * 3.9, 1.5, 1.5, 1.25, '#aebccb', 0, 0.8, 0.6));
-        B.push(b(sx * 3.9, sz * 3.9, 1.58, 1.58, 0.12, '#ffffff', 6, 2.05, 0.5, 1));
+    var B = [], half = 36, H = 9;
+    var BLUE = '#2f8bff', RED = '#ff4655', WHT = '#f7fbff', MUTED = '#c7d6e6';
+    shell(B, half, H, { floor: '#eef4fa', floorTile: 7, floorUv: 0.3, wall: '#f8fbff', wallTile: 0, cap: '#b9cbe0', trim: BLUE, wallUv: 0.45 });
+    // circular stadium seating tiers (blue side / red side)
+    for (var i = 0; i < 2; i++) {
+      var sx = i === 0 ? -1 : 1, tc = i === 0 ? BLUE : RED, soft = i === 0 ? '#cfe4ff' : '#ffd3d8';
+      [-27.5, -13, 0, 13, 27.5].forEach(function (z) {
+        bx(B, sx * 31.2, z, 3.2, 11.6, 1.5, soft, 11, 0, 0.5);
+        bx(B, sx * 30.6, z, 1.6, 11.2, 1.3, tc, 0, 1.5, 0.5);
+        bx(B, sx * 32.4, z, 3.0, 12.0, 1.8, MUTED, 11, 0, 0.5);
       });
+      // team gateway wing
+      bx(B, sx * 33.6, 0, 1.2, 15, 4.4, i === 0 ? '#b9dcf5' : '#f6bcc4', 0, 0, 0.55);
+      bx(B, sx * 33.9, 0, 0.3, 12.5, 0.4, tc, 6, 3.9, 0.5, 1);
+      bx(B, sx * 32.9, 0, 0.6, 12.0, 0.22, tc, 6, 0.1, 0.5, 1);
+    }
+    // center championship stage + tower
+    bx(B, 0, 0, 13, 13, 1.1, '#d6e2ee', 12, 0, 0.45);
+    bx(B, 0, 0, 13.4, 13.4, 0.25, '#f7fbff', 0, 0, 0.5);
+    bx(B, 0, 0, 12.6, 12.6, 0.06, '#eef4fa', 7, 1.1, 0.32);
+    [[-5.6, 0], [5.6, 0], [0, -5.6], [0, 5.6]].forEach(function (p) {
+      bx(B, p[0], p[1], 2.2, 2.2, 0.6, '#e2ebf4', 12, 1.1, 0.5);
     });
-    B.push(b(0, 0, 2.4, 2.4, 3.4, '#93a3b6', 1, 0.8, 0.5));
-    B.push(b(0, 0, 2.58, 2.58, 0.3, BLUE, 6, 2.3, 0.5, 1));
-    B.push(b(0, 0, 2.58, 2.58, 0.3, RED, 6, 3.1, 0.5, 1));
-    B.push(b(0, 0, 1.5, 1.5, 0.45, '#e9f9ff', 6, 4.2, 0.5, 1));
-    B.push(b(0, 0, 0.6, 0.6, 0.8, '#ffffff', 6, 4.65, 0.5, 1));
+    bx(B, 0, 0, 3.2, 3.2, 5.2, '#8fa3ba', 1, 1.1, 0.5);
+    bx(B, 0, 0, 3.42, 3.42, 0.34, BLUE, 6, 4.2, 0.5, 1);
+    bx(B, 0, 0, 3.42, 3.42, 0.34, RED, 6, 5.0, 0.5, 1);
+    bx(B, 0, 0, 1.9, 1.9, 1.0, '#e9f9ff', 6, 6.3, 0.5, 1);
+    bx(B, 0, 0, 0.8, 0.8, 1.1, '#ffd34d', 6, 7.3, 0.5, 1);
+    // 4 corner floodlight towers
+    [[-29, -29], [29, -29], [-29, 29], [29, 29]].forEach(function (c) {
+      bx(B, c[0], c[1], 1.5, 1.5, 13, '#7c8ea6', 1, 0, 0.5);
+      bx(B, c[0], c[1], 3.2, 1.0, 0.9, '#fdf6d8', 6, 13, 0.5, 1);
+      bx(B, c[0], c[1], 1.0, 3.2, 0.9, '#fdf6d8', 6, 13, 0.5, 1);
+    });
+    // cover walls & crates (symmetric, large spacing)
     [-1, 1].forEach(function (sx) {
       [-1, 1].forEach(function (sz) {
         var col = sx < 0 ? BLUE : RED;
-        B.push(b(sx * 9.6, sz * 7.2, 6, 1, 1.35, '#e6ecf2', 0, 0, 0.5));
-        B.push(b(sx * 9.6, sz * 7.2, 6.05, 1.05, 0.14, '#f8fbfd', 0, 1.35, 0.5));
-        B.push(b(sx * 12.1, sz * 4.4, 1, 5.6, 1.35, '#e6ecf2', 0, 0, 0.5));
-        B.push(b(sx * 12.1, sz * 4.4, 1.05, 5.65, 0.14, '#f8fbfd', 0, 1.35, 0.5));
-        B.push(b(sx * 9.6, sz * 7.2 + sz * -0.52, 4.4, 0.08, 0.16, col, 6, 0.9, 0.5, 1));
-        B.push(b(sx * 12.1 + sx * 0.52, sz * 4.4, 0.08, 4.0, 0.16, col, 6, 0.9, 0.5, 1));
-        B.push(b(sx * 7.2, sz * 12.6, 4.4, 0.9, 1.15, '#e9eef4', 0, 0, 0.65));
-        B.push(b(sx * 7.2, sz * 12.6, 4.4, 0.95, 0.12, col, 6, 1.15, 0.5, 1));
-        B.push(b(sx * 7.4, sz * 16.6, 3.4, 0.9, 1.15, '#e9eef4', 0, 0, 0.65));
-        B.push(b(sx * 7.4, sz * 16.6, 3.4, 0.95, 0.12, col, 6, 1.15, 0.5, 1));
-        B.push(b(sx * 16.4, sz * 16.9, 5.2, 1.0, 3.2, '#f4f8fb', 0, 0, 0.5));
-        B.push(b(sx * 16.4, sz * 16.9, 5.25, 1.05, 0.2, col, 6, 3.2, 0.5, 1));
-        B.push(b(sx * 16.4, sz * 16.9 + sz * -0.52, 3.6, 0.08, 0.18, col, 6, 1.55, 0.5, 1));
-        B.push(b(sx * 17.2, sz * 9.2, 2.2, 2.2, 4.0, '#eef3f8', 0, 0, 0.45));
-        B.push(b(sx * 17.2, sz * 9.2, 2.32, 2.32, 0.34, col, 6, 2.6, 0.5, 1));
-        B.push(b(sx * 17.2, sz * 9.2, 2.6, 2.6, 0.35, '#c2cedb', 0, 4.0, 0.5));
-        B.push(b(sx * 19.6, sz * 5.4, 0.9, 3.2, 1.1, '#e9eef4', 0, 0, 0.65));
-        B.push(b(sx * 13.9, sz * 11.2, 1.0, 3.4, 1.15, '#e6ecf2', 0, 0, 0.6));
-        B.push(b(sx * 13.9, sz * 11.2, 1.05, 3.45, 0.12, col, 6, 1.15, 0.5, 1));
+        bx(B, sx * 13.5, sz * 11.5, 8.5, 1.3, 1.7, WHT, 0, 0, 0.5);
+        bx(B, sx * 13.5, sz * 11.5, 8.55, 1.4, 0.16, col, 6, 1.7, 0.5, 1);
+        bx(B, sx * 21.5, sz * 5.5, 1.3, 9.0, 1.7, WHT, 0, 0, 0.5);
+        bx(B, sx * 21.5, sz * 5.5, 1.4, 9.05, 0.16, col, 6, 1.7, 0.5, 1);
+        bx(B, sx * 8.5, sz * 22.0, 7.0, 1.4, 1.8, '#e6eef5', 0, 0, 0.65);
+        bx(B, sx * 8.5, sz * 22.0, 7.05, 1.5, 0.14, col, 6, 1.8, 0.5, 1);
+        bx(B, sx * 24.5, sz * 20.0, 5.5, 1.4, 3.6, '#f4f8fb', 0, 0, 0.5);
+        bx(B, sx * 24.5, sz * 20.0, 5.6, 1.5, 0.22, col, 6, 3.6, 0.5, 1);
+        crate(B, sx * 6.2, sz * 7.8, 1.9, 0, '#d5e1ee');
+        crate(B, sx * 6.2, sz * 7.8, 1.6, 1.9, '#b7c9dc');
+        crate(B, sx * 18.2, sz * 16.4, 2.0, 0, '#d5e1ee');
       });
     });
-    B.push(b(-8.6, 0, 0.28, 17.2, 0.02, '#ffffff', 6, 0.005, 0.5, 1));
-    B.push(b(8.6, 0, 0.28, 17.2, 0.02, '#ffffff', 6, 0.005, 0.5, 1));
-    B.push(b(0, -8.6, 17.2, 0.28, 0.02, '#ffffff', 6, 0.005, 0.5, 1));
-    B.push(b(0, 8.6, 17.2, 0.28, 0.02, '#ffffff', 6, 0.005, 0.5, 1));
-    B.push(b(-14.2, 1.9, 7.6, 0.24, 0.02, BLUE, 6, 0.006, 0.5, 1));
-    B.push(b(-14.2, -1.9, 7.6, 0.24, 0.02, BLUE, 6, 0.006, 0.5, 1));
-    B.push(b(14.2, 1.9, 7.6, 0.24, 0.02, RED, 6, 0.006, 0.5, 1));
-    B.push(b(14.2, -1.9, 7.6, 0.24, 0.02, RED, 6, 0.006, 0.5, 1));
-    [-1, 1].forEach(function (s) {
-      B.push(b(0, s * 7.02, 4.2, 0.14, 0.02, '#ffd34d', 5, 0.275, 0.9));
-      B.push(b(s * 7.02, 0, 0.14, 4.2, 0.02, '#ffd34d', 5, 0.275, 0.9));
-    });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 21.3, sz * 21.3, 0.7, 0.7, 6.6, '#c9d5e1', 1, 0, 0.6));
-        B.push(b(sx * 21.3, sz * 21.3, 1.5, 1.5, 0.5, '#fff6d8', 6, 6.6, 0.5, 1));
-      });
-    });
+    bx(B, 0, -24.5, 10, 1.4, 1.4, '#e6eef5', 0, 0, 0.6);
+    bx(B, 0, 24.5, 10, 1.4, 1.4, '#e6eef5', 0, 0, 0.6);
     var pads = [
-      { x: -11.6, z: 11.6, r: 1.25, power: 15.5, color: BLUE },
-      { x: 11.6, z: 11.6, r: 1.25, power: 15.5, color: RED },
-      { x: -11.6, z: -11.6, r: 1.25, power: 15.5, color: BLUE },
-      { x: 11.6, z: -11.6, r: 1.25, power: 15.5, color: RED }
+      { x: 15, z: 15, r: 1.3, power: 16.5, color: '#4fd8ff' },
+      { x: -15, z: -15, r: 1.3, power: 16.5, color: '#4fd8ff' },
+      { x: 15, z: -15, r: 1.3, power: 16.5, color: '#ffc857' },
+      { x: -15, z: 15, r: 1.3, power: 16.5, color: '#ffc857' }
     ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#46587a', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -17.6, z: 0, yaw: Math.PI / 2 }, { x: -17.6, z: -3.2, yaw: Math.PI / 2 }, { x: -17.6, z: 3.2, yaw: Math.PI / 2 }],
-      1: [{ x: 17.6, z: 0, yaw: -Math.PI / 2 }, { x: 17.6, z: -3.2, yaw: -Math.PI / 2 }, { x: 17.6, z: 3.2, yaw: -Math.PI / 2 }]
-    };
+    addPads(B, pads, '#8ea4bc');
     return {
-      id: 'arena', name: '아레나', sub: 'ARENA', tag: '대칭형 · 중앙 고지',
-      desc: '중앙 고지 플랫폼과 사방 엄폐물이 맞물린 대칭형 스타디움.',
-      size: size, half: half, height: 5.5, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#2f8ff5', horizon: '#e2f4ff', stars: 0, clouds: 1.0, sun: [0.5, 0.86], sunCol: '#fff8e2', sunPow: 1.35 },
-      fog: { color: '#e2f4ff', density: 0.0022 }, light: [0.4, 0.9, 0.18],
-      mini: { floor: '#cfe3f5', wall: '#2f8bff', pad: '#2f8bff', accent: '#ff4655' }
+      id: 'arena', name: '아레나', sub: 'ARENA', tag: '대칭형 · 중앙 고지 · 확장 72m', biome: '스타디움',
+      desc: '72m 스타디움. 양쪽 블루·레드 관중석 사이로 13m 챔피언십 무대와 중앙 타워, 네 모퉁이 조명탑이 자리한다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half, 4.2, 9.5),
+      sky: { top: '#1e86ff', horizon: '#eaf6ff', stars: 0, clouds: 0.9, sun: [0.5, 0.86], sunCol: '#fffbe6', sunPow: 1.55 },
+      fog: { color: '#eaf6ff', density: 0.0015 }, light: [0.42, 0.92, 0.22],
+      mini: { floor: '#dcebf8', wall: '#2f8bff', pad: '#4fd8ff', accent: '#ff4655' }
     };
   }
 
-  /* ============================== STARSHIP ============================== */
-  function buildStarship() {
-    var B = [];
-    var size = 46, half = 23;
-    B.push(b(0, 0, size, size, 0.2, '#e3e7ff', 8, -0.2, 0.25));
-    B.push(b(0, -half, size + 2, 1.2, 5.4, '#c6cdf5', 1, 0, 0.42));
-    B.push(b(0, half, size + 2, 1.2, 5.4, '#c6cdf5', 1, 0, 0.42));
-    B.push(b(-half, 0, 1.2, size + 2, 5.4, '#c6cdf5', 1, 0, 0.42));
-    B.push(b(half, 0, 1.2, size + 2, 5.4, '#c6cdf5', 1, 0, 0.42));
-    for (var i = -3; i <= 3; i++) {
-      var rx = i * 6.2;
-      [-1, 1].forEach(function (sz) {
-        B.push(b(rx, sz * 21.9, 0.8, 0.8, 5.4, '#b3bdf0', 1, 0, 0.5));
-        B.push(b(rx, sz * 21.55, 0.95, 0.1, 0.22, i % 2 === 0 ? '#3fd9ff' : '#b07cff', 6, 3.7, 0.5, 1));
-      });
-      var rz = i * 6.2;
-      [-1, 1].forEach(function (sx) {
-        B.push(b(sx * 21.9, rz, 0.8, 0.8, 5.4, '#b3bdf0', 1, 0, 0.5));
-        B.push(b(sx * 21.55, rz, 0.1, 0.95, 0.22, i % 2 === 0 ? '#3fd9ff' : '#b07cff', 6, 3.7, 0.5, 1));
+  /* ============================== 2. CROSSROADS (104×104 대형 교차로) ============================== */
+  function buildCrossroads() {
+    var B = [], half = 52, H = 11;
+    var BLUE = '#2f8bff', RED = '#ff4655', YEL = '#ffd34d', WHT = '#ffffff';
+    var ROAD = '#3f4858', ROAD2 = '#353d4c', LINE = '#f2f5f9', WALK = '#cfd9e4', PLZ = '#dfe9f3';
+    var BLACK = '#1d2532', BLACK2 = '#2a3446', GOLD = '#ffd34d', GLASS = '#7fc4ff';
+    shell(B, half, H, { floor: WALK, floorTile: 7, floorUv: 0.25, wall: '#48556a', wallTile: 12, cap: '#2b3648', wallUv: 0.35 });
+    // city block windows on boundary walls
+    for (var w = -44; w <= 44; w += 8) {
+      [-1, 1].forEach(function (s) {
+        bx(B, w, s * (half - 1.05), 5.2, 0.22, 2.2, s < 0 ? GLASS : '#ffd9a0', 6, 3.2, 0.5, 1);
+        bx(B, w, s * (half - 1.05), 5.2, 0.22, 2.2, '#ffe9c2', 6, 6.6, 0.5, 1);
+        bx(B, s * (half - 1.05), w, 0.22, 5.2, 2.2, '#bfe4ff', 6, 3.2, 0.5, 1);
       });
     }
-    B.push(b(0, -22.1, 42, 0.14, 0.2, '#39d2ff', 6, 1.5, 0.5, 1));
-    B.push(b(0, 22.1, 42, 0.14, 0.2, '#9d6bff', 6, 1.5, 0.5, 1));
-    B.push(b(-22.1, 0, 0.14, 42, 0.2, '#39d2ff', 6, 1.5, 0.5, 1));
-    B.push(b(22.1, 0, 0.14, 42, 0.2, '#9d6bff', 6, 1.5, 0.5, 1));
-    B.push(b(0, -22.1, 42, 0.2, 0.3, '#8d97d6', 1, 0.3, 0.5));
-    B.push(b(0, 22.1, 42, 0.2, 0.3, '#8d97d6', 1, 0.3, 0.5));
+    // cross roads: two 16-wide asphalt avenues + edge lines + dashed center lines
+    bx(B, 0, 0, 104, 17, 0.05, ROAD, 11, 0, 0.3);
+    bx(B, 0, 0, 17, 104, 0.05, ROAD, 11, 0.05, 0.3);
+    bx(B, 0, 0, 13, 13, 0.06, ROAD2, 11, 0, 0.3);
+    for (var d = -46; d <= 46; d += 8) {
+      if (Math.abs(d) < 7) continue;
+      bx(B, d, 0, 4.2, 0.35, 0.06, YEL, 6, 0.11, 0.5, 1);
+      bx(B, 0, d, 0.35, 4.2, 0.06, YEL, 6, 0.11, 0.5, 1);
+      bx(B, d, -8.9, 4.0, 0.35, 0.06, LINE, 4, 0.06, 0.5);
+      bx(B, d, 8.9, 4.0, 0.35, 0.06, LINE, 4, 0.06, 0.5);
+      bx(B, -8.9, d, 0.35, 4.0, 0.06, LINE, 4, 0.06, 0.5);
+      bx(B, 8.9, d, 0.35, 4.0, 0.06, LINE, 4, 0.06, 0.5);
+    }
+    // crosswalks at each corner of intersection
+    for (var cw = 0; cw < 5; cw++) {
+      [-11.5, 11.5].forEach(function (o) {
+        bx(B, o, -9.6 + cw * 0.01, 0.9, 5.2, 0.05, LINE, 4, 0.06 + cw * 0.001, 0.5);
+        bx(B, -9.6 + cw * 0.01, o, 5.2, 0.9, 0.05, LINE, 4, 0.06, 0.5);
+      });
+    }
+    // 4 corner plazas with grass + trees + benches
     [-1, 1].forEach(function (sx) {
       [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 19.2, sz * 19.2, 2.2, 2.2, 5.0, '#a9b4ea', 1, 0, 0.45));
-        B.push(b(sx * 19.2, sz * 19.2, 2.3, 2.3, 0.25, '#b07cff', 6, 3.9, 0.5, 1));
-        B.push(b(sx * 19.2, sz * 19.2, 1.4, 1.4, 0.5, '#5ecfff', 6, 5.0, 0.5, 1));
+        var px = sx * 31, pz = sz * 31;
+        bx(B, px, pz, 26, 26, 0.04, PLZ, 12, 0, 0.35);
+        bx(B, px, pz, 12, 12, 0.08, '#4fae5c', 11, 0.02, 0.3);
+        treePine(B, px - 5, pz - 5, 1.2, '#2f7d4f');
+        treePine(B, px + 5, pz + 5, 1.15, '#37915a');
+        treePine(B, px - 5, pz + 5, 1.0, '#2f7d4f');
+        // bench
+        bx(B, px + 5, pz - 5, 3.4, 0.8, 0.55, '#a9743e', 2, 0, 0.7);
+        // billboard frame facing intersection
+        bx(B, px - sx * 9.5, pz, 0.45, 7.4, 5.2, BLACK2, 1, 2.2, 0.5);
+        bx(B, px - sx * 9.2, pz, 0.2, 6.4, 3.4, sz > 0 ? RED : BLUE, 6, 3.0, 0.5, 1);
+        // corner high ground (platform y 2.2) with stairs from inner side
+        bx(B, px + sx * 3.5, pz + sz * 3.5, 8, 8, 2.2, BLACK2, 12, 0, 0.5);
+        bx(B, px + sx * 3.5, pz + sz * 3.5, 8.2, 8.2, 0.22, GOLD, 6, 2.2, 0.5, 1);
+        steps(B, px + sx * 3.5 - sx * 5.4, pz + sz * 3.5, 3.2, 5, 0.42, 0.9, sx > 0 ? '-x' : 'x', '#8d9bb0', 1);
+        // traffic light
+        bx(B, sx * 10.4, sz * 10.4, 0.35, 0.35, 4.2, '#5b6b80', 1, 0, 0.6);
+        bx(B, sx * 10.4, sz * 10.4, 0.9, 0.9, 0.9, '#26303f', 0, 4.2, 0.5);
+        bx(B, sx * 10.4, sz * 10.4, 0.5, 0.5, 0.4, sz > 0 ? '#ff5a4d' : '#3ee07a', 6, 4.3, 0.5, 1);
       });
     });
-    B.push(b(0, 0, 8.4, 8.4, 0.5, '#c3c9f7', 14, 0, 0.5));
-    B.push(b(0, 0, 7.0, 7.0, 0.08, '#a8b0ea', 8, 0.5, 0.5));
-    B.push(b(0, 0, 2.6, 2.6, 4.4, '#7a84c9', 1, 0.5, 0.5));
-    B.push(b(0, 0, 2.82, 2.82, 0.34, '#39d2ff', 6, 1.3, 0.5, 1));
-    B.push(b(0, 0, 2.82, 2.82, 0.34, '#b07cff', 6, 2.5, 0.5, 1));
-    B.push(b(0, 0, 2.82, 2.82, 0.34, '#39d2ff', 6, 3.7, 0.5, 1));
-    B.push(b(0, 0, 1.8, 1.8, 0.55, '#c59aff', 6, 4.9, 0.5, 1));
-    B.push(b(0, 0, 0.8, 0.8, 0.7, '#e9f7ff', 6, 5.45, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 3.5, sz * 3.5, 1.0, 1.0, 3.0, '#9aa5e0', 9, 0.5, 0.5));
-        B.push(b(sx * 3.5, sz * 3.5, 1.08, 1.08, 0.3, (sx * sz > 0) ? '#39d2ff' : '#b07cff', 6, 3.5, 0.5, 1));
-      });
+    // parked cars (simple boxes)
+    [[-26, 5.5, BLUE], [-34, -5.5, YEL], [28, -5.5, RED], [38, 5.5, WHT], [5.5, 28, '#2fbf71'], [-5.5, -34, '#9c5bff']].forEach(function (c) {
+      bx(B, c[0], c[1], 4.6, 2.4, 1.3, c[2], 4, 0.3, 0.6);
+      bx(B, c[0], c[1], 2.4, 2.2, 0.75, '#1e2836', 4, 1.6, 0.6);
+      bx(B, c[0] - 0.9, c[1], 0.5, 2.4, 0.5, '#1e2836', 10, 0.35, 0.6);
+      bx(B, c[0] + 0.9, c[1], 0.5, 2.4, 0.5, '#1e2836', 10, 0.35, 0.6);
     });
-    B.push(b(0, -5.6, 0.36, 2.6, 0.07, '#39d2ff', 6, 0, 0.5, 1));
-    B.push(b(0, 5.6, 0.36, 2.6, 0.07, '#39d2ff', 6, 0, 0.5, 1));
-    B.push(b(-5.6, 0, 2.6, 0.36, 0.07, '#b07cff', 6, 0, 0.5, 1));
-    B.push(b(5.6, 0, 2.6, 0.36, 0.07, '#b07cff', 6, 0, 0.5, 1));
-    [-1, 1].forEach(function (s) {
-      B.push(b(s * 10, -2.9, 1.3, 1.3, 4.0, '#aab4ea', 9, 0, 0.5));
-      B.push(b(s * 10, 2.9, 1.3, 1.3, 4.0, '#aab4ea', 9, 0, 0.5));
-      B.push(b(s * 10, 0, 1.4, 7.1, 1.0, '#aab4ea', 9, 4.0, 0.5));
-      B.push(b(s * 10, 0, 1.46, 4.6, 0.14, '#3fd9ff', 6, 3.96, 0.5, 1));
-      B.push(b(-2.9, s * 10, 1.3, 1.3, 4.0, '#aab4ea', 9, 0, 0.5));
-      B.push(b(2.9, s * 10, 1.3, 1.3, 4.0, '#aab4ea', 9, 0, 0.5));
-      B.push(b(0, s * 10, 7.1, 1.4, 1.0, '#aab4ea', 9, 4.0, 0.5));
-      B.push(b(0, s * 10, 4.6, 1.46, 0.14, '#b07cff', 6, 3.96, 0.5, 1));
+    // ===== CENTRAL BLACK CASTLE TOWER (signature) =====
+    // 4 corner black pillars + gold capitals + arch beams
+    [[-6, -6], [6, -6], [-6, 6], [6, 6]].forEach(function (p) {
+      bx(B, p[0], p[1], 2.6, 2.6, 9.6, BLACK, 0, 0, 0.5);
+      bx(B, p[0], p[1], 3.1, 3.1, 0.4, GOLD, 6, 9.6, 0.5, 1);
+      bx(B, p[0], p[1], 2.9, 2.9, 0.5, BLACK2, 12, 0.0, 0.5);
+      bx(B, p[0], p[1], 1.1, 1.1, 3.8, BLACK2, 1, 0.5, 0.5);
     });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 14.2, sz * 14.2, 2.1, 2.1, 2.5, '#a7b1e6', 9, 0, 0.5));
-        B.push(b(sx * 14.2, sz * 14.2, 2.2, 2.2, 0.16, '#39d2ff', 6, 2.1, 0.5, 1));
-        B.push(b(sx * 14.2, sz * 14.2, 2.3, 2.3, 0.2, '#95a0dc', 1, 2.5, 0.5));
-        B.push(b(sx * 16.6, sz * 5.6, 1.5, 3.0, 2.0, '#a3aede', 1, 0, 0.5));
-        B.push(b(sx * 16.6, sz * 5.6, 1.56, 3.06, 0.12, sz > 0 ? '#b07cff' : '#39d2ff', 6, 1.86, 0.5, 1));
-        B.push(b(sx * 14.6, 0, 0.6, 3.4, 1.15, '#aeb8ea', 9, 0, 0.6));
-        B.push(b(sx * 14.6, 0, 0.66, 2.4, 0.12, '#39d2ff', 6, 1.15, 0.5, 1));
-        B.push(b(0, sz * 14.6, 3.4, 0.6, 1.15, '#aeb8ea', 9, 0, 0.6));
-        B.push(b(0, sz * 14.6, 2.4, 0.66, 0.12, '#b07cff', 6, 1.15, 0.5, 1));
-      });
+    // arch beams connecting pillars (top ring at y 9.7)
+    bx(B, 0, -6, 12.0, 1.5, 0.7, BLACK, 0, 9.8, 0.5);
+    bx(B, 0, 6, 12.0, 1.5, 0.7, BLACK, 0, 9.8, 0.5);
+    bx(B, -6, 0, 1.5, 12.0, 0.7, BLACK, 0, 9.8, 0.5);
+    bx(B, 6, 0, 1.5, 12.0, 0.7, BLACK, 0, 9.8, 0.5);
+    bx(B, 0, -6, 12.6, 0.35, 0.28, GOLD, 6, 10.5, 0.5, 1);
+    bx(B, 0, 6, 12.6, 0.35, 0.28, GOLD, 6, 10.5, 0.5, 1);
+    bx(B, -6, 0, 0.35, 12.6, 0.28, GOLD, 6, 10.5, 0.5, 1);
+    bx(B, 6, 0, 0.35, 12.6, 0.28, GOLD, 6, 10.5, 0.5, 1);
+    // central keep tower (rises above)
+    bx(B, 0, 0, 4.2, 4.2, 4.0, BLACK2, 0, 0, 0.5);
+    bx(B, 0, 0, 3.6, 3.6, 3.6, BLACK, 0, 4.0, 0.5);
+    bx(B, 0, 0, 3.8, 3.8, 0.34, BLUE, 6, 5.2, 0.5, 1);
+    bx(B, 0, 0, 3.8, 3.8, 0.34, RED, 6, 6.6, 0.5, 1);
+    bx(B, 0, 0, 2.8, 2.8, 3.6, BLACK2, 0, 7.6, 0.5);
+    bx(B, 0, 0, 3.4, 3.4, 0.5, GOLD, 6, 11.2, 0.5, 1);
+    // crown spikes
+    [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2], [0, -1.5], [0, 1.5]].forEach(function (p) {
+      bx(B, p[0], p[1], 0.5, 0.5, 1.1, GOLD, 6, 11.7, 0.5, 1);
     });
-    B.push(b(0, -15, size, 1.2, 0.5, '#a8b3e8', 9, 5.5, 0.5));
-    B.push(b(0, 15, size, 1.2, 0.5, '#a8b3e8', 9, 5.5, 0.5));
-    B.push(b(-15, 0, 1.2, size, 0.5, '#a8b3e8', 9, 5.9, 0.5));
-    B.push(b(15, 0, 1.2, size, 0.5, '#a8b3e8', 9, 5.9, 0.5));
-    B.push(b(0, -15, 10, 0.3, 0.12, '#7fe6ff', 6, 5.44, 0.5, 1));
-    B.push(b(0, 15, 10, 0.3, 0.12, '#c79cff', 6, 5.44, 0.5, 1));
+    bx(B, 0, 0, 1.0, 1.0, 1.6, '#fff3b0', 6, 11.7, 0.5, 1);
+    // 4 low cover blocks around the plaza
+    [[-12, 0], [12, 0], [0, -12], [0, 12]].forEach(function (p) {
+      bx(B, p[0], p[1], 4.2, 1.4, 1.5, '#c8d4e2', 12, 0, 0.5);
+      bx(B, p[0], p[1], 4.3, 1.5, 0.14, GOLD, 6, 1.5, 0.5, 1);
+    });
+    // jump pads at the 4 avenue entries
     var pads = [
-      { x: -14.6, z: 9.0, r: 1.3, power: 16.5, color: '#b07cff' },
-      { x: 14.6, z: 9.0, r: 1.3, power: 16.5, color: '#39d2ff' },
-      { x: -14.6, z: -9.0, r: 1.3, power: 16.5, color: '#39d2ff' },
-      { x: 14.6, z: -9.0, r: 1.3, power: 16.5, color: '#b07cff' }
+      { x: 18, z: 0, r: 1.4, power: 18.5, color: '#4fd8ff' },
+      { x: -18, z: 0, r: 1.4, power: 18.5, color: '#4fd8ff' },
+      { x: 0, z: 18, r: 1.4, power: 18.5, color: '#ffc857' },
+      { x: 0, z: -18, r: 1.4, power: 18.5, color: '#ffc857' }
     ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.6, 2.6, 0.14, '#7d88cc', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 2.05, 2.05, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.6, z: 0, yaw: Math.PI / 2 }, { x: -19.6, z: -2.8, yaw: Math.PI / 2 }, { x: -19.6, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.6, z: 0, yaw: -Math.PI / 2 }, { x: 19.6, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.6, z: 2.8, yaw: -Math.PI / 2 }]
-    };
+    addPads(B, pads, '#2b3446');
     return {
-      id: 'starship', name: '우주선', sub: 'STARSHIP', tag: '근접전 · 에너지 코어',
-      desc: '성운이 내려다보이는 밝은 격납고. 워프 에너지 코어와 격벽 아치가 사각을 가른다.',
-      size: size, half: half, height: 5.4, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#1c2478', horizon: '#6a5fd0', stars: 0.9, clouds: 0, sun: [0.68, 0.52], sunCol: '#8f9bff', sunPow: 2.6 },
-      fog: { color: '#5b62c8', density: 0.004 }, light: [-0.3, 0.9, 0.25],
-      mini: { floor: '#c6cdf5', wall: '#7f8cff', pad: '#b07cff', accent: '#39d2ff' }
+      id: 'crossroads', name: '크로스로드', sub: 'CROSSROADS', tag: '대형 104m · 사통팔달 교차로', biome: '교차로',
+      desc: '104m 메가 교차로. 중앙 검은 4기둥 성탑과 네 모퉁이 고지대·차량·광고판이 사선 거리를 만든다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#1a7ff5', horizon: '#e4f3ff', stars: 0, clouds: 1.0, sun: [0.46, 0.88], sunCol: '#fff8e2', sunPow: 1.35 },
+      fog: { color: '#e4f3ff', density: 0.00095 }, light: [0.44, 0.9, 0.16],
+      mini: { floor: '#cfd9e4', wall: '#2f8bff', pad: '#4fd8ff', accent: '#ff4655' }
     };
   }
 
-  /* ============================== WAREHOUSE ============================== */
-  function buildWarehouse() {
-    var B = [];
-    var size = 46, half = 23;
-    B.push(b(0, 0, size, size, 0.2, '#e7d4ae', 7, -0.2, 0.3));
-    B.push(b(0, -half, size + 2, 1.2, 6.2, '#dcc69e', 3, 0, 0.4));
-    B.push(b(0, half, size + 2, 1.2, 6.2, '#dcc69e', 3, 0, 0.4));
-    B.push(b(-half, 0, 1.2, size + 2, 6.2, '#dcc69e', 3, 0, 0.4));
-    B.push(b(half, 0, 1.2, size + 2, 6.2, '#dcc69e', 3, 0, 0.4));
-    B.push(b(0, -half, size + 2, 1.3, 0.4, '#b89d72', 1, 6.2, 0.5));
-    B.push(b(0, half, size + 2, 1.3, 0.4, '#b89d72', 1, 6.2, 0.5));
-    B.push(b(-half, 0, 1.3, size + 2, 0.4, '#b89d72', 1, 6.2, 0.5));
-    B.push(b(half, 0, 1.3, size + 2, 0.4, '#b89d72', 1, 6.2, 0.5));
-    [-14, 0, 14].forEach(function (z) {
-      B.push(b(0, z, size, 0.9, 0.55, '#a98d62', 1, 6.2, 0.5));
-      B.push(b(0, z, 7, 0.3, 0.14, '#fff6d8', 6, 6.14, 0.5, 1));
+  /* ============================== 3. STARSHIP (우주선) ============================== */
+  function buildStarship() {
+    var B = [], half = 38, H = 9;
+    var HULL = '#e9f1fb', CY = '#39e6ff', MG = '#b26bff', DARK = '#1b2a44';
+    shell(B, half, H, { floor: HULL, floorTile: 8, floorUv: 0.4, wall: '#e4edfa', wallTile: 8, cap: '#2a3b5c', trim: CY, wallUv: 0.5 });
+    // corridor glow strips (cross)
+    bx(B, 0, 0, 76, 3.0, 0.05, '#cfe8f7', 14, 0, 0.35);
+    bx(B, 0, 0, 3.0, 76, 0.05, '#cfe8f7', 14, 0.01, 0.35);
+    [-1, 1].forEach(function (s) {
+      bx(B, 0, s * 1.5, 76, 0.22, 0.07, CY, 6, 0.06, 0.5, 1);
+      bx(B, s * 1.5, 0, 0.22, 76, 0.07, CY, 6, 0.06, 0.5, 1);
     });
-    [-14, 14].forEach(function (x) {
-      B.push(b(x, 0, 0.9, size, 0.5, '#b89d72', 1, 6.65, 0.5));
+    // central reactor core
+    bx(B, 0, 0, 12, 12, 0.5, '#cfdff2', 14, 0, 0.4);
+    ringOf(B, 0, 0, 4.6, 8, 1.5, 3.6, '#b9cdea', 8, CY);
+    bx(B, 0, 0, 3.6, 3.6, 6.2, '#dbe8f8', 8, 0.5, 0.5);
+    bx(B, 0, 0, 4.1, 4.1, 0.5, CY, 6, 1.6, 0.5, 1);
+    bx(B, 0, 0, 4.1, 4.1, 0.5, MG, 6, 3.4, 0.5, 1);
+    bx(B, 0, 0, 4.1, 4.1, 0.5, CY, 6, 5.1, 0.5, 1);
+    bx(B, 0, 0, 2.2, 2.2, 1.4, '#ffffff', 6, 6.7, 0.5, 1);
+    // overhead bridge catwalk crossing along X at y=3.8 + support masts
+    bx(B, 0, -15.5, 56, 3.0, 0.3, '#b7cfe8', 1, 3.8, 0.5);
+    bx(B, 0, 15.5, 56, 3.0, 0.3, '#b7cfe8', 1, 3.8, 0.5);
+    [-26, 0, 26].forEach(function (x) {
+      [-15.5, 15.5].forEach(function (z) {
+        bx(B, x, z, 1.2, 1.2, 3.8, '#8fa6c6', 8, 0, 0.5);
+      });
     });
-    var red = '#ff5a4d', blue = '#3f8bff', ochre = '#ffc93c', teal = '#2ec9b5';
-    B.push(b(-10.5, -8.5, 6.4, 2.7, 2.8, red, 3, 0, 0.55));
-    B.push(b(-11.0, -8.5, 4.8, 2.7, 2.8, ochre, 3, 2.8, 0.55));
-    B.push(b(-10.5, 8.5, 6.4, 2.7, 2.8, blue, 3, 0, 0.55));
-    B.push(b(-10.0, 8.5, 4.8, 2.7, 2.8, teal, 3, 2.8, 0.55));
-    B.push(b(10.5, -8.5, 6.4, 2.7, 2.8, blue, 3, 0, 0.55));
-    B.push(b(11.0, -8.5, 4.8, 2.7, 2.8, red, 3, 2.8, 0.55));
-    B.push(b(10.5, 8.5, 6.4, 2.7, 2.8, ochre, 3, 0, 0.55));
-    B.push(b(10.5, 8.5, 6.5, 2.8, 0.12, '#fff6cf', 5, 2.8, 0.6));
-    B.push(b(-16.8, 16.0, 2.7, 5.6, 2.8, teal, 3, 0, 0.55));
-    B.push(b(16.8, -16.0, 2.7, 5.6, 2.8, ochre, 3, 0, 0.55));
-    B.push(b(-16.8, -16.2, 4.8, 2.7, 2.8, blue, 3, 0, 0.55));
-    B.push(b(16.8, 16.2, 4.8, 2.7, 2.8, red, 3, 0, 0.55));
-    var wood = '#dd9b54';
-    function crate(x, z, s, y, c) { B.push(b(x, z, s, s, s, c || wood, 2, y || 0, 0.85)); }
-    crate(-4.6, 2.7, 1.5); crate(-4.6, 2.7, 1.5, 1.5);
-    crate(-4.6, -2.7, 1.5);
-    crate(4.6, -2.7, 1.5); crate(4.6, -2.7, 1.5, 1.5);
-    crate(4.6, 2.7, 1.5);
-    crate(-7.0, -13.6, 1.6); crate(-5.4, -13.6, 1.4); crate(-6.2, -13.6, 1.4, 1.6);
-    crate(7.0, 13.6, 1.6); crate(5.4, 13.6, 1.4);
-    crate(16.2, 2.2, 1.5); crate(16.2, 2.2, 1.5, 1.5);
-    crate(-16.2, -2.2, 1.5);
-    crate(-19.0, 7.6, 1.5); crate(19.0, -7.6, 1.5);
-    crate(3.2, 17.5, 1.5); crate(-3.2, -17.5, 1.5);
-    crate(-15.6, 2.6, 1.5); crate(15.6, -2.6, 1.5);
-    B.push(b(0, 6.4, 3.2, 0.6, 1.05, '#cfc6b8', 0, 0, 0.7));
-    B.push(b(0, -6.4, 3.2, 0.6, 1.05, '#cfc6b8', 0, 0, 0.7));
-    B.push(b(18.6, 6.4, 0.7, 3.4, 1.05, '#cfc6b8', 0, 0, 0.7));
-    B.push(b(-18.6, -6.4, 0.7, 3.4, 1.05, '#cfc6b8', 0, 0, 0.7));
+    [-15.5, 15.5].forEach(function (z) {
+      bx(B, 0, z, 56, 0.2, 0.22, CY, 6, 4.3, 0.5, 1);
+      steps(B, -29, z, 2.6, 7, 0.55, 0.9, 'x', '#9fb8d8', 8);
+    });
+    // engine pods (left / right) — glowing thrusters at corners
+    [-1, 1].forEach(function (s) {
+      bx(B, s * 30, -27, 6, 12, 4.6, '#c7d9ef', 8, 0, 0.5);
+      bx(B, s * 30, 27, 6, 12, 4.6, '#c7d9ef', 8, 0, 0.5);
+      bx(B, s * 30, -21.5, 4.4, 1.0, 0.9, '#ff9a3e', 6, 2.0, 0.5, 1);
+      bx(B, s * 30, 21.5, 4.4, 1.0, 0.9, CY, 6, 2.0, 0.5, 1);
+      // consoles
+      bx(B, s * 16, s * 8, 2.4, 1.3, 1.5, '#9db6d6', 8, 0, 0.6);
+      bx(B, s * 16, s * 8, 2.0, 0.2, 0.6, s > 0 ? MG : CY, 6, 1.2, 0.5, 1);
+    });
+    // cryo pods / alien crates
+    [[-12, -26], [12, -26], [-12, 26], [12, 26]].forEach(function (p) {
+      bx(B, p[0], p[1], 2.2, 3.4, 2.4, '#bfe0f2', 8, 0, 0.6);
+      bx(B, p[0], p[1], 1.4, 2.6, 0.2, CY, 6, 2.4, 0.5, 1);
+    });
+    // viewport windows on walls
+    for (var w = -30; w <= 30; w += 12) {
+      [-1, 1].forEach(function (s) {
+        bx(B, w, s * (half - 1.06), 7.0, 0.22, 2.8, s < 0 ? '#16305e' : '#1b3a6b', 4, 4.0, 0.5);
+        bx(B, w, s * (half - 1.2), 7.0, 0.1, 0.16, CY, 6, 3.7, 0.5, 1);
+        bx(B, s * (half - 1.06), w, 0.22, 7.0, 2.8, '#173263', 4, 4.0, 0.5);
+      });
+    }
     var pads = [
-      { x: 10.5, z: 4.9, r: 1.2, power: 15.0, color: '#ffc857' },
-      { x: -10.5, z: -4.9, r: 1.2, power: 16.8, color: '#ffc857' },
-      { x: 0, z: 15.2, r: 1.2, power: 15.5, color: '#4fd8ff' },
-      { x: 0, z: -15.2, r: 1.2, power: 15.5, color: '#4fd8ff' }
+      { x: 14, z: 14, r: 1.3, power: 16.5, color: CY },
+      { x: -14, z: -14, r: 1.3, power: 16.5, color: CY },
+      { x: 14, z: -14, r: 1.3, power: 16.5, color: MG },
+      { x: -14, z: 14, r: 1.3, power: 16.5, color: MG }
     ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.3, 2.3, 0.14, '#6b5a44', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.8, 1.8, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -20.0, z: 0, yaw: Math.PI / 2 }, { x: -20.0, z: -3.6, yaw: Math.PI / 2 }, { x: -20.0, z: 3.6, yaw: Math.PI / 2 }],
-      1: [{ x: 20.0, z: 0, yaw: -Math.PI / 2 }, { x: 20.0, z: -3.6, yaw: -Math.PI / 2 }, { x: 20.0, z: 3.6, yaw: -Math.PI / 2 }]
-    };
+    addPads(B, pads, '#33486b');
     return {
-      id: 'warehouse', name: '창고', sub: 'WAREHOUSE', tag: '장거리 · 엄폐물',
-      desc: '알록달록 컨테이너 더미 사이 긴 저격 라인과 좁은 샷건 골목, 위층 거점까지.',
-      size: size, half: half, height: 6.2, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#4a9cf0', horizon: '#ffe9c2', stars: 0, clouds: 0.85, sun: [0.7, 0.58], sunCol: '#fff3d6', sunPow: 1.15 },
-      fog: { color: '#f5e6c8', density: 0.003 }, light: [0.4, 0.85, 0.3],
+      id: 'starship', name: '우주선', sub: 'STARSHIP', tag: '근접전 · 에너지 코어 · 76m', biome: '우주선',
+      desc: '심우주를 떠도는 거대 우주선. 중앙 청록 반응로 코어와 상공 캣워크, 양현 엔진 포드가 빛난다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#040a24', horizon: '#2446c8', stars: 1.0, clouds: 0, sun: [0.68, 0.5], sunCol: '#8f9bff', sunPow: 2.3 },
+      fog: { color: '#13245a', density: 0.0016 }, light: [-0.3, 0.9, 0.25],
+      mini: { floor: '#c9d9ee', wall: '#39e6ff', pad: '#39e6ff', accent: '#b26bff' }
+    };
+  }
+
+  /* ============================== 4. WAREHOUSE (창고) ============================== */
+  function buildWarehouse() {
+    var B = [], half = 36, H = 9;
+    var RED = '#ff5a4d', BLU = '#3f8bff', OCH = '#ffc93c', TEA = '#2ec9b5', WOOD = '#dd9b54', STEEL = '#5c7391';
+    shell(B, half, H, { floor: '#e3cda4', floorTile: 2, floorUv: 0.3, wall: '#d8c39a', wallTile: 3, cap: '#8f7a55', wallUv: 0.4 });
+    // ceiling trusses
+    [-20, -7, 7, 20].forEach(function (z) {
+      bx(B, 0, z, 68, 0.9, 0.5, '#8f7a55', 1, 8.4, 0.5);
+      bx(B, 0, z, 12, 0.3, 0.3, '#fff6d8', 6, 8.3, 0.5, 1);
+    });
+    [-22, 22].forEach(function (x) { bx(B, x, 0, 0.9, 66, 0.4, '#8f7a55', 1, 8.9, 0.5); });
+    // tall steel racking shelves along both sides (3 levels, long)
+    [-1, 1].forEach(function (sx) {
+      [-24, 24].forEach(function (rz) {
+        for (var lvl = 0; lvl < 3; lvl++) {
+          bx(B, sx * 31.5, rz, 4.6, 30, 0.32, '#ff9b3d', 1, 0.3 + lvl * 2.3, 0.6);
+        }
+        [-15, -5, 5, 15].forEach(function (oz) {
+          bx(B, sx * 31.5, rz + oz, 4.8, 0.45, 6.9, STEEL, 1, 0, 0.6);
+        });
+        // boxes on shelves
+        for (var k = 0; k < 3; k++) {
+          for (var j = 0; j < 4; j++) {
+            crate(B, sx * 31.3, rz - 11 + j * 7.4 + (k % 2) * 1.4, 1.9, 0.62 + k * 2.3, [WOOD, '#c9894a', '#e8b06a'][j % 3]);
+          }
+        }
+      });
+    });
+    // colorful container stacks in the floor
+    container(B, -11, -9, 9, 'z', 2.9, RED); container(B, -11, -9, 9, 'z', 0.4, OCH);
+    container(B, -9.6, -3.5, 7, 'x', 2.7, BLU);
+    container(B, 11, 9, 9, 'z', 2.9, TEA); bx(B, 11, 9, 3.0, 9.2, 2.7, OCH, 3, 2.9, 0.5);
+    container(B, 9.6, 3.5, 7, 'x', 2.7, RED);
+    container(B, -15, 12, 8, 'x', 2.8, TEA); container(B, 15, -12, 8, 'x', 2.8, BLU);
+    container(B, -22, 4, 6, 'z', 2.8, OCH); container(B, 22, -4, 6, 'z', 2.8, RED);
+    // hanging crane rail + trolley + hook (center back)
+    bx(B, 0, -17.5, 46, 0.7, 0.7, STEEL, 1, 8.0, 0.5);
+    bx(B, 4, -17.5, 3.0, 2.2, 1.4, OCH, 1, 7.3, 0.5);
+    bx(B, 4, -17.5, 0.22, 0.22, 2.4, '#3a4658', 1, 5.0, 0.6);
+    bx(B, 4, -17.5, 1.8, 1.8, 1.5, '#b7c6d8', 1, 3.5, 0.6);
+    // forklift (boxes)
+    bx(B, 17, 14, 2.0, 3.2, 1.6, OCH, 1, 0, 0.6); bx(B, 17, 14, 0.4, 3.8, 3.4, '#3a4658', 1, 0, 0.6);
+    bx(B, 17, 15.5, 2.4, 0.9, 2.4, '#ffd34d', 4, 1.6, 0.5); bx(B, 17, 14, 1.6, 1.6, 0.9, '#2a3446', 4, 1.6, 0.6);
+    // central low cover crates
+    [[-3.5, 5.5], [3.5, -5.5], [-3.5, -5.5], [3.5, 5.5]].forEach(function (p, idx) {
+      crate(B, p[0], p[1], 1.9, 0, [WOOD, '#c9894a', '#e8b06a', WOOD][idx]);
+      if (idx < 2) crate(B, p[0], p[1], 1.5, 1.9, '#c9894a');
+    });
+    var pads = [
+      { x: 16, z: 4, r: 1.3, power: 16.5, color: '#ffc857' },
+      { x: -16, z: -4, r: 1.3, power: 16.5, color: '#ffc857' },
+      { x: 0, z: 19, r: 1.3, power: 16.0, color: '#4fd8ff' },
+      { x: 0, z: -19, r: 1.3, power: 16.0, color: '#4fd8ff' }
+    ];
+    addPads(B, pads, '#6b5a44');
+    return {
+      id: 'warehouse', name: '창고', sub: 'WAREHOUSE', tag: '장거리 · 엄폐물 · 72m', biome: '창고',
+      desc: '72m 대형 창고. 양쪽 3단 철제 랙과 알록달록 컨테이너 더미, 천장 크레인 후크가 사선을 가른다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#4a9cf0', horizon: '#ffe9c2', stars: 0.0, clouds: 0.85, sun: [0.7, 0.58], sunCol: '#fff3d6', sunPow: 1.15 },
+      fog: { color: '#f5e6c8', density: 0.0022 }, light: [0.4, 0.85, 0.3],
       mini: { floor: '#d6bd93', wall: '#ffc93c', pad: '#ffc857', accent: '#ff8a5c' }
     };
   }
 
-  /* ============================== ROOFTOP (도심 옥상) ============================== */
+  /* ============================== 5. ROOFTOP (도심 옥상) ============================== */
   function buildRooftop() {
-    var B = [];
-    var size = 46, half = 23;
-    var CY = '#3cf2ff', MG = '#ff5ac8';
-    var DECK = '#9aaac8', DECK2 = '#8b9cbd', WALL = '#7284ad', WALLTOP = '#5a6b94';
-    B.push(b(0, 0, size, size, 0.2, DECK, 0, -0.2, 0.3));
-    B.push(b(-11.4, 0, 6.4, 41.6, 0.03, DECK2, 12, 0, 0.42));
-    B.push(b(11.4, 0, 6.4, 41.6, 0.03, DECK2, 12, 0, 0.42));
-    B.push(b(0, -half, size + 2, 1.2, 5.7, WALL, 0, 0, 0.42));
-    B.push(b(0, half, size + 2, 1.2, 5.7, WALL, 0, 0, 0.42));
-    B.push(b(-half, 0, 1.2, size + 2, 5.7, WALL, 0, 0, 0.42));
-    B.push(b(half, 0, 1.2, size + 2, 5.7, WALL, 0, 0, 0.42));
-    B.push(b(0, -half, size + 2, 1.3, 0.35, WALLTOP, 0, 5.7, 0.5));
-    B.push(b(0, half, size + 2, 1.3, 0.35, WALLTOP, 0, 5.7, 0.5));
-    B.push(b(-half, 0, 1.3, size + 2, 0.35, WALLTOP, 0, 5.7, 0.5));
-    B.push(b(half, 0, 1.3, size + 2, 0.35, WALLTOP, 0, 5.7, 0.5));
-    B.push(b(0, -22.32, 28, 0.1, 0.22, CY, 6, 4.7, 0.5, 1));
-    B.push(b(-18.6, -22.32, 6.4, 0.1, 0.22, MG, 6, 4.7, 0.5, 1));
-    B.push(b(18.6, -22.32, 6.4, 0.1, 0.22, MG, 6, 4.7, 0.5, 1));
-    B.push(b(0, 22.32, 28, 0.1, 0.22, MG, 6, 4.7, 0.5, 1));
-    B.push(b(-18.6, 22.32, 6.4, 0.1, 0.22, CY, 6, 4.7, 0.5, 1));
-    B.push(b(18.6, 22.32, 6.4, 0.1, 0.22, CY, 6, 4.7, 0.5, 1));
-    B.push(b(-22.32, 0, 0.1, 38, 0.22, CY, 6, 4.7, 0.5, 1));
-    B.push(b(22.32, 0, 0.1, 38, 0.22, MG, 6, 4.7, 0.5, 1));
-    B.push(b(-21.5, 0, 0.12, 40, 0.1, CY, 6, 0.5, 0.5, 1));
-    B.push(b(21.5, 0, 0.12, 40, 0.1, MG, 6, 0.5, 0.5, 1));
-    B.push(b(0, -21.5, 40, 0.12, 0.1, CY, 6, 0.5, 0.5, 1));
-    B.push(b(0, 21.5, 40, 0.12, 0.1, MG, 6, 0.5, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? CY : MG;
-      var pc = sx < 0 ? '#5f9fd8' : '#e08ac0';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 0, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, '#5d6d98', 0, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, tc, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 21.6, 0, 0.12, 6.2, 0.14, '#ffffff', 6, 1.5, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
-      B.push(b(sx * 21.7, 0, 0.2, 8.0, 2.4, '#2c3a5c', 1, 2.8, 0.4));
-      B.push(b(sx * 21.56, 0, 0.08, 6.8, 1.7, tc, 6, 3.15, 0.5, 1));
-      B.push(b(sx * 21.54, 0, 0.06, 4.2, 0.3, '#ffffff', 6, 3.85, 0.5, 1));
+    var B = [], half = 38, H = 8;
+    var CY = '#3cf2ff', MG = '#ff5ac8', DECK = '#7e8cab', DECK2 = '#6c7a99', WALL = '#59688c', WALLC = '#3f4c6b';
+    shell(B, half, H, { floor: DECK, floorTile: 9, floorUv: 0.35, wall: WALL, wallTile: 12, cap: WALLC, wallUv: 0.42 });
+    // roof paths + neon lines
+    [-1, 1].forEach(function (s) {
+      bx(B, s * 16, 0, 6.5, 66, 0.04, DECK2, 9, 0, 0.4);
+      bx(B, s * 13.6, 0, 0.22, 66, 0.07, CY, 6, 0.05, 0.5, 1);
+      bx(B, s * 18.4, 0, 0.22, 66, 0.07, MG, 6, 0.05, 0.5, 1);
     });
-    B.push(b(0, 0, 7.4, 5.8, 1.15, '#4fa6d8', 6, 0, 0.5));
-    B.push(b(0, 0, 0.2, 5.8, 1.17, '#3a5578', 1, 0, 0.6));
-    B.push(b(0, 0, 7.4, 0.2, 1.17, '#3a5578', 1, 0, 0.6));
-    B.push(b(0, -2.95, 7.8, 0.24, 0.14, CY, 6, 1.15, 0.5, 1));
-    B.push(b(0, 2.95, 7.8, 0.24, 0.14, CY, 6, 1.15, 0.5, 1));
-    B.push(b(-3.75, 0, 0.24, 5.9, 0.14, MG, 6, 1.15, 0.5, 1));
-    B.push(b(3.75, 0, 0.24, 5.9, 0.14, MG, 6, 1.15, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? CY : MG;
-      [-1, 1].forEach(function (sz) {
-        var ax = sx * 9.8, az = sz * 6.4;
-        B.push(b(ax, az, 2.4, 2.2, 1.45, '#c2cde0', 9, 0, 0.55));
-        B.push(b(ax, az, 2.5, 2.3, 0.12, '#d8e1ee', 1, 1.45, 0.5));
-        B.push(b(ax - 0.35, az, 1.1, 1.1, 0.1, '#5c6880', 10, 1.57, 0.8));
-        B.push(b(ax, az - sz * 1.12, 1.8, 0.08, 0.16, sx < 0 ? CY : MG, 6, 0.95, 0.5, 1));
-      });
-      B.push(b(sx * 6.0, 0, 1.2, 3.2, 1.18, '#8ea0c2', 0, 0, 0.6));
-      B.push(b(sx * 6.0, 0, 1.26, 3.26, 0.12, tc, 6, 1.18, 0.5, 1));
-      B.push(b(sx * 13.4, 6.8, 1.0, 3.0, 1.1, '#92a4c6', 0, 0, 0.6));
-      B.push(b(sx * 13.4, -6.8, 1.0, 3.0, 1.1, '#92a4c6', 0, 0, 0.6));
-      B.push(b(sx * 13.4, 6.8, 1.04, 3.04, 0.1, tc, 6, 1.1, 0.5, 1));
-      B.push(b(sx * 13.4, -6.8, 1.04, 3.04, 0.1, tc, 6, 1.1, 0.5, 1));
-      B.push(b(sx * 18.8, 17.2, 1.5, 1.5, 1.6, '#b6c4d8', 9, 0, 0.5));
-      B.push(b(sx * 18.8, 17.2, 1.6, 1.6, 0.12, '#d8e1ee', 1, 1.6, 0.5));
+    // skyline towers OUTSIDE the roof (unreachable, big silhouette)
+    var sky = [[-46, -40, 16, 18, 26], [46, -42, 18, 18, 34], [-48, 42, 20, 20, 22], [47, 44, 16, 18, 40], [0, -58, 26, 16, 30], [0, 58, 28, 16, 24], [-58, 0, 16, 26, 36], [58, 0, 16, 26, 28]];
+    sky.forEach(function (t, i) {
+      bx(B, t[0], t[1], t[2], t[3], t[4], i % 2 ? '#2d3a5c' : '#35446c', 12, -2, 0.25);
+      for (var wy = 4; wy < t[4] - 3; wy += 5) {
+        bx(B, t[0], t[1] - t[3] / 2 - 0.2, t[2] * 0.6, 0.2, 0.8, i % 2 ? '#ffe9a0' : '#bfe4ff', 6, wy, 0.5, 1);
+      }
     });
-    [-1, 1].forEach(function (sz) {
-      var tc = sz < 0 ? CY : MG;
-      var lz = sz * 15.1;
-      B.push(b(0, lz, 14.0, 4.4, 1.2, '#7e90b6', 0, 0, 0.5));
-      B.push(b(0, sz * 12.94, 14.0, 0.14, 0.1, tc, 6, 1.17, 0.5, 1));
-      [-1, 1].forEach(function (sx) {
-        B.push(b(sx * 7.75, lz, 1.3, 3.2, 0.42, '#8a9cbe', 0, 0, 0.6));
-        B.push(b(sx * 9.05, lz, 1.3, 3.2, 0.82, '#8a9cbe', 0, 0, 0.6));
-        B.push(b(sx * 7.75, lz, 1.34, 0.14, 0.06, tc, 6, 0.42, 0.5, 1));
-        B.push(b(sx * 4.3, lz - sz * 0.9, 1.5, 1.5, 0.95, '#9aaac8', 0, 1.2, 0.6));
-        B.push(b(sx * 4.3, lz - sz * 0.9, 1.56, 1.56, 0.1, tc, 6, 2.15, 0.5, 1));
-      });
-      B.push(b(0, sz * 16.9, 5.6, 0.5, 2.0, '#2c3a5c', 1, 1.2, 0.45));
-      B.push(b(0, sz * 16.62, 4.8, 0.08, 1.1, tc, 6, 1.65, 0.5, 1));
-      B.push(b(0, sz * 16.6, 3.2, 0.06, 0.14, '#ffffff', 6, 1.42, 0.5, 1));
+    // water tower (signature, corner)
+    [[-28, -26], [-28, -26]].forEach(function () {});
+    [[-30, -27], [30, -27], [-30, 27], [30, 27]].forEach(function (p, i) {
+      if (i !== 0) return;
+      bx(B, p[0], p[1], 0.7, 0.7, 5.2, '#4a3a30', 1, 0, 0.6); bx(B, p[0] + 3, p[1], 0.7, 0.7, 5.2, '#4a3a30', 1, 0, 0.6);
+      bx(B, p[0], p[1] + 3, 0.7, 0.7, 5.2, '#4a3a30', 1, 0, 0.6); bx(B, p[0] + 3, p[1] + 3, 0.7, 0.7, 5.2, '#4a3a30', 1, 0, 0.6);
+      bx(B, p[0] + 1.5, p[1] + 1.5, 5.0, 5.0, 3.8, '#9c6f4a', 2, 5.2, 0.5);
+      bx(B, p[0] + 1.5, p[1] + 1.5, 5.3, 5.3, 0.4, '#6b4a2a', 2, 9.0, 0.5);
+      bx(B, p[0] + 1.5, p[1] + 1.5, 3.6, 3.6, 1.2, '#7a5636', 2, 9.4, 0.5);
+      bx(B, p[0] + 1.5, p[1] + 1.5, 1.2, 1.2, 0.9, '#5a3f26', 2, 10.6, 0.5);
+    });
+    // helipad center (H marking)
+    bx(B, 0, 0, 17, 17, 0.06, '#3f4d6e', 9, 0, 0.4);
+    bx(B, 0, 0, 16.4, 0.7, 0.07, '#ffd34d', 6, 0.07, 0.5, 1);
+    bx(B, 0, 7.85, 16.4, 0.7, 0.07, '#ffd34d', 6, 0.07, 0.5, 1);
+    bx(B, 0, -7.85, 16.4, 0.7, 0.07, '#ffd34d', 6, 0.07, 0.5, 1);
+    bx(B, -7.85, 0, 0.7, 16.4, 0.07, '#ffd34d', 6, 0.07, 0.5, 1);
+    bx(B, 7.85, 0, 0.7, 16.4, 0.07, '#ffd34d', 6, 0.07, 0.5, 1);
+    // H
+    bx(B, -2.4, 0, 1.2, 9.0, 0.08, '#ffffff', 6, 0.08, 0.5, 1);
+    bx(B, 2.4, 0, 1.2, 9.0, 0.08, '#ffffff', 6, 0.08, 0.5, 1);
+    bx(B, 0, 0, 6.0, 1.2, 0.08, '#ffffff', 6, 0.08, 0.5, 1);
+    // giant neon billboards (two sides)
+    bx(B, 0, -35.2, 26, 0.6, 6.6, '#1a1430', 1, 2.5, 0.5);
+    bx(B, 0, -34.8, 24, 0.3, 4.8, MG, 6, 3.4, 0.5, 1);
+    bx(B, -8, -34.6, 6, 0.2, 1.6, '#ffffff', 6, 5.4, 0.5, 1); bx(B, 4, -34.6, 9, 0.2, 1.0, CY, 6, 4.0, 0.5, 1);
+    bx(B, 50.2 - 50 + 0, 0, 0, 0, 0, WALL, 0, 0, 0.5);
+    bx(B, -34.8, 9, 0.3, 20, 4.0, CY, 6, 3.0, 0.5, 1); bx(B, -35.2, 9, 0.6, 22, 5.6, '#1a1430', 1, 2.5, 0.5);
+    // AC units, vents, skylight boxes, crates
+    [[-12, -18], [12, -18], [-12, 18], [12, 18]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 4.2, 3.2, 2.0, '#9aa8c4', 9, 0, 0.55);
+      bx(B, p[0], p[1], 2.6, 2.2, 0.2, '#5d6f8e', 10, 2.0, 0.7);
+      bx(B, p[0] + 2.1, p[1], 0.4, 2.4, 0.5, i % 2 ? CY : MG, 6, 2.2, 0.5, 1);
+    });
+    // tall sign tower (north-east)
+    bx(B, 30, 27, 1.4, 1.4, 10, '#39476a', 1, 0, 0.5);
+    bx(B, 30, 27, 5.2, 0.5, 2.4, MG, 6, 9.0, 0.5, 1);
+    bx(B, 30, 27, 3.4, 0.35, 0.8, '#ffffff', 6, 10.2, 0.5, 1);
+    // low parapet cover
+    [[-20, 0], [20, 0], [0, -22], [0, 22]].forEach(function (p) {
+      bx(B, p[0], p[1], 5.0, 1.4, 1.5, '#8b9cbd', 0, 0, 0.55);
+      bx(B, p[0], p[1], 5.1, 1.5, 0.14, CY, 6, 1.5, 0.5, 1);
     });
     var pads = [
-      { x: -11.8, z: -10.6, r: 1.25, power: 15.8, color: CY },
-      { x: -11.8, z: 10.6, r: 1.25, power: 15.8, color: CY },
-      { x: 11.8, z: -10.6, r: 1.25, power: 15.8, color: MG },
-      { x: 11.8, z: 10.6, r: 1.25, power: 15.8, color: MG }
+      { x: 14, z: 14, r: 1.3, power: 17.0, color: CY },
+      { x: -14, z: -14, r: 1.3, power: 17.0, color: CY },
+      { x: 14, z: -14, r: 1.3, power: 17.0, color: MG },
+      { x: -14, z: 14, r: 1.3, power: 17.0, color: MG }
     ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#566488', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
+    addPads(B, pads, '#2c3854');
     return {
-      id: 'rooftop', name: '도심 옥상', sub: 'ROOFTOP', tag: '황금빛 노을 · 스카이라인',
-      desc: '보랏빛 노을이 번지는 옥상. 채광창과 에어컨 덕트, 양쪽 저격 발코니 사이를 점프 패드로 넘나든다.',
-      size: size, half: half, height: 5.7, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#5b3bb5', horizon: '#ffb066', stars: 0.45, clouds: 0.6, sun: [0.35, 0.6], sunCol: '#ffd27a', sunPow: 1.6 },
-      fog: { color: '#d29ac2', density: 0.0032 }, light: [0.42, 0.82, 0.3],
-      mini: { floor: '#8b9cbd', wall: '#ff5ac8', pad: '#3cf2ff', accent: '#ffb066' }
+      id: 'rooftop', name: '도심 옥상', sub: 'ROOFTOP', tag: '황금빛 노을 · 스카이라인 · 76m', biome: '옥상',
+      desc: '노을 지는 76m 고층 빌딩 옥상. 헬리패드 H 표식, 나무 물탱크, 거대 네온 광고판과 도심 스카이라인이 보인다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#5b3bb5', horizon: '#ffb066', stars: 0.45, clouds: 0.5, sun: [0.3, 0.58], sunCol: '#ffd27a', sunPow: 1.7 },
+      fog: { color: '#d29ac2', density: 0.0018 }, light: [0.42, 0.82, 0.3],
+      mini: { floor: '#5d6b8c', wall: '#3cf2ff', pad: '#3cf2ff', accent: '#ff5ac8' }
     };
   }
 
-  /* ============================== DESERT (사막 유적) ============================== */
+  /* ============================== 6. DESERT (사막 유적) ============================== */
   function buildDesert() {
-    var B = [];
-    var size = 46, half = 23;
-    var TEAL = '#20c9b5', GOLD = '#ffd067', RED = '#ff8a3d';
-    var STONE = '#e0b877', STONE_L = '#ecc98a', STONE_D = '#c99b5c';
-    B.push(b(0, 0, size, size, 0.2, '#e3bd7c', 12, -0.2, 0.28));
-    B.push(b(-11, 9.6, 8, 4, 0.03, '#f3d79a', 11, 0, 0.4));
-    B.push(b(11, -9.6, 8, 4, 0.03, '#f3d79a', 11, 0, 0.4));
-    B.push(b(-16.8, -13.8, 5, 4, 0.03, '#f3d79a', 11, 0, 0.4));
-    B.push(b(16.8, 13.8, 5, 4, 0.03, '#f3d79a', 11, 0, 0.4));
-    B.push(b(0, 0.6, 6.4, 1.4, 0.03, '#f3d79a', 11, 0, 0.4));
-    B.push(b(0, -half, size + 2, 1.2, 5.4, STONE, 12, 0, 0.4));
-    B.push(b(0, half, size + 2, 1.2, 5.4, STONE, 12, 0, 0.4));
-    B.push(b(-half, 0, 1.2, size + 2, 5.4, STONE, 12, 0, 0.4));
-    B.push(b(half, 0, 1.2, size + 2, 5.4, STONE, 12, 0, 0.4));
-    for (var mi = -5; mi <= 5; mi++) {
-      var mp = mi * 3.8;
-      B.push(b(mp, -half, 1.9, 1.3, 0.55, STONE_D, 12, 5.4, 0.55));
-      B.push(b(mp + 1.9, half, 1.9, 1.3, 0.55, STONE_D, 12, 5.4, 0.55));
-      if (mi % 2 === 0) B.push(b(-half, mp, 1.3, 1.9, 0.55, STONE_D, 12, 5.4, 0.55));
-      if (mi % 2 !== 0) B.push(b(half, mp, 1.3, 1.9, 0.55, STONE_D, 12, 5.4, 0.55));
+    var B = [], half = 38, H = 8;
+    var SAND = '#e8cf95', SAND2 = '#d9bb78', STONE = '#d9b06a', STONE2 = '#c49a55', GOLD = '#ffd34d', WATER = '#35c6c9';
+    shell(B, half, H, { floor: SAND, floorTile: 11, floorUv: 0.28, wall: STONE, wallTile: 12, cap: STONE2, wallUv: 0.4 });
+    // sand dune patches & ripples
+    [[-20, 12, 14], [18, -14, 16], [14, 20, 12], [-18, -20, 12]].forEach(function (d) {
+      bx(B, d[0], d[1], d[2], d[2] * 0.7, 0.06, SAND2, 11, 0, 0.3);
+      bx(B, d[0], d[1] + 1.2, d[2] * 0.8, 0.3, 0.07, '#c9a965', 11, 0.06, 0.4);
+    });
+    // stepped pyramid center (base 20, 5 tiers)
+    for (var i = 0; i < 5; i++) {
+      var s = 20 - i * 3.4;
+      bx(B, 0, 0, s, s, 1.0, i % 2 ? STONE : STONE2, 12, i * 1.0, 0.45);
+      bx(B, 0, 0, s + 0.12, s + 0.12, 0.12, i % 2 ? '#f0d492' : '#b98d4b', 4, i * 1.0 + 1.0, 0.5, 1);
     }
-    B.push(b(0, -22.32, 40, 0.08, 0.18, GOLD, 6, 4.1, 0.5, 1));
-    B.push(b(0, 22.32, 40, 0.08, 0.18, GOLD, 6, 4.1, 0.5, 1));
-    B.push(b(-22.32, 0, 0.08, 40, 0.18, TEAL, 6, 4.1, 0.5, 1));
-    B.push(b(22.32, 0, 0.08, 40, 0.18, TEAL, 6, 4.1, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? TEAL : RED;
-      var pc = sx < 0 ? '#9fe6da' : '#f6c8a0';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 12, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, STONE_D, 12, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, tc, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
+    bx(B, 0, 0, 4.2, 4.2, 1.6, STONE, 12, 5.0, 0.5);
+    bx(B, 0, 0, 2.4, 2.4, 1.3, GOLD, 6, 6.6, 0.5, 1);
+    // pyramid stairs on 4 faces
+    [[-1, 0, 'x'], [1, 0, '-x'], [0, -1, 'z'], [0, 1, '-z']].forEach(function (d) {
+      var ox = d[0] * 11.6, oz = d[1] * 11.6;
+      for (var k = 0; k < 6; k++) {
+        if (d[2] === 'x') bx(B, ox + k * 0.95, oz, 0.95, 3.0, 0.35 + k * 0.78, '#e0bc74', 12, 0, 0.5);
+        if (d[2] === '-x') bx(B, ox - k * 0.95, oz, 0.95, 3.0, 0.35 + k * 0.78, '#e0bc74', 12, 0, 0.5);
+        if (d[2] === 'z') bx(B, ox, oz + k * 0.95, 3.0, 0.95, 0.35 + k * 0.78, '#e0bc74', 12, 0, 0.5);
+        if (d[2] === '-z') bx(B, ox, oz - k * 0.95, 3.0, 0.95, 0.35 + k * 0.78, '#e0bc74', 12, 0, 0.5);
+      }
     });
-    [-1, 1].forEach(function (sz) {
-      B.push(b(0, sz * 4.4, 2.6, 2.6, 4.2, STONE_L, 12, 0, 0.5));
-      B.push(b(0, sz * 4.4, 2.9, 2.9, 0.3, STONE_D, 12, 0, 0.5));
-      B.push(b(0, sz * 4.4, 2.7, 2.7, 0.24, GOLD, 6, 2.5, 0.5, 1));
-      B.push(b(0, sz * 4.4, 2.7, 2.7, 0.18, TEAL, 6, 3.6, 0.5, 1));
+    // oasis pond + palms (corner)
+    bx(B, 22, 22, 12, 10, 0.08, WATER, 4, 0.01, 0.35);
+    bx(B, 22, 22, 13, 11, 0.1, '#b99a5a', 11, 0, 0.3);
+    bx(B, 22, 22, 12, 10, 0.08, WATER, 4, 0.09, 0.35);
+    bx(B, 22, 22, 8, 6, 0.03, '#6fe6e1', 4, 0.17, 0.4, 1);
+    palmTree(B, 18, 18, 1.3); palmTree(B, 26, 25, 1.2); palmTree(B, 17.5, 25.5, 1.05); palmTree(B, 26.5, 18.5, 1.1);
+    // obelisk columns (4 around pyramid corners)
+    [[-15, -15], [15, -15], [-15, 15], [15, 15]].forEach(function (p) {
+      bx(B, p[0], p[1], 1.4, 1.4, 6.2, STONE, 12, 0, 0.5);
+      bx(B, p[0], p[1], 0.9, 0.9, 1.4, GOLD, 6, 6.2, 0.5, 1);
     });
-    B.push(b(0, 0, 2.8, 11.4, 1.05, STONE, 12, 4.2, 0.5));
-    B.push(b(0, 0, 2.94, 11.5, 0.16, GOLD, 6, 5.25, 0.5, 1));
-    B.push(b(0, 0, 2.86, 8.2, 0.14, TEAL, 6, 4.25, 0.5, 1));
-    function ruin(x, z, w, d, h, top) {
-      B.push(b(x, z, w, d, h, STONE_L, 12, 0, 0.6));
-      if (top) B.push(b(x, z, w + 0.06, d + 0.06, 0.1, GOLD, 6, h, 0.5, 1));
-    }
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        ruin(sx * 9.0, sz * 8.4, 2.8, 0.9, 1.35, true);
-        ruin(sx * 7.2, sz * 8.4, 1.4, 0.9, 1.25, false);
-        ruin(sx * 11.4, sz * 8.4, 2.0, 0.9, 1.15, true);
-        B.push(b(sx * 7.8, sz * 10.6, 1.3, 1.3, 2.6, STONE, 12, 0, 0.5));
-        B.push(b(sx * 7.7, sz * 10.8, 1.0, 1.0, 0.55, STONE_D, 12, 2.6, 0.6));
-        B.push(b(sx * 7.8, sz * 10.6, 1.36, 1.36, 0.14, TEAL, 6, 1.7, 0.5, 1));
-        B.push(b(sx * 5.6, sz * 12.2, 1.1, 1.1, 1.5, STONE, 12, 0, 0.5));
-        B.push(b(sx * 5.6, sz * 12.2, 1.16, 1.16, 0.12, GOLD, 6, 1.5, 0.5, 1));
-        ruin(sx * 2.6, sz * 8.6, 4.4, 0.9, 1.25, true);
-        B.push(b(sx * 13.6, sz * 6.4, 1.0, 3.8, 2.7, STONE, 12, 0, 0.5));
-        B.push(b(sx * 13.6, sz * 5.2, 1.0, 1.3, 0.5, STONE_D, 12, 2.7, 0.6));
-        B.push(b(sx * 13.6, sz * 6.4, 1.06, 0.16, 0.16, GOLD, 6, 2.0, 0.5, 1));
-      });
+    // ruined sandstone arches + columns
+    arch(B, -24, 0, 'z', 9, 5.4, 1.5, STONE2, 12, '#f0d492');
+    arch(B, 24, -4, 'x', 9, 5.4, 1.5, STONE2, 12, '#f0d492');
+    [[-24, 14], [-24, -14], [23, 14], [23, -16], [-8, 24], [8, 24]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 1.5, 1.5, 3.8 + (i % 2) * 1.4, i % 2 ? STONE : STONE2, 12, 0, 0.5);
+      bx(B, p[0], p[1], 1.9, 1.9, 0.3, '#f0d492', 4, 3.8 + (i % 2) * 1.4, 0.5);
     });
-    [-1, 1].forEach(function (sx) {
-      B.push(b(sx * 13.9, 0, 3.4, 7.4, 0.24, STONE_L, 12, 0, 0.6));
-      B.push(b(sx * 13.9, 0, 2.7, 6.7, 0.05, '#35d3e6', 6, 0.22, 0.5, 1));
-      B.push(b(sx * 13.9, 0, 0.2, 6.7, 0.05, '#c9f7ff', 6, 0.24, 0.5, 1));
-    });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 15.8, sz * 15.4, 5.2, 4.6, 1.15, STONE_L, 12, 0, 0.5));
-        B.push(b(sx * 15.8, sz * 13.14, 5.2, 0.12, 0.1, TEAL, 6, 1.15, 0.5, 1));
-        B.push(b(sx * 15.8, sz * 12.55, 3.4, 1.3, 0.84, STONE, 12, 0, 0.6));
-        B.push(b(sx * 15.8, sz * 11.25, 3.4, 1.3, 0.42, STONE, 12, 0, 0.6));
-        B.push(b(sx * 17.0, sz * 16.5, 1.4, 1.4, 0.95, STONE, 12, 1.15, 0.6));
-        B.push(b(sx * 17.0, sz * 16.5, 1.46, 1.46, 0.1, GOLD, 6, 2.1, 0.5, 1));
-      });
+    // fallen blocks cover
+    [[-8, -16, 4.6, 1.4], [8, 16, 4.6, 1.4], [-16, 8, 1.4, 4.6], [16, -8, 1.4, 4.6], [-6, 6, 3.2, 1.2], [6, -6, 3.2, 1.2]].forEach(function (c) {
+      bx(B, c[0], c[1], c[2], c[3], 1.5, STONE2, 12, 0, 0.5);
+      bx(B, c[0], c[1], c[2] + 0.1, c[3] + 0.1, 0.14, '#f0d492', 4, 1.5, 0.5);
     });
     var pads = [
-      { x: -10.2, z: -13.0, r: 1.25, power: 15.8, color: TEAL },
-      { x: -10.2, z: 13.0, r: 1.25, power: 15.8, color: TEAL },
-      { x: 10.2, z: -13.0, r: 1.25, power: 15.8, color: GOLD },
-      { x: 10.2, z: 13.0, r: 1.25, power: 15.8, color: GOLD }
+      { x: 12, z: 12, r: 1.3, power: 16.0, color: '#ffc857' }, { x: -12, z: -12, r: 1.3, power: 16.0, color: '#ffc857' },
+      { x: 12, z: -12, r: 1.3, power: 16.0, color: '#4fd8ff' }, { x: -12, z: 12, r: 1.3, power: 16.0, color: '#4fd8ff' }
     ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#6b5a3c', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
+    addPads(B, pads, '#8a6a3a');
     return {
-      id: 'desert', name: '사막 유적', sub: 'DESERT', tag: '사막 · 중앙 아치',
-      desc: '황금빛 사막 한가운데 무너진 유적. 중앙 아치와 네 모퉁이 고지, 오아시스 물길이 시야를 가른다.',
-      size: size, half: half, height: 5.4, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#3f86e0', horizon: '#ffe0a0', stars: 0, clouds: 0.7, sun: [0.5, 0.74], sunCol: '#fff3cc', sunPow: 2.0 },
-      fog: { color: '#f7e2b8', density: 0.004 }, light: [0.42, 0.86, 0.28],
-      mini: { floor: '#d6a968', wall: '#ffd27a', pad: '#20c9b5', accent: '#ffc85c' }
+      id: 'desert', name: '사막 유적', sub: 'DESERT RUINS', tag: '사막 · 계단 피라미드 · 76m', biome: '사막',
+      desc: '76m 황금 사막. 5층 계단 피라미드와 오아시스 연못, 오벨리스크·잔해 아치가 사선을 만든다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#3f8fe6', horizon: '#ffe2a8', stars: 0, clouds: 0.7, sun: [0.5, 0.74], sunCol: '#fff3cc', sunPow: 2.0 },
+      fog: { color: '#f7e2b8', density: 0.0026 }, light: [0.42, 0.86, 0.28],
+      mini: { floor: '#e3c88e', wall: '#d9b06a', pad: '#ffc857', accent: '#35c6c9' }
     };
   }
 
-  /* ============================== SNOW (설원 기지) ============================== */
+  /* ============================== 7. SNOW (설원 기지) ============================== */
   function buildSnow() {
-    var B = [];
-    var size = 46, half = 23;
-    var BLUE = '#3a9bff', ORANGE = '#ff9a3d', ICE = '#a5e6ff';
-    var SNOW = '#f6fbff', PACKED = '#dbeaf7', METAL = '#c4d7e8', METAL_D = '#94b0cd';
-    B.push(b(0, 0, size, size, 0.2, SNOW, 11, -0.2, 0.28));
-    B.push(b(-11.4, 0, 6.4, 41.6, 0.03, PACKED, 7, 0, 0.42));
-    B.push(b(11.4, 0, 6.4, 41.6, 0.03, PACKED, 7, 0, 0.42));
-    B.push(b(0, 11.9, 30, 3.0, 0.03, PACKED, 7, 0, 0.42));
-    B.push(b(0, -11.9, 30, 3.0, 0.03, PACKED, 7, 0, 0.42));
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 10.4, sz * 10.4, 4.6, 3.0, 0.03, '#8fe0fb', 6, 0, 0.4, 1));
-        B.push(b(sx * 17.6, sz * 14.6, 4.2, 3.2, 0.14, '#ffffff', 11, 0, 0.4));
-      });
+    var B = [], half = 38, H = 8;
+    var SNOW = '#f2f9ff', ICE = '#a9e4ff', ICE2 = '#7fd2f2', PINE = '#2b6b4f', STEEL = '#8fa3bd';
+    shell(B, half, H, { floor: SNOW, floorTile: 11, floorUv: 0.26, wall: '#bfe3ff', wallTile: 12, cap: SNOW, trim: '#7fd2f2', wallUv: 0.4 });
+    // frozen lake (center-left)
+    bx(B, -14, 12, 20, 16, 0.07, ICE2, 4, 0, 0.3);
+    bx(B, -14, 12, 18, 14, 0.05, '#c6efff', 4, 0.07, 0.4);
+    bx(B, -14, 12, 10, 0.4, 0.04, '#ffffff', 4, 0.12, 0.5);
+    bx(B, -17, 10, 0.4, 6, 0.04, '#ffffff', 4, 0.12, 0.5);
+    // radar dish tower (signature, back corner)
+    bx(B, 26, -26, 5.0, 5.0, 6.5, STEEL, 1, 0, 0.5);
+    bx(B, 26, -26, 3.0, 3.0, 2.2, '#e8f3ff', 12, 6.5, 0.5);
+    bx(B, 26, -26, 9.0, 9.0, 0.5, '#f7fcff', 0, 8.7, 0.5);
+    bx(B, 26, -26, 6.4, 6.4, 0.5, ICE, 6, 9.2, 0.5, 1);
+    bx(B, 26, -26, 2.4, 2.4, 2.4, '#ffffff', 6, 9.7, 0.5, 1);
+    bx(B, 26, -26, 1.0, 1.0, 1.8, '#ff5a4d', 6, 12.1, 0.5, 1);
+    // ice bunkers (low walls, 4)
+    [[-12, -18, 8, 1.6], [12, -18, 8, 1.6], [-12, 24, 8, 1.6], [12, 24, 8, 1.6], [-24, 6, 1.6, 8], [24, 6, 1.6, 8]].forEach(function (w) {
+      bx(B, w[0], w[1], w[2], w[3], 2.2, ICE, 12, 0, 0.55);
+      bx(B, w[0], w[1], w[2] + 0.2, w[3] + 0.2, 0.22, SNOW, 11, 2.2, 0.5);
+      bx(B, w[0], w[1], w[2] > w[3] ? w[2] * 0.8 : 0.3, w[2] > w[3] ? 0.3 : w[3] * 0.8, 0.16, '#d6f4ff', 6, 1.2, 0.5, 1);
     });
-    B.push(b(0, -half, size + 2, 1.2, 5.7, '#c2daee', 1, 0, 0.42));
-    B.push(b(0, half, size + 2, 1.2, 5.7, '#c2daee', 1, 0, 0.42));
-    B.push(b(-half, 0, 1.2, size + 2, 5.7, '#c2daee', 1, 0, 0.42));
-    B.push(b(half, 0, 1.2, size + 2, 5.7, '#c2daee', 1, 0, 0.42));
-    B.push(b(0, -half, size + 2, 1.3, 0.36, '#9dbbd8', 1, 5.7, 0.5));
-    B.push(b(0, half, size + 2, 1.3, 0.36, '#9dbbd8', 1, 5.7, 0.5));
-    B.push(b(-half, 0, 1.3, size + 2, 0.36, '#9dbbd8', 1, 5.7, 0.5));
-    B.push(b(half, 0, 1.3, size + 2, 0.36, '#9dbbd8', 1, 5.7, 0.5));
-    B.push(b(0, -22.32, 34, 0.1, 0.22, BLUE, 6, 4.0, 0.5, 1));
-    B.push(b(0, 22.32, 34, 0.1, 0.22, BLUE, 6, 4.0, 0.5, 1));
-    B.push(b(-22.32, 0, 0.1, 34, 0.22, BLUE, 6, 4.0, 0.5, 1));
-    B.push(b(22.32, 0, 0.1, 34, 0.22, BLUE, 6, 4.0, 0.5, 1));
-    [-15, -5, 5, 15].forEach(function (px) {
-      B.push(b(px, -22.32, 6, 0.1, 0.22, ORANGE, 6, 2.3, 0.5, 1));
-      B.push(b(px, 22.32, 6, 0.1, 0.22, ORANGE, 6, 2.3, 0.5, 1));
-      B.push(b(-22.32, px, 0.1, 6, 0.22, ORANGE, 6, 2.3, 0.5, 1));
-      B.push(b(22.32, px, 0.1, 6, 0.22, ORANGE, 6, 2.3, 0.5, 1));
+    // igloo dome (corner, ring + cap)
+    ringOf(B, -26, 26, 4.2, 10, 1.6, 1.6, '#eaf6ff', 12, null, 0.2);
+    ringOf(B, -26, 26, 2.3, 7, 1.5, 2.9, '#f7fcff', 12, null, 0.4);
+    bx(B, -26, 26, 2.6, 2.6, 1.0, '#ffffff', 12, 3.0, 0.5);
+    bx(B, -26, 26 + 3.9, 2.2, 0.4, 1.7, '#3a6a8a', 4, 0, 0.5);
+    // pine trees with snow caps
+    [[-20, -8], [-8, -26], [20, 10], [8, 28], [29, 14], [-30, -14], [16, -10]].forEach(function (p, i) {
+      treePine(B, p[0], p[1], 1.15 + (i % 3) * 0.15, PINE, true);
     });
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLUE : ORANGE;
-      var pc = sx < 0 ? '#c9e3fa' : '#ffe2c4';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 7, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, '#b0cde4', 1, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, tc, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
+    // snowmen / ice crystal clusters
+    [[5, 5], [-5, -5], [8, -22]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 1.5, 1.5, 1.2, '#ffffff', 11, 0, 0.6);
+      bx(B, p[0], p[1], 1.1, 1.1, 1.0, '#f4fbff', 11, 1.2, 0.6);
+      bx(B, p[0], p[1], 0.8, 0.8, 0.8, '#ffffff', 11, 2.2, 0.6);
+      bx(B, p[0], p[1], 0.28, 0.28, 0.4, '#ff8a3d', 6, 2.4, 0.5, 1);
     });
-    B.push(b(0, 0, 9.4, 9.4, 1.12, '#c2d9ea', 1, 0, 0.5));
-    B.push(b(0, 0, 8.8, 8.8, 0.04, '#dbeaf7', 7, 1.12, 0.4));
-    [-1, 1].forEach(function (sx) {
-      B.push(b(sx * 5.95, 0, 1.15, 4.4, 0.38, '#b6d3e8', 1, 0, 0.6));
-      B.push(b(sx * 4.95, 0, 1.15, 4.4, 0.75, '#b6d3e8', 1, 0, 0.6));
-      B.push(b(sx * 5.95, 0, 1.2, 0.14, 0.06, BLUE, 6, 0.38, 0.5, 1));
-    });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 3.4, sz * 3.4, 1.3, 1.3, 0.9, '#a9cde8', 1, 1.12, 0.6));
-        B.push(b(sx * 3.4, sz * 3.4, 1.36, 1.36, 0.1, BLUE, 6, 2.02, 0.5, 1));
-      });
-    });
-    B.push(b(0, 0, 1.3, 1.3, 3.4, METAL_D, 1, 1.12, 0.5));
-    B.push(b(0, 0, 1.42, 1.42, 0.2, BLUE, 6, 2.3, 0.5, 1));
-    B.push(b(0, 0, 1.42, 1.42, 0.2, BLUE, 6, 3.5, 0.5, 1));
-    B.push(b(0, 0, 3.2, 0.5, 0.22, '#e6f3fc', 1, 4.52, 0.5));
-    [-1, 1].forEach(function (sx) {
-      B.push(b(sx * 1.45, 0, 0.26, 0.26, 0.28, ORANGE, 6, 4.72, 0.5, 1));
-    });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var bx = sx * 9.9, bz = sz * 6.5;
-        B.push(b(bx, bz, 2.8, 2.2, 1.5, METAL, 1, 0, 0.55));
-        B.push(b(bx, bz, 2.9, 2.3, 0.14, '#e6f0fa', 5, 1.5, 0.9));
-        B.push(b(bx, bz - sz * 1.13, 2.2, 0.06, 0.18, BLUE, 6, 0.95, 0.5, 1));
-        B.push(b(bx, bz + sz * 1.13, 1.2, 0.06, 0.18, ORANGE, 6, 0.95, 0.5, 1));
-        B.push(b(sx * 14.2, sz * 10.8, 1.0, 3.0, 1.15, '#c6dff2', 1, 0, 0.6));
-        B.push(b(sx * 14.2, sz * 10.8, 1.06, 3.06, 0.12, ORANGE, 6, 1.15, 0.5, 1));
-      });
-      B.push(b(sx * 12.9, 0, 1.0, 3.4, 1.2, ICE, 6, 0, 0.5, 1));
-      B.push(b(sx * 12.9, 0, 1.06, 3.46, 0.1, '#ffffff', 6, 1.2, 0.5, 1));
-      B.push(b(0, sx * 12.2, 4.4, 0.8, 1.25, ICE, 6, 0, 0.5, 1));
-      B.push(b(0, sx * 12.2, 4.46, 0.86, 0.1, '#ffffff', 6, 1.25, 0.5, 1));
-    });
-    [-1, 1].forEach(function (sz) {
-      var tc = sz < 0 ? BLUE : ORANGE;
-      var rz = sz * 15.4;
-      B.push(b(0, rz, 15.0, 4.4, 1.15, '#e6f2fb', 11, 0, 0.4));
-      B.push(b(0, sz * 13.24, 15.0, 0.14, 0.1, ICE, 6, 1.12, 0.5, 1));
-      [-1, 1].forEach(function (sx) {
-        B.push(b(sx * 7.85, rz, 1.3, 3.2, 0.4, PACKED, 7, 0, 0.6));
-        B.push(b(sx * 9.15, rz, 1.3, 3.2, 0.78, PACKED, 7, 0, 0.6));
-        B.push(b(sx * 4.2, rz - sz * 0.2, 1.6, 1.5, 0.95, ICE, 6, 1.15, 0.5, 1));
-        B.push(b(sx * 4.2, rz - sz * 0.2, 1.66, 1.56, 0.08, '#ffffff', 6, 2.1, 0.5, 1));
-      });
-      B.push(b(0, sz * 16.9, 3.0, 0.9, 1.1, METAL, 1, 1.15, 0.55));
-      B.push(b(0, sz * 16.9, 3.06, 0.96, 0.1, tc, 6, 2.25, 0.5, 1));
+    // snowy ramps & cover blocks
+    [[-4, 12, 5, 1.4], [4, -12, 5, 1.4], [14, 4, 1.4, 5], [-14, -4, 1.4, 5]].forEach(function (c) {
+      bx(B, c[0], c[1], c[2], c[3], 1.6, '#d9effc', 12, 0, 0.5);
+      bx(B, c[0], c[1], c[2] + 0.1, c[3] + 0.1, 0.2, '#ffffff', 11, 1.6, 0.5);
     });
     var pads = [
-      { x: -10.6, z: 10.6, r: 1.25, power: 16.0, color: BLUE },
-      { x: 10.6, z: -10.6, r: 1.25, power: 16.0, color: BLUE },
-      { x: -10.6, z: -10.6, r: 1.25, power: 16.0, color: ORANGE },
-      { x: 10.6, z: 10.6, r: 1.25, power: 16.0, color: ORANGE }
+      { x: 12, z: 12, r: 1.3, power: 16.5, color: '#4fd8ff' }, { x: -12, z: -12, r: 1.3, power: 16.5, color: '#4fd8ff' },
+      { x: 12, z: -12, r: 1.3, power: 16.5, color: '#ffffff' }, { x: -12, z: 12, r: 1.3, power: 16.5, color: '#ffffff' }
     ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#4a6078', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
+    addPads(B, pads, '#5a7a99');
     return {
-      id: 'snow', name: '설원 기지', sub: 'SNOW BASE', tag: '설원 · 레이더 고지',
-      desc: '햇살이 눈부신 극지 연구 기지. 중앙 레이더 플랫폼과 얼음 엄폐물, 양쪽 능선 사이를 점프 패드로 오간다.',
-      size: size, half: half, height: 5.7, boxes: B, pads: pads, spawns: spawns,
+      id: 'snow', name: '설원 기지', sub: 'SNOW BASE', tag: '설원 · 레이더 고지 · 76m', biome: '설원',
+      desc: '76m 빙설 기지. 거대 레이더 접시탑, 얼음 벙커, 이글루와 꽁꽁 언 호수가 반짝인다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
       sky: { top: '#2f86e8', horizon: '#f2faff', stars: 0, clouds: 0.85, sun: [0.32, 0.82], sunCol: '#ffffff', sunPow: 1.8 },
-      fog: { color: '#edf8ff', density: 0.005 }, light: [0.34, 0.88, 0.28],
-      mini: { floor: '#dbeaf7', wall: '#7fd4ff', pad: '#ff9a3d', accent: '#3aa0ff' }
+      fog: { color: '#edf8ff', density: 0.0028 }, light: [0.34, 0.88, 0.28],
+      mini: { floor: '#e6f4ff', wall: '#7fd2f2', pad: '#4fd8ff', accent: '#ffffff' }
     };
   }
 
-  /* ============================== LAVA (용암 캐니언) ============================== */
+  /* ============================== 8. LAVA (용암 캐니언) ============================== */
   function buildLava() {
-    var B = [];
-    var size = 46, half = 23;
-    var LAVA = '#ff7a1a', LAVA_HOT = '#ffc23a', AMBER = '#ffb02e', CRIM = '#ff4d6a';
-    var ROCK = '#a67d6e', ROCK_L = '#bf937c', ROCK_D = '#8c675c';
-    B.push(b(0, -15.5, size, 15, 0.25, ROCK, 12, -0.25, 0.3));
-    B.push(b(0, 15.5, size, 15, 0.25, ROCK, 12, -0.25, 0.3));
-    B.push(b(-15.5, 0, 15, 16, 0.25, ROCK, 12, -0.25, 0.3));
-    B.push(b(15.5, 0, 15, 16, 0.25, ROCK, 12, -0.25, 0.3));
-    B.push(b(0, 0, 16, 16, 0.07, LAVA, 6, -0.25, 0.5, 1));
-    B.push(b(0, 0, 11.6, 11.6, 0.03, LAVA_HOT, 6, -0.18, 0.5, 1));
-    B.push(b(0, -11.6, 0.9, 6.4, 0.04, LAVA, 6, 0.01, 0.5, 1));
-    B.push(b(0, 11.6, 0.9, 6.4, 0.04, LAVA, 6, 0.01, 0.5, 1));
-    B.push(b(-12.6, 0, 0.8, 5.2, 0.04, LAVA, 6, 0.01, 0.5, 1));
-    B.push(b(12.6, 0, 0.8, 5.2, 0.04, LAVA, 6, 0.01, 0.5, 1));
-    B.push(b(-15.8, -12.2, 5.6, 0.6, 0.04, LAVA, 6, 0.01, 0.5, 1));
-    B.push(b(15.8, 12.2, 5.6, 0.6, 0.04, LAVA, 6, 0.01, 0.5, 1));
-    B.push(b(-15.8, 12.2, 5.6, 0.6, 0.04, LAVA_HOT, 6, 0.01, 0.5, 1));
-    B.push(b(15.8, -12.2, 5.6, 0.6, 0.04, LAVA_HOT, 6, 0.01, 0.5, 1));
-    B.push(b(0, -half, size + 2, 1.2, 6.2, '#b47a68', 0, 0, 0.42));
-    B.push(b(0, half, size + 2, 1.2, 6.2, '#b47a68', 0, 0, 0.42));
-    B.push(b(-half, 0, 1.2, size + 2, 6.2, '#b47a68', 0, 0, 0.42));
-    B.push(b(half, 0, 1.2, size + 2, 6.2, '#b47a68', 0, 0, 0.42));
-    B.push(b(0, -half, size + 2, 1.3, 0.4, '#8f5a50', 0, 6.2, 0.5));
-    B.push(b(0, half, size + 2, 1.3, 0.4, '#8f5a50', 0, 6.2, 0.5));
-    B.push(b(-half, 0, 1.3, size + 2, 0.4, '#8f5a50', 0, 6.2, 0.5));
-    B.push(b(half, 0, 1.3, size + 2, 0.4, '#8f5a50', 0, 6.2, 0.5));
-    B.push(b(0, -22.32, 40, 0.08, 0.2, LAVA, 6, 3.2, 0.5, 1));
-    B.push(b(0, 22.32, 40, 0.08, 0.2, LAVA, 6, 3.2, 0.5, 1));
-    B.push(b(-22.32, 0, 0.08, 40, 0.2, LAVA, 6, 3.2, 0.5, 1));
-    B.push(b(22.32, 0, 0.08, 40, 0.2, LAVA, 6, 3.2, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? AMBER : CRIM;
-      var pc = sx < 0 ? '#c69b88' : '#bf8a94';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 12, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, '#8a6158', 0, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, tc, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
+    var B = [], half = 38, H = 10;
+    var ROCK = '#2c2333', ROCK2 = '#3a2d43', LAVA = '#ff5a1f', LAVA2 = '#ffb02e', OBS = '#1b1522', GOLD = '#ffb02e';
+    shell(B, half, H, { floor: ROCK, floorTile: 12, floorUv: 0.4, wall: '#3d2534', wallTile: 12, cap: '#1d1522', trim: LAVA, wallUv: 0.4 });
+    // central lava lake (16×16) with dark crust islands
+    bx(B, 0, 0, 18, 18, 0.06, LAVA, 6, 0, 0.4, 1);
+    bx(B, 0, 0, 16, 16, 0.05, LAVA2, 6, 0.06, 0.4, 1);
+    bx(B, 0, 0, 18, 18, 0.16, '#1d1522', 12, -0.16, 0.4);
+    bx(B, 0, 0, 16.6, 16.6, 0.08, LAVA, 6, 0.0, 0.4, 1);
+    [[-5, -5, 2.4], [5, -5, 2.0], [-5, 5, 2.2], [5, 5, 2.6], [0, 6.6, 1.8], [0, -6.6, 1.8]].forEach(function (i) {
+      bx(B, i[0], i[1], i[2], i[2], 0.3, OBS, 12, 0.08, 0.5);
     });
-    B.push(b(0, 0, 3.4, 16.2, 0.25, ROCK_D, 12, -0.25, 0.5));
-    B.push(b(0, 0, 4.2, 16.4, 0.42, ROCK_L, 12, 0, 0.5));
-    [-1, 1].forEach(function (sx) {
-      B.push(b(sx * 2.02, 0, 0.3, 16.4, 0.52, '#8a6a60', 12, 0.42, 0.6));
-      B.push(b(sx * 2.02, 0, 0.34, 16.5, 0.08, LAVA_HOT, 6, 0.94, 0.5, 1));
+    // lava channels running out along the 4 axes
+    [-1, 1].forEach(function (s) {
+      bx(B, 0, s * 24, 4.6, 16, 0.07, LAVA, 6, 0, 0.4, 1);
+      bx(B, 0, s * 24, 2.4, 16, 0.05, LAVA2, 6, 0.07, 0.4, 1);
+      bx(B, s * 24, 0, 16, 4.6, 0.07, LAVA, 6, 0, 0.4, 1);
+      bx(B, s * 24, 0, 16, 2.4, 0.05, LAVA2, 6, 0.07, 0.4, 1);
     });
-    [-1, 1].forEach(function (sx) {
-      B.push(b(sx * 5.5, 0, 1.7, 16.2, 0.25, ROCK_D, 12, -0.25, 0.5));
-      B.push(b(sx * 5.5, 0, 2.1, 16.4, 0.16, '#a37c6c', 12, 0, 0.55));
-      B.push(b(sx * 4.5, 0, 0.12, 16.4, 0.14, LAVA, 6, 0.16, 0.5, 1));
-      B.push(b(sx * 6.5, 0, 0.12, 16.4, 0.14, LAVA, 6, 0.16, 0.5, 1));
+    // ===== signature: floating obsidian bridge across the lava lake (along X) =====
+    bx(B, 0, 0, 26, 3.4, 0.5, OBS, 12, 1.6, 0.5);
+    bx(B, 0, 0, 26.2, 3.6, 0.14, GOLD, 6, 2.1, 0.5, 1);
+    [-9, -3, 3, 9].forEach(function (x) {
+      bx(B, x, -1.8, 0.8, 0.8, 4.2, '#33263b', 1, 0, 0.5);
+      bx(B, x, 1.8, 0.8, 0.8, 4.2, '#33263b', 1, 0, 0.5);
+      bx(B, x, 0, 0.5, 4.4, 0.9, '#4a3554', 1, 4.2, 0.5);
     });
-    function spire(x, z, s) {
-      B.push(b(x, z, 2.2 * s, 2.2 * s, 1.0, '#b2836f', 0, 0, 0.6));
-      B.push(b(x + 0.1 * s, z - 0.1 * s, 1.6 * s, 1.6 * s, 1.25, '#a17462', 0, 1.0, 0.6));
-      B.push(b(x, z, 0.95 * s, 0.95 * s, 0.85, '#8f6454', 0, 2.25, 0.7));
-      B.push(b(x, z, 1.0 * s, 1.0 * s, 0.12, LAVA, 6, 1.6, 0.5, 1));
-      B.push(b(x, z, 0.42 * s, 0.42 * s, 0.14, LAVA_HOT, 6, 3.1, 0.5, 1));
-    }
-    spire(-11.6, -12.8, 1); spire(11.6, 12.8, 1);
-    spire(11.6, -12.8, 1); spire(-11.6, 12.8, 1);
-    spire(-17.6, 15.6, 0.8); spire(17.6, -15.6, 0.8);
-    spire(17.6, 15.6, 0.8); spire(-17.6, -15.6, 0.8);
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 9.4, sz * 10.2, 3.2, 0.9, 1.2, '#b2836f', 12, 0, 0.6));
-        B.push(b(sx * 9.4, sz * 10.2, 3.26, 0.96, 0.12, AMBER, 6, 1.2, 0.5, 1));
-      });
+    // side broken platforms
+    bx(B, 0, -10.5, 7.0, 3.4, 0.5, OBS, 12, 1.2, 0.5);
+    bx(B, 0, 10.5, 7.0, 3.4, 0.5, OBS, 12, 1.2, 0.5);
+    // volcano cone at corner (stacked dark blocks + glowing crater)
+    bx(B, -27, -27, 16, 16, 2.0, '#3a2430', 12, 0, 0.4);
+    bx(B, -27, -27, 12, 12, 2.0, '#472a38', 12, 2.0, 0.4);
+    bx(B, -27, -27, 8, 8, 2.0, '#55303f', 12, 4.0, 0.4);
+    bx(B, -27, -27, 4.4, 4.4, 1.4, '#65394a', 12, 6.0, 0.4);
+    bx(B, -27, -27, 2.8, 2.8, 0.5, LAVA2, 6, 7.4, 0.5, 1);
+    bx(B, -27, -27, 1.2, 1.2, 1.6, LAVA, 6, 7.9, 0.5, 1);
+    // lava falls on the back wall
+    [-8, 8].forEach(function (x) {
+      bx(B, x, -36.1, 2.6, 0.35, 8.2, LAVA, 6, 0.6, 0.5, 1);
+      bx(B, x, -36.1, 1.2, 0.3, 8.2, LAVA2, 6, 0.6, 0.5, 1);
     });
-    B.push(b(0, -13.9, 3.8, 0.9, 1.25, '#b2836f', 12, 0, 0.6));
-    B.push(b(0, -13.9, 3.86, 0.96, 0.12, AMBER, 6, 1.25, 0.5, 1));
-    B.push(b(0, 13.9, 3.8, 0.9, 1.25, '#b2836f', 12, 0, 0.6));
-    B.push(b(0, 13.9, 3.86, 0.96, 0.12, CRIM, 6, 1.25, 0.5, 1));
-    [-1, 1].forEach(function (sz) {
-      var tc = sz < 0 ? AMBER : CRIM;
-      B.push(b(0, sz * 17.2, 13.0, 4.0, 1.2, ROCK_L, 12, 0, 0.5));
-      B.push(b(0, sz * 15.24, 13.0, 0.14, 0.1, tc, 6, 1.17, 0.5, 1));
-      [-1, 1].forEach(function (sx) {
-        B.push(b(sx * 7.15, sz * 17.2, 1.3, 3.4, 0.42, ROCK_L, 12, 0, 0.6));
-        B.push(b(sx * 8.45, sz * 17.2, 1.3, 3.4, 0.84, ROCK_L, 12, 0, 0.6));
-        B.push(b(sx * 4.2, sz * 16.8, 1.5, 1.5, 0.95, '#b2836f', 12, 1.2, 0.6));
-        B.push(b(sx * 4.2, sz * 16.8, 1.56, 1.56, 0.1, tc, 6, 2.15, 0.5, 1));
-      });
+    // obsidian pillars + heated rock cover
+    [[-16, -14], [16, -14], [-16, 14], [16, 14]].forEach(function (p) {
+      bx(B, p[0], p[1], 2.2, 2.2, 5.4, OBS, 1, 0, 0.5);
+      bx(B, p[0], p[1], 1.4, 1.4, 0.8, GOLD, 6, 5.4, 0.5, 1);
+    });
+    [[-14, 0], [14, 0], [0, -22], [0, 22], [-22, -8], [22, 8]].forEach(function (p) {
+      bx(B, p[0], p[1], 4.4, 1.4, 1.5, ROCK2, 12, 0, 0.5);
+      bx(B, p[0], p[1], 3.6, 0.5, 0.12, LAVA, 6, 1.5, 0.5, 1);
     });
     var pads = [
-      { x: -10.2, z: -4.2, r: 1.25, power: 16.0, color: AMBER },
-      { x: -10.2, z: 4.2, r: 1.25, power: 16.0, color: AMBER },
-      { x: 10.2, z: -4.2, r: 1.25, power: 16.0, color: CRIM },
-      { x: 10.2, z: 4.2, r: 1.25, power: 16.0, color: CRIM }
+      { x: 12, z: 12, r: 1.3, power: 17.5, color: GOLD }, { x: -12, z: -12, r: 1.3, power: 17.5, color: GOLD },
+      { x: 12, z: -12, r: 1.3, power: 17.5, color: LAVA }, { x: -12, z: 12, r: 1.3, power: 17.5, color: LAVA }
     ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#5a463e', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
+    addPads(B, pads, '#140f1a');
     return {
-      id: 'lava', name: '용암 캐니언', sub: 'LAVA CANYON', tag: '용암 · 중앙 다리',
-      desc: '불타는 노을 아래 들끓는 용암 협곡. 중앙 돌다리와 양옆 다리, 화산 암석 첨탑 사이를 점프 패드로 건넌다.',
-      size: size, half: half, height: 6.2, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#7b2d86', horizon: '#ff9a4a', stars: 0.2, clouds: 0.45, sun: [0.5, 0.5], sunCol: '#ffe28a', sunPow: 2.0 },
-      fog: { color: '#ffb07a', density: 0.004 }, light: [0.42, 0.84, 0.25],
-      mini: { floor: '#bf937c', wall: '#ff8a3d', pad: '#ffb02e', accent: '#ff5a1e' }
+      id: 'lava', name: '용암 캐니언', sub: 'LAVA CANYON', tag: '용암 · 중앙 다리 · 76m', biome: '용암',
+      desc: '76m 화산 캐니언. 중앙 16m 용암 호수를 가르는 흑요석 부유 다리와 폭포, 화산 분화구가 타오른다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#3b0f24', horizon: '#ff7a3c', stars: 0.15, clouds: 0.35, sun: [0.5, 0.46], sunCol: '#ffb066', sunPow: 2.2 },
+      fog: { color: '#ff9a6a', density: 0.0022 }, light: [0.42, 0.84, 0.25],
+      mini: { floor: '#2c2333', wall: '#ff5a1f', pad: '#ffb02e', accent: '#ff5a1f' }
     };
   }
 
-  /* ============================== PLAYGROUND (놀이터) ============================== */
+  /* ============================== 9. PLAYGROUND (놀이터) ============================== */
   function buildPlayground() {
-    var B = [];
-    var size = 46, half = 23;
-    var YEL = '#ffd43b', RED = '#ff5a5f', BLU = '#3f9bff', PUR = '#b06bff', CREAM = '#fff2d8', ORN = '#ff9f43';
-    B.push(b(0, 0, size, size, 0.2, '#79d957', 11, -0.2, 0.3));
-    B.push(b(-9, -8, 9.6, 9.6, 0.03, '#ffe066', 7, 0, 0.4));
-    B.push(b(9, 8, 9.6, 9.6, 0.03, '#ff9a9e', 7, 0, 0.4));
-    B.push(b(-9, 8, 9.6, 9.6, 0.03, '#8ecbff', 7, 0, 0.4));
-    B.push(b(9, -8, 9.6, 9.6, 0.03, '#d9b8ff', 7, 0, 0.4));
-    B.push(b(-15.6, 0, 8.4, 4.4, 0.03, '#fff0a8', 7, 0, 0.4));
-    B.push(b(15.6, 0, 8.4, 4.4, 0.03, '#ffc2c4', 7, 0, 0.4));
-    B.push(b(0, -half, size + 2, 1.2, 5.2, CREAM, 1, 0, 0.5));
-    B.push(b(0, half, size + 2, 1.2, 5.2, CREAM, 1, 0, 0.5));
-    B.push(b(-half, 0, 1.2, size + 2, 5.2, CREAM, 1, 0, 0.5));
-    B.push(b(half, 0, 1.2, size + 2, 5.2, CREAM, 1, 0, 0.5));
-    B.push(b(0, -half, size + 2, 1.3, 0.4, YEL, 0, 5.2, 0.5));
-    B.push(b(0, half, size + 2, 1.3, 0.4, RED, 0, 5.2, 0.5));
-    B.push(b(-half, 0, 1.3, size + 2, 0.4, BLU, 0, 5.2, 0.5));
-    B.push(b(half, 0, 1.3, size + 2, 0.4, PUR, 0, 5.2, 0.5));
-    B.push(b(0, -22.32, 38, 0.08, 0.5, RED, 6, 3.4, 0.5, 1));
-    B.push(b(0, 22.32, 38, 0.08, 0.5, BLU, 6, 3.4, 0.5, 1));
-    B.push(b(-22.32, 0, 0.08, 38, 0.5, YEL, 6, 3.4, 0.5, 1));
-    B.push(b(22.32, 0, 0.08, 38, 0.5, PUR, 6, 3.4, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLU : RED;
-      var pc = sx < 0 ? '#bfe0ff' : '#ffd0d2';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 0, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, CREAM, 1, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, tc, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
+    var B = [], half = 36, H = 7;
+    var RED = '#ff5a5a', YEL = '#ffd34d', BLU = '#3f9bff', GRN = '#42c96a', PUR = '#a56bff', WHT = '#ffffff';
+    shell(B, half, H, { floor: '#e8f3fb', floorTile: 11, floorUv: 0.3, wall: '#bfe6ff', wallTile: 0, cap: '#5bb8ff', wallUv: 0.45 });
+    // 4 colour rubber mat quadrants + white hopscotch
+    bx(B, -16, -16, 30, 30, 0.06, '#ff8f8f', 11, 0, 0.3);
+    bx(B, 16, -16, 30, 30, 0.06, '#ffe27a', 11, 0.01, 0.3);
+    bx(B, -16, 16, 30, 30, 0.06, '#8fc4ff', 11, 0.01, 0.3);
+    bx(B, 16, 16, 30, 30, 0.06, '#8be0a4', 11, 0.01, 0.3);
+    bx(B, 0, 0, 8, 8, 0.07, '#c9d6e4', 11, 0.02, 0.3);
+    for (var hs = 0; hs < 5; hs++) bx(B, -2 + (hs % 2) * 1.4, 12.5 - hs * 2.2, 1.5, 1.5, 0.05, WHT, 4, 0.08, 0.5);
+    // ===== signature: giant slide tower =====
+    [[-10, -10], [-1, -10], [-10, -1], [-1, -1]].forEach(function (p) {
+      bx(B, p[0], p[1], 0.9, 0.9, 5.2, '#e6604d', 1, 0, 0.6);
     });
-    B.push(b(0, 0, 7.2, 7.2, 0.7, YEL, 12, 0, 0.45));
-    B.push(b(0, 0, 7.2, 7.2, 0.08, '#ffe98a', 7, 0.7, 0.32));
-    [-1, 1].forEach(function (s) {
-      B.push(b(0, s * 4.15, 3.2, 1.0, 0.42, ORN, 12, 0, 0.5));
-      B.push(b(0, s * 4.85, 3.2, 0.5, 0.21, ORN, 12, 0, 0.5));
-      B.push(b(s * 4.15, 0, 1.0, 3.2, 0.42, ORN, 12, 0, 0.5));
-      B.push(b(s * 4.85, 0, 0.5, 3.2, 0.21, ORN, 12, 0, 0.5));
-    });
-    B.push(b(0, 0, 1.5, 1.5, 1.0, RED, 4, 0.7, 0.6));
-    B.push(b(0, 0, 1.6, 1.6, 0.12, '#ffffff', 6, 1.7, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 2.9, sz * 2.9, 0.42, 0.42, 2.4, '#ffffff', 0, 0.7, 0.6));
-      });
-    });
-    B.push(b(0, 0, 7.6, 7.6, 0.24, RED, 4, 3.1, 0.5));
-    B.push(b(0, 0, 7.7, 7.7, 0.1, YEL, 6, 3.34, 0.5, 1));
-    B.push(b(0, 0, 0.6, 0.6, 0.5, YEL, 4, 3.44, 0.6));
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var c1 = (sx < 0) ? ((sz < 0) ? BLU : YEL) : ((sz < 0) ? PUR : RED);
-        var c2 = (sx < 0) ? ((sz < 0) ? YEL : BLU) : ((sz < 0) ? RED : PUR);
-        var tx = sx * 13.4, tz = sz * 12.0;
-        B.push(b(tx, tz, 4.2, 4.2, 1.7, c1, 12, 0, 0.45));
-        B.push(b(tx, tz, 4.26, 4.26, 0.1, '#ffffff', 6, 1.7, 0.5, 1));
-        B.push(b(tx - sx * 2.9, tz, 1.4, 2.4, 0.84, c2, 12, 0, 0.55));
-        B.push(b(tx - sx * 3.6, tz, 0.9, 2.4, 0.42, c2, 12, 0, 0.55));
-        B.push(b(tx + sx * 2.9, tz, 1.5, 1.5, 1.1, c2, 12, 0, 0.5));
-        B.push(b(tx + sx * 3.9, tz, 1.3, 1.5, 0.55, c2, 12, 0, 0.5));
-        [-1, 1].forEach(function (ax) { [-1, 1].forEach(function (az) {
-          B.push(b(tx + ax * 1.75, tz + az * 1.75, 0.34, 0.34, 1.5, '#ffffff', 0, 1.7, 0.6));
-        }); });
-        B.push(b(tx, tz, 4.4, 4.4, 0.2, c2, 4, 3.2, 0.5));
-        B.push(b(tx, tz, 0.5, 0.5, 0.4, YEL, 6, 3.4, 0.5, 1));
-      });
-    });
-    function arch(cx, cz, rot) {
-      var w = rot ? 0.5 : 4.8, d = rot ? 4.8 : 0.5;
-      var pw = rot ? 0.5 : 0.6, pd = rot ? 0.6 : 0.5;
-      var oz = rot ? 0 : 2.1;
-      var ox = rot ? 2.1 : 0;
-      B.push(b(cx - ox, cz - oz, pw, pd, 2.3, RED, 4, 0, 0.6));
-      B.push(b(cx + ox, cz + oz, pw, pd, 2.3, RED, 4, 0, 0.6));
-      B.push(b(cx, cz, w, d, 0.5, YEL, 6, 2.3, 0.5, 1));
+    bx(B, -5.5, -5.5, 10, 10, 0.5, '#ffd34d', 2, 5.2, 0.5);
+    bx(B, -5.5, -5.5, 10.2, 10.2, 0.25, RED, 6, 5.7, 0.5, 1);
+    // roof awning
+    bx(B, -5.5, -5.5, 11, 11, 0.4, PUR, 3, 7.2, 0.5);
+    [[-10, -10], [-1, -10], [-10, -1], [-1, -1]].forEach(function (p) { bx(B, p[0], p[1], 0.7, 0.7, 1.9, '#e6604d', 1, 5.7, 0.6); });
+    // slide ramps descending from platform (two slides: yellow + blue)
+    for (var sl = 0; sl < 6; sl++) {
+      bx(B, -0.8 + sl * 1.15, -9.0, 1.15, 2.4, 0.35, sl % 2 ? YEL : '#ff9d3c', 4, 5.4 - sl * 0.8, 0.5);
+      bx(B, -4.0, -0.8 + sl * 1.15, 2.4, 1.15, 0.35, sl % 2 ? BLU : '#5fc3ff', 4, 5.4 - sl * 0.8, 0.5);
     }
-    arch(-8.8, 0, 1);
-    arch(8.8, 0, 1);
-    arch(0, -8.8, 0);
-    arch(0, 8.8, 0);
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 5.0, sz * 12.6, 3.0, 0.9, 1.05, (sx < 0 ? YEL : RED), 4, 0, 0.6));
-        B.push(b(sx * 5.0, sz * 12.6, 3.06, 0.96, 0.12, '#ffffff', 6, 1.05, 0.5, 1));
-        B.push(b(sx * 16.4, sz * 6.2, 1.5, 1.5, 1.15, (sz < 0 ? BLU : PUR), 4, 0, 0.6));
-        B.push(b(sx * 16.4, sz * 6.2, 1.56, 1.56, 0.12, YEL, 6, 1.15, 0.5, 1));
-      });
+    // stairs to platform
+    for (var st = 0; st < 8; st++) bx(B, -11.5 - st * 0.8, -5.5, 0.8, 3.0, 0.65 + st * 0.58, '#f2f7fb', 12, 0, 0.5);
+    // swing set
+    bx(B, 17, -18, 0.7, 0.7, 4.4, '#5b6b80', 1, 0, 0.6); bx(B, 27, -18, 0.7, 0.7, 4.4, '#5b6b80', 1, 0, 0.6);
+    bx(B, 22, -18, 11.4, 0.6, 0.5, RED, 1, 4.4, 0.5);
+    [19.4, 24.6].forEach(function (x, i) {
+      bx(B, x, -18, 0.14, 0.14, 2.6, '#5b6b80', 1, 1.7, 0.7);
+      bx(B, x, -18, 1.4, 0.7, 0.25, i ? YEL : BLU, 4, 1.5, 0.5);
     });
+    // roundabout (merry-go-round)
+    ringOf(B, 20, 16, 3.6, 10, 1.1, 0.5, '#ff8a5c', 4, null, 0.2);
+    bx(B, 20, 16, 7.6, 7.6, 0.3, '#ffb347', 4, 0, 0.4);
+    bx(B, 20, 16, 1.4, 1.4, 2.4, PUR, 1, 0, 0.6);
+    bx(B, 20, 16, 2.2, 2.2, 0.4, YEL, 6, 2.4, 0.5, 1);
+    // sandbox (corner)
+    [[-26, 24], [-14, 24], [-26, 14], [-14, 14]].forEach(function (p) { bx(B, p[0], p[1], 1.4, 1.4, 0.9, '#c99a62', 2, 0, 0.7); });
+    bx(B, -20, 19, 11.4, 11.4, 0.08, '#f2dda4', 11, 0, 0.3);
+    bx(B, -22, 21, 2.4, 2.4, 0.6, '#ffd34d', 2, 0.1, 0.7);
+    bx(B, -19, 17, 1.6, 1.6, 0.6, '#ff8a5c', 2, 0.1, 0.7);
+    // climbing frame + low cover blocks
+    [[10, 6], [22, 4], [6, 24], [26, 28], [-22, -22], [4, -24]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 2.6, 1.2, 1.2, [RED, YEL, BLU, GRN, PUR, '#ff9d3c'][i], 4, 0, 0.5);
+      bx(B, p[0], p[1], 2.7, 1.3, 0.18, WHT, 6, 1.2, 0.5, 1);
+    });
+    [[-28, 4], [28, -4], [4, -28], [-4, 28]].forEach(function (p) { bx(B, p[0], p[1], 1.2, 1.2, 3.8, '#5b6b80', 1, 0, 0.6); bx(B, p[0], p[1], 2.6, 2.6, 0.4, iColor(p[0]), 6, 3.8, 0.5, 1); });
+    function iColor(v) { return v < 0 ? RED : BLU; }
     var pads = [
-      { x: -10.2, z: -4.6, r: 1.25, power: 15.8, color: RED },
-      { x: -10.2, z: 4.6, r: 1.25, power: 15.8, color: BLU },
-      { x: 10.2, z: -4.6, r: 1.25, power: 15.8, color: PUR },
-      { x: 10.2, z: 4.6, r: 1.25, power: 15.8, color: YEL }
+      { x: 12, z: 12, r: 1.3, power: 16.0, color: RED }, { x: -12, z: -12, r: 1.3, power: 16.0, color: YEL },
+      { x: 12, z: -12, r: 1.3, power: 16.0, color: BLU }, { x: -12, z: 12, r: 1.3, power: 16.0, color: GRN }
     ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#46587a', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
+    addPads(B, pads, '#9fb8cc');
     return {
-      id: 'playground', name: '놀이터', sub: 'PLAYGROUND', tag: '미끄럼틀 · 개방형',
-      desc: '햇살 가득한 알록달록 놀이터. 미끄럼틀 타워와 무지개 터널 아치, 중앙 모험 데크를 점프 패드로 누빈다.',
-      size: size, half: half, height: 5.2, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#3d9bff', horizon: '#d8f3ff', stars: 0, clouds: 1.0, sun: [0.42, 0.82], sunCol: '#fff6d8', sunPow: 1.5 },
-      fog: { color: '#e3f6ff', density: 0.0026 }, light: [0.4, 0.88, 0.2],
-      mini: { floor: '#79d957', wall: '#ffd43b', pad: '#ff5a5f', accent: '#3f9bff' }
+      id: 'playground', name: '놀이터', sub: 'PLAYGROUND', tag: '미끄럼틀 · 개방형 · 72m', biome: '놀이터',
+      desc: '72m 알록달록 야외 놀이터. 거대 미끄럼틀 타워와 그네·회전목마·모래놀이터가 사방으로 열려 있다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#35a2ff', horizon: '#d8f4ff', stars: 0, clouds: 1.0, sun: [0.42, 0.82], sunCol: '#fff6d8', sunPow: 1.5 },
+      fog: { color: '#e3f6ff', density: 0.0017 }, light: [0.4, 0.88, 0.2],
+      mini: { floor: '#bfe0ff', wall: '#ff8a5c', pad: '#ffd34d', accent: '#3f9bff' }
     };
   }
 
-  /* ============================== CASTLE (중세 성곽) ============================== */
+  /* ============================== 10. CASTLE (중세 성곽) ============================== */
   function buildCastle() {
-    var B = [];
-    var size = 46, half = 23;
-    var STONE = '#e2d5b8', STONE_L = '#efe5cd', STONE_D = '#cbb994', BLUE = '#2f8bff', RED = '#ff4655', GOLD = '#ffc93c', WATER = '#4cc3ff';
-    B.push(b(0, 0, size, size, 0.2, '#d9ccab', 12, -0.2, 0.3));
-    B.push(b(0, 0, 15, 15, 0.03, '#e6dabd', 12, 0, 0.4));
-    B.push(b(0, -half, size + 2, 1.2, 5.8, STONE, 12, 0, 0.42));
-    B.push(b(0, half, size + 2, 1.2, 5.8, STONE, 12, 0, 0.42));
-    B.push(b(-half, 0, 1.2, size + 2, 5.8, STONE, 12, 0, 0.42));
-    B.push(b(half, 0, 1.2, size + 2, 5.8, STONE, 12, 0, 0.42));
-    for (var mi = -5; mi <= 5; mi++) {
-      var mp = mi * 3.8;
-      B.push(b(mp, -half, 1.9, 1.3, 0.55, STONE_D, 12, 5.8, 0.55));
-      B.push(b(mp + 1.9, half, 1.9, 1.3, 0.55, STONE_D, 12, 5.8, 0.55));
-      if (mi % 2 === 0) B.push(b(-half, mp, 1.3, 1.9, 0.55, STONE_D, 12, 5.8, 0.55));
-      if (mi % 2 !== 0) B.push(b(half, mp, 1.3, 1.9, 0.55, STONE_D, 12, 5.8, 0.55));
-    }
-    B.push(b(0, -22.32, 38, 0.08, 0.24, BLUE, 6, 4.3, 0.5, 1));
-    B.push(b(0, 22.32, 38, 0.08, 0.24, RED, 6, 4.3, 0.5, 1));
-    B.push(b(-22.32, 0, 0.08, 38, 0.24, GOLD, 6, 4.3, 0.5, 1));
-    B.push(b(22.32, 0, 0.08, 38, 0.24, GOLD, 6, 4.3, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLUE : RED;
-      var pc = sx < 0 ? '#c9e1f7' : '#f6cdd2';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 12, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, STONE_D, 12, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, tc, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
-    });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var tx = sx * 19.0, tz = sz * 19.0;
-        B.push(b(tx, tz, 2.8, 2.8, 5.6, STONE, 12, 0, 0.45));
-        B.push(b(tx, tz, 3.2, 3.2, 0.5, STONE_L, 12, 0, 0.5));
-        B.push(b(tx, tz, 3.0, 3.0, 0.35, STONE_D, 12, 5.6, 0.5));
-        [-1, 1].forEach(function (ax) { [-1, 1].forEach(function (az) {
-          B.push(b(tx + ax * 1.15, tz + az * 1.15, 0.6, 0.6, 0.5, STONE_D, 12, 5.95, 0.6));
-        }); });
-        B.push(b(tx, tz, 0.18, 0.18, 1.6, (sx < 0 ? BLUE : RED), 4, 6.45, 0.8));
-        B.push(b(tx - sx * 0.5, tz, 0.9, 0.08, 0.5, (sx < 0 ? BLUE : RED), 6, 7.1, 0.5, 1));
-      });
-    });
-    B.push(b(0, -6.6, 15.2, 2.2, 0.08, WATER, 6, 0, 0.5, 1));
-    B.push(b(0, 6.6, 15.2, 2.2, 0.08, WATER, 6, 0, 0.5, 1));
-    B.push(b(-6.6, 0, 2.2, 10.8, 0.08, WATER, 6, 0, 0.5, 1));
-    B.push(b(6.6, 0, 2.2, 10.8, 0.08, WATER, 6, 0, 0.5, 1));
-    B.push(b(0, -7.75, 15.6, 0.24, 0.1, STONE_D, 12, 0.04, 0.5));
-    B.push(b(0, 7.75, 15.6, 0.24, 0.1, STONE_D, 12, 0.04, 0.5));
-    B.push(b(-7.75, 0, 0.24, 15.6, 0.1, STONE_D, 12, 0.04, 0.5));
-    B.push(b(7.75, 0, 0.24, 15.6, 0.1, STONE_D, 12, 0.04, 0.5));
-    B.push(b(0, -6.6, 3.2, 2.6, 0.36, STONE_L, 12, 0, 0.5));
-    B.push(b(0, 6.6, 3.2, 2.6, 0.36, STONE_L, 12, 0, 0.5));
-    B.push(b(-6.6, 0, 2.6, 3.2, 0.36, STONE_L, 12, 0, 0.5));
-    B.push(b(6.6, 0, 2.6, 3.2, 0.36, STONE_L, 12, 0, 0.5));
-    B.push(b(0, 0, 10.6, 10.6, 1.0, STONE_L, 12, 0, 0.45));
-    B.push(b(0, 0, 10.6, 10.6, 0.06, '#f6efdc', 7, 1.0, 0.32));
-    [-1, 1].forEach(function (s) {
-      B.push(b(0, s * 5.85, 3.4, 1.1, 0.65, STONE, 12, 0, 0.5));
-      B.push(b(0, s * 6.5, 3.4, 0.4, 0.32, STONE, 12, 0, 0.5));
-      B.push(b(s * 5.85, 0, 1.1, 3.4, 0.65, STONE, 12, 0, 0.5));
-      B.push(b(s * 6.5, 0, 0.4, 3.4, 0.32, STONE, 12, 0, 0.5));
-    });
-    [-1, 1].forEach(function (s) {
-      [-1, 1].forEach(function (t) {
-        B.push(b(t * 3.3, s * 5.0, 3.0, 0.5, 0.75, STONE, 12, 1.0, 0.6));
-        B.push(b(s * 5.0, t * 3.3, 0.5, 3.0, 0.75, STONE, 12, 1.0, 0.6));
-      });
-    });
-    B.push(b(0, 0, 2.6, 2.6, 2.8, STONE_D, 12, 1.0, 0.5));
-    B.push(b(0, 0, 2.8, 2.8, 0.3, BLUE, 6, 2.4, 0.5, 1));
-    B.push(b(0, 0, 2.8, 2.8, 0.3, RED, 6, 3.2, 0.5, 1));
-    B.push(b(0, 0, 3.0, 3.0, 0.35, STONE_L, 12, 3.55, 0.5));
-    B.push(b(0, 0, 0.9, 0.9, 0.8, GOLD, 4, 3.9, 0.7));
-    B.push(b(0, 0, 0.4, 0.4, 0.8, RED, 6, 4.7, 0.5, 1));
-    [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sz) {
-      B.push(b(sx * 3.9, sz * 3.9, 1.3, 1.3, 1.5, STONE, 12, 1.0, 0.6));
-      B.push(b(sx * 3.9, sz * 3.9, 1.4, 1.4, 0.16, (sx < 0 ? BLUE : RED), 6, 2.5, 0.5, 1));
-    }); });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var tc = sx < 0 ? BLUE : RED;
-        B.push(b(sx * 9.6, sz * 9.0, 3.8, 0.9, 1.25, STONE_L, 12, 0, 0.6));
-        B.push(b(sx * 9.6, sz * 9.0, 3.86, 0.96, 0.12, GOLD, 6, 1.25, 0.5, 1));
-        B.push(b(sx * 13.9, sz * 6.0, 1.0, 3.4, 1.15, STONE, 12, 0, 0.6));
-        B.push(b(sx * 13.9, sz * 6.0, 1.06, 3.46, 0.1, tc, 6, 1.15, 0.5, 1));
-        B.push(b(sx * 15.6, sz * 12.4, 1.6, 1.6, 1.3, STONE_D, 12, 0, 0.6));
-        B.push(b(sx * 15.6, sz * 12.4, 1.66, 1.66, 0.12, GOLD, 6, 1.3, 0.5, 1));
-        B.push(b(sx * 6.4, sz * 12.6, 0.9, 0.9, 3.4, STONE, 12, 0, 0.5));
-        B.push(b(sx * 6.4, sz * 12.6 + sz * 0.5, 0.6, 0.08, 1.4, tc, 6, 1.8, 0.5, 1));
-      });
-    });
-    var pads = [
-      { x: -10.4, z: -4.2, r: 1.25, power: 15.8, color: BLUE },
-      { x: -10.4, z: 4.2, r: 1.25, power: 15.8, color: BLUE },
-      { x: 10.4, z: -4.2, r: 1.25, power: 15.8, color: RED },
-      { x: 10.4, z: 4.2, r: 1.25, power: 15.8, color: RED }
-    ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#6b6250', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
-    return {
-      id: 'castle', name: '중세 성곽', sub: 'CASTLE', tag: '성채 · 중앙 다리',
-      desc: '햇살 아래 우뚝 선 성채. 해자 위 네 다리와 중앙 성루 플랫폼, 모퉁이 망루 사이를 점프 패드로 넘나든다.',
-      size: size, half: half, height: 5.8, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#3e8ef0', horizon: '#e3f4ff', stars: 0, clouds: 0.9, sun: [0.55, 0.8], sunCol: '#fff8e6', sunPow: 1.4 },
-      fog: { color: '#dcefff', density: 0.0028 }, light: [0.42, 0.88, 0.2],
-      mini: { floor: '#d9ccab', wall: '#cbb994', pad: '#2f8bff', accent: '#ffc93c' }
-    };
-  }
-
-  /* ============================== STATION (지하철역) ============================== */
-  function buildStation() {
-    var B = [];
-    var size = 46, half = 23;
-    var TILE = '#f2f5f9', YEL = '#ffd23f', BLUE = '#2f8bff', RED = '#ff4655', STEEL = '#c3ceda';
-    B.push(b(0, 0, size, size, 0.2, TILE, 7, -0.2, 0.3));
-    [-1, 1].forEach(function (sx) {
-      B.push(b(sx * 4.9, 0, 3.2, 42, 0.05, '#93a1b5', 10, 0, 0.4));
-      B.push(b(sx * 4.2, 0, 0.18, 42, 0.08, '#dbe3ec', 1, 0.05, 0.5));
-      B.push(b(sx * 5.6, 0, 0.18, 42, 0.08, '#dbe3ec', 1, 0.05, 0.5));
-      B.push(b(sx * 3.0, 0, 0.3, 42, 0.04, YEL, 6, 0.005, 0.5, 1));
-      B.push(b(sx * 6.8, 0, 0.3, 42, 0.04, YEL, 6, 0.005, 0.5, 1));
-    });
-    B.push(b(0, 0, 4.6, 21, 0.4, TILE, 7, 0, 0.4));
-    B.push(b(0, 10.45, 4.6, 0.3, 0.1, YEL, 6, 0.4, 0.5, 1));
-    B.push(b(0, -10.45, 4.6, 0.3, 0.1, YEL, 6, 0.4, 0.5, 1));
-    B.push(b(0, 0, 1.7, 3.4, 1.25, BLUE, 1, 0.4, 0.55));
-    B.push(b(0, 0, 1.8, 3.5, 0.14, '#ffffff', 6, 1.65, 0.5, 1));
-    B.push(b(0, 6.4, 1.5, 2.4, 0.9, STEEL, 1, 0.4, 0.6));
-    B.push(b(0, -6.4, 1.5, 2.4, 0.9, STEEL, 1, 0.4, 0.6));
-    B.push(b(0, -half, size + 2, 1.2, 5.6, '#e9eff7', 0, 0, 0.5));
-    B.push(b(0, half, size + 2, 1.2, 5.6, '#e9eff7', 0, 0, 0.5));
-    B.push(b(-half, 0, 1.2, size + 2, 5.6, '#e9eff7', 0, 0, 0.5));
-    B.push(b(half, 0, 1.2, size + 2, 5.6, '#e9eff7', 0, 0, 0.5));
-    B.push(b(0, -half, size + 2, 1.3, 0.4, '#cbd6e2', 0, 5.6, 0.5));
-    B.push(b(0, half, size + 2, 1.3, 0.4, '#cbd6e2', 0, 5.6, 0.5));
-    B.push(b(-half, 0, 1.3, size + 2, 0.4, '#cbd6e2', 0, 5.6, 0.5));
-    B.push(b(half, 0, 1.3, size + 2, 0.4, '#cbd6e2', 0, 5.6, 0.5));
-    B.push(b(0, -22.32, 38, 0.1, 0.7, BLUE, 6, 3.6, 0.5, 1));
-    B.push(b(0, 22.32, 38, 0.1, 0.7, BLUE, 6, 3.6, 0.5, 1));
-    B.push(b(-22.32, 0, 0.1, 38, 0.7, BLUE, 6, 3.6, 0.5, 1));
-    B.push(b(22.32, 0, 0.1, 38, 0.7, BLUE, 6, 3.6, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLUE : RED;
-      var pc = sx < 0 ? '#c6e0f8' : '#ffd3d8';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 7, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, '#d5deea', 1, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, tc, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
-    });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        [-6.6, -14.4].forEach(function (z) {
-          var pz = sz * Math.abs(z);
-          B.push(b(sx * 8.8, pz, 0.95, 0.95, 4.8, '#eef2f7', 0, 0, 0.55));
-          B.push(b(sx * 8.8, pz, 1.05, 1.05, 0.24, BLUE, 6, 2.7, 0.5, 1));
-          B.push(b(sx * 8.8, pz, 1.1, 1.1, 0.3, YEL, 4, 0, 0.6));
-        });
-        B.push(b(sx * 10.2, sz * 11.6, 2.2, 2.2, 1.5, '#f8fafc', 1, 0, 0.55));
-        B.push(b(sx * 10.2, sz * 11.6, 2.3, 2.3, 0.22, (sz < 0 ? BLUE : RED), 6, 1.5, 0.5, 1));
-        B.push(b(sx * 15.4, sz * 4.4, 3.2, 0.9, 1.05, '#9fb0c4', 1, 0, 0.6));
-        B.push(b(sx * 15.4, sz * 4.4, 3.26, 0.96, 0.1, YEL, 6, 1.05, 0.5, 1));
-        B.push(b(sx * 16.6, sz * 13.4, 1.4, 1.4, 1.25, '#b9c6d6', 1, 0, 0.6));
-      });
-    });
-    [-14, 0, 14].forEach(function (z) {
-      B.push(b(0, z, 46, 0.9, 0.35, '#cdd8e4', 1, 5.35, 0.5));
-      B.push(b(0, z, 14, 0.4, 0.12, '#fffbe0', 6, 5.29, 0.5, 1));
-    });
-    B.push(b(-10.5, 0, 0.8, 46, 0.35, '#cdd8e4', 1, 5.6, 0.5));
-    B.push(b(10.5, 0, 0.8, 46, 0.35, '#cdd8e4', 1, 5.6, 0.5));
-    var pads = [
-      { x: -12.6, z: -8.4, r: 1.3, power: 15.8, color: BLUE },
-      { x: -12.6, z: 8.4, r: 1.3, power: 15.8, color: BLUE },
-      { x: 12.6, z: -8.4, r: 1.3, power: 15.8, color: RED },
-      { x: 12.6, z: 8.4, r: 1.3, power: 15.8, color: RED }
-    ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.5, 2.5, 0.14, '#5b6b80', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 2.0, 2.0, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
-    return {
-      id: 'station', name: '지하철역', sub: 'STATION', tag: '대합실 · 중앙 승강장',
-      desc: '반짝이는 타일 대합실과 중앙 승강장. 노란 안전선과 기둥, 매표소 엄폐물 사이로 전투가 흐른다.',
-      size: size, half: half, height: 5.6, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#59a9f5', horizon: '#e8f4ff', stars: 0, clouds: 0.7, sun: [0.5, 0.8], sunCol: '#ffffff', sunPow: 1.4 },
-      fog: { color: '#e6f1fb', density: 0.0026 }, light: [0.4, 0.9, 0.25],
-      mini: { floor: '#eef2f7', wall: '#2f8bff', pad: '#ffd23f', accent: '#ff4655' }
-    };
-  }
-
-  /* ============================== DOCK (항구 컨테이너) ============================== */
-  function buildDock() {
-    var B = [];
-    var size = 46, half = 23;
-    var CONC = '#e3e8ee', SEA = '#8fb6d6', STEEL = '#a9b8c8', RED = '#ff5a4d', BLUE = '#3f8bff', YEL = '#ffc93c', TEAL = '#2ec9b5';
-    B.push(b(0, 0, size, size, 0.2, CONC, 7, -0.2, 0.3));
-    B.push(b(0, 0, 40, 0.5, 0.03, YEL, 6, 0.005, 0.5, 1));
-    B.push(b(-11.3, 0, 0.3, 40, 0.03, '#ffffff', 6, 0.005, 0.5, 1));
-    B.push(b(11.3, 0, 0.3, 40, 0.03, '#ffffff', 6, 0.005, 0.5, 1));
-    B.push(b(0, -half, size + 2, 1.2, 1.8, SEA, 0, 0, 0.45));
-    B.push(b(0, half, size + 2, 1.2, 1.8, SEA, 0, 0, 0.45));
-    B.push(b(-half, 0, 1.2, size + 2, 1.8, SEA, 0, 0, 0.45));
-    B.push(b(half, 0, 1.2, size + 2, 1.8, SEA, 0, 0, 0.45));
-    B.push(b(0, -half, size + 2, 1.3, 0.28, '#6f9cc4', 0, 1.8, 0.5));
-    B.push(b(0, half, size + 2, 1.3, 0.28, '#6f9cc4', 0, 1.8, 0.5));
-    B.push(b(-half, 0, 1.3, size + 2, 0.28, '#6f9cc4', 0, 1.8, 0.5));
-    B.push(b(half, 0, 1.3, size + 2, 0.28, '#6f9cc4', 0, 1.8, 0.5));
-    for (var bi = -4; bi <= 4; bi++) {
-      var bp = bi * 5.2;
+    var B = [], half = 38, H = 10;
+    var STONE = '#8b939c', STONE2 = '#767e88', STONE3 = '#9aa2ab', ROOF = '#c0392b', WOOD = '#a9743e', WATER = '#2f7bbf', BANNER = '#ff4655', BANNER2 = '#2f8bff';
+    shell(B, half, H, { floor: '#9aa3ad', floorTile: 12, floorUv: 0.35, wall: '#8a929b', wallTile: 12, cap: '#5f6771', wallUv: 0.4 });
+    // crenellations along all walls
+    for (var c = -34; c <= 34; c += 4.4) {
       [-1, 1].forEach(function (s) {
-        B.push(b(bp, s * 21.9, 0.5, 0.5, 0.9, YEL, 4, 1.8, 0.6));
-        B.push(b(s * 21.9, bp, 0.5, 0.5, 0.9, YEL, 4, 1.8, 0.6));
+        bx(B, c, s * (half - 0.9), 2.4, 1.2, 1.2, STONE3, 12, H + 0.45, 0.5);
+        bx(B, s * (half - 0.9), c, 1.2, 2.4, 1.2, STONE3, 12, H + 0.45, 0.5);
       });
     }
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var cx = sx * 19.6, cz = sz * 19.6;
-        B.push(b(cx, cz, 1.0, 1.0, 5.8, STEEL, 1, 0, 0.5));
-        B.push(b(cx, cz, 1.6, 1.6, 0.4, YEL, 4, 5.8, 0.6));
-        B.push(b(cx, cz, 2.2, 1.8, 1.1, YEL, 4, 4.4, 0.55));
-        B.push(b(cx - sx * 2.6, cz, 6.0, 0.6, 0.45, YEL, 4, 5.2, 0.5));
-        B.push(b(cx - sx * 2.6, cz, 5.0, 0.2, 0.12, RED, 6, 5.6, 0.5, 1));
-        B.push(b(cx - sx * 4.8, cz, 0.16, 0.16, 2.2, '#5a6672', 1, 3.0, 0.8));
-        B.push(b(cx - sx * 4.8, cz, 1.4, 1.4, 0.9, (sx < 0 ? RED : BLUE), 3, 2.1, 0.55));
-      });
+    // 4 corner round towers with red cone roofs + flag
+    [[-30, -30], [30, -30], [-30, 30], [30, 30]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 7.0, 7.0, 9.5, STONE2, 12, 0, 0.5);
+      bx(B, p[0], p[1], 7.4, 7.4, 0.4, STONE3, 12, 9.5, 0.5);
+      bx(B, p[0], p[1], 5.4, 5.4, 2.6, ROOF, 12, 9.9, 0.5);
+      bx(B, p[0], p[1], 3.4, 3.4, 2.4, ROOF, 12, 12.5, 0.5);
+      bx(B, p[0], p[1], 1.4, 1.4, 1.8, '#8e2a20', 12, 14.9, 0.5);
+      bx(B, p[0], p[1], 0.2, 1.6, 1.2, i === 0 || i === 3 ? BANNER2 : BANNER, 6, 16.9, 0.5, 1);
+      bx(B, p[0], p[1], 2.2, 2.2, 0.5, '#2b3440', 4, 6.0, 0.5);
     });
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLUE : RED;
-      var pc = sx < 0 ? '#c9e3f8' : '#ffd3cf';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 7, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, '#b9c7d6', 1, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, tc, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
+    // ===== central keep with gate arch + banners =====
+    bx(B, 0, 0, 14, 14, 6.5, STONE2, 12, 0, 0.5);
+    bx(B, 0, 0, 14.4, 14.4, 0.45, STONE3, 12, 6.5, 0.5);
+    bx(B, 0, 0, 10, 10, 3.0, STONE, 12, 6.95, 0.5);
+    bx(B, 0, 0, 7, 7, 2.6, ROOF, 12, 9.95, 0.5);
+    bx(B, 0, 0, 2.4, 2.4, 1.4, '#ffd34d', 6, 12.55, 0.5, 1);
+    // gate openings (4 sides) — arch posts
+    [-1, 1].forEach(function (s) {
+      bx(B, s * 2.6, -7.1, 2.0, 0.7, 4.2, STONE3, 12, 0, 0.5);
+      bx(B, s * 2.6, 7.1, 2.0, 0.7, 4.2, STONE3, 12, 0, 0.5);
+      bx(B, 0, s * 7.1, 3.4, 0.8, 1.2, STONE3, 12, 4.2, 0.5);
+      bx(B, -7.1, s * 2.6, 0.7, 2.0, 4.2, STONE3, 12, 0, 0.5);
+      bx(B, 7.1, s * 2.6, 0.7, 2.0, 4.2, STONE3, 12, 0, 0.5);
+      bx(B, s * 7.1, 0, 0.8, 3.4, 1.2, STONE3, 12, 4.2, 0.5);
     });
-    function stack(x, z, base, top, off) {
-      B.push(b(x, z, 6.2, 2.7, 2.8, base, 3, 0, 0.55));
-      B.push(b(x + off, z, 4.8, 2.7, 2.8, top, 3, 2.8, 0.55));
-      B.push(b(x + off, z, 4.86, 2.76, 0.14, '#ffffff', 6, 5.6, 0.5, 1));
-    }
-    stack(-10.6, -8.8, RED, YEL, -0.5);
-    stack(10.6, 8.8, BLUE, TEAL, 0.5);
-    stack(10.6, -8.8, YEL, RED, 0.5);
-    stack(-10.6, 8.8, TEAL, BLUE, -0.5);
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var bx = sx * 10.6, bz = sz * 8.8;
-        B.push(b(bx + sx * 3.9, bz, 1.6, 2.4, 0.84, STEEL, 1, 0, 0.6));
-        B.push(b(bx + sx * 4.6, bz, 1.1, 2.4, 0.42, STEEL, 1, 0, 0.6));
-        B.push(b(bx + sx * 3.9, bz, 1.66, 0.14, 0.08, (sx < 0 ? RED : BLUE), 6, 0.84, 0.5, 1));
-      });
+    // banners on keep
+    [-4.6, 4.6].forEach(function (x) {
+      bx(B, x, -7.2, 1.2, 0.15, 3.2, x < 0 ? BANNER2 : BANNER, 6, 2.6, 0.5, 1);
+      bx(B, x, 7.2, 1.2, 0.15, 3.2, x < 0 ? BANNER2 : BANNER, 6, 2.6, 0.5, 1);
     });
-    B.push(b(0, -12.6, 5.4, 2.4, 2.6, BLUE, 3, 0, 0.55));
-    B.push(b(0, -12.6, 5.46, 2.46, 0.14, YEL, 6, 2.6, 0.5, 1));
-    B.push(b(0, 12.6, 5.4, 2.4, 2.6, RED, 3, 0, 0.55));
-    B.push(b(0, 12.6, 5.46, 2.46, 0.14, YEL, 6, 2.6, 0.5, 1));
-    var C = '#dd9b54';
-    [[-4.8, -4.8], [-4.8, 4.8], [4.8, -4.8], [4.8, 4.8]].forEach(function (c) {
-      B.push(b(c[0], c[1], 1.5, 1.5, 1.5, C, 2, 0, 0.85));
+    // moat ring + drawbridge (wooden planks) along x
+    bx(B, 0, -13.5, 22, 3.2, 0.06, WATER, 4, 0.02, 0.4);
+    bx(B, 0, 13.5, 22, 3.2, 0.06, WATER, 4, 0.02, 0.4);
+    bx(B, -13.5, 0, 3.2, 22, 0.06, WATER, 4, 0.02, 0.4);
+    bx(B, 13.5, 0, 3.2, 22, 0.06, WATER, 4, 0.02, 0.4);
+    bx(B, 0, -13.5, 9.0, 3.0, 0.45, WOOD, 2, 0.16, 0.6);
+    bx(B, 0, 13.5, 9.0, 3.0, 0.45, WOOD, 2, 0.16, 0.6);
+    bx(B, -13.5, 0, 3.0, 9.0, 0.45, WOOD, 2, 0.16, 0.6);
+    bx(B, 13.5, 0, 3.0, 9.0, 0.45, WOOD, 2, 0.16, 0.6);
+    // wall walkways (raised ledges along inner walls, y=4.2) + support columns
+    [-1, 1].forEach(function (s) {
+      bx(B, 0, s * 34.4, 58, 3.2, 0.4, STONE2, 12, 4.2, 0.5);
+      bx(B, s * 34.4, 0, 3.2, 58, 0.4, STONE2, 12, 4.2, 0.5);
+      bx(B, 0, s * 32.9, 58, 0.25, 0.4, '#d9dfe6', 12, 4.6, 0.5);
+      bx(B, s * 32.9, 0, 0.25, 58, 0.4, '#d9dfe6', 12, 4.6, 0.5);
     });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 15.4, sz * 4.6, 1.0, 3.2, 1.15, STEEL, 1, 0, 0.6));
-        B.push(b(sx * 15.4, sz * 4.6, 1.06, 3.26, 0.12, (sx < 0 ? BLUE : RED), 6, 1.15, 0.5, 1));
-        B.push(b(sx * 16.8, sz * 13.2, 1.5, 1.5, 1.2, C, 2, 0, 0.85));
-      });
+    // stone columns / fences / crates cover
+    [[-16, -18], [16, -18], [-16, 18], [16, 18], [-18, -4], [18, 4], [-4, -18], [4, 18]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 1.5, 1.5, 3.4 + (i % 2) * 1.2, STONE3, 12, 0, 0.5);
+      bx(B, p[0], p[1], 2.0, 2.0, 0.4, i % 2 ? BANNER : BANNER2, 4, 3.4 + (i % 2) * 1.2, 0.5);
     });
+    [[-22, 10, 5.2, 1.2], [22, -10, 5.2, 1.2], [-10, 22, 1.2, 5.2], [10, -22, 1.2, 5.2]].forEach(function (w) {
+      bx(B, w[0], w[1], w[2], w[3], 1.6, STONE3, 12, 0, 0.55);
+      bx(B, w[0], w[1], w[2] + 0.1, w[3] + 0.1, 0.18, '#d9dfe6', 12, 1.6, 0.5);
+    });
+    [[6, 8], [-6, -8], [8, -6], [-8, 6]].forEach(function (p) { crate(B, p[0], p[1], 1.7, 0, WOOD); });
     var pads = [
-      { x: -10.4, z: -4.0, r: 1.25, power: 15.8, color: BLUE },
-      { x: -10.4, z: 4.0, r: 1.25, power: 15.8, color: TEAL },
-      { x: 10.4, z: -4.0, r: 1.25, power: 15.8, color: YEL },
-      { x: 10.4, z: 4.0, r: 1.25, power: 15.8, color: RED }
+      { x: 16, z: 16, r: 1.3, power: 17.0, color: '#ffc857' }, { x: -16, z: -16, r: 1.3, power: 17.0, color: '#ffc857' },
+      { x: 16, z: -16, r: 1.3, power: 17.0, color: '#4fd8ff' }, { x: -16, z: 16, r: 1.3, power: 17.0, color: '#4fd8ff' }
     ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#5b6b80', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
+    addPads(B, pads, '#4a5058');
     return {
-      id: 'dock', name: '항구', sub: 'DOCK', tag: '컨테이너 · 크레인',
-      desc: '파란 바다가 보이는 햇살 가득한 부두. 알록달록 쌓인 컨테이너 고지와 거대한 크레인 사이를 누빈다.',
-      size: size, half: half, height: 6.0, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#3f9bf0', horizon: '#cdefff', stars: 0, clouds: 1.0, sun: [0.65, 0.78], sunCol: '#fff8e0', sunPow: 1.5 },
-      fog: { color: '#d8efff', density: 0.0024 }, light: [0.45, 0.86, 0.28],
-      mini: { floor: '#cfd8e2', wall: '#ff5a4d', pad: '#ffc93c', accent: '#3f8bff' }
+      id: 'castle', name: '중세 성곽', sub: 'MEDIEVAL CASTLE', tag: '성채 · 중앙 해자 다리 · 76m', biome: '성곽',
+      desc: '76m 중세 성채. 해자를 가로지르는 나무 다리, 중앙 성채와 네 모퉁이 붉은 지붕 탑, 성벽 위 보도가 즐비하다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#2e4a6e', horizon: '#9fc4d8', stars: 0, clouds: 0.9, sun: [0.55, 0.72], sunCol: '#fff4e0', sunPow: 1.4 },
+      fog: { color: '#c8dbe6', density: 0.0022 }, light: [0.42, 0.86, 0.24],
+      mini: { floor: '#9aa3ad', wall: '#c0392b', pad: '#ffc857', accent: '#2f7bbf' }
     };
   }
 
-  /* ============================== STADIUM (스타디움) ============================== */
-  function buildStadium() {
-    var B = [];
-    var size = 46, half = 23;
-    var GRN = '#3ecf6e', GRN_L = '#48db7b', LINE = '#ffffff', TIER = '#eef3f9', TIER_D = '#cfdae8', BLUE = '#2f8bff', RED = '#ff4d5e', YEL = '#ffd23f';
-    B.push(b(0, 0, size, size, 0.2, GRN, 11, -0.2, 0.3));
-    [-17.25, -5.75, 5.75, 17.25].forEach(function (x) { B.push(b(x, 0, 11.5, 46, 0.02, GRN_L, 11, 0, 0.3)); });
-    B.push(b(0, 0, 0.3, 41, 0.02, LINE, 6, 0.005, 0.5, 1));
-    B.push(b(0, 0, 41, 0.3, 0.02, LINE, 6, 0.005, 0.5, 1));
-    B.push(b(-20.5, 0, 0.3, 41, 0.02, LINE, 6, 0.005, 0.5, 1));
-    B.push(b(20.5, 0, 0.3, 41, 0.02, LINE, 6, 0.005, 0.5, 1));
-    B.push(b(0, -20.5, 41, 0.3, 0.02, LINE, 6, 0.005, 0.5, 1));
-    B.push(b(0, 20.5, 41, 0.3, 0.02, LINE, 6, 0.005, 0.5, 1));
+  /* ============================== 11. STATION (지하철역) ============================== */
+  function buildStation() {
+    var B = [], half = 38, H = 8;
+    var TILE = '#d9dee6', TILE2 = '#c3cbd6', WALL = '#cfd8e3', BLUE = '#1f5fd0', YEL = '#ffd400', TRAIN_R = '#e8563f', TRAIN_B = '#2f7ddc', DARK = '#39445a';
+    shell(B, half, H, { floor: TILE, floorTile: 7, floorUv: 0.35, wall: WALL, wallTile: 12, cap: '#7d8ba0', trim: BLUE, wallUv: 0.45 });
+    // yellow safety lines & platform (central raised platform 12 wide × 58 long)
+    bx(B, 0, 0, 13, 58, 0.2, '#e7ecf2', 12, 0, 0.35);
+    bx(B, 0, 0, 13.4, 58.4, 0.08, '#f5f8fb', 7, 0.2, 0.3);
     [-1, 1].forEach(function (s) {
-      B.push(b(s * 13.6, 0, 0.22, 11, 0.02, LINE, 6, 0.005, 0.5, 1));
-      B.push(b(s * 17.05, 5.5, 6.9, 0.22, 0.02, LINE, 6, 0.005, 0.5, 1));
-      B.push(b(s * 17.05, -5.5, 6.9, 0.22, 0.02, LINE, 6, 0.005, 0.5, 1));
-      B.push(b(s * 23, 0, 1.2, size + 2, 4.8, '#f1f5fa', 0, 0, 0.5));
+      bx(B, s * 6.2, 0, 0.5, 58, 0.06, YEL, 6, 0.28, 0.5, 1);
+      bx(B, s * 15.8, 0, 0.55, 58, 0.06, YEL, 6, 0.03, 0.5, 1);
     });
-    B.push(b(0, -23, size + 2, 1.2, 4.8, '#f1f5fa', 0, 0, 0.5));
-    B.push(b(0, 23, size + 2, 1.2, 4.8, '#f1f5fa', 0, 0, 0.5));
-    B.push(b(-23, 0, 1.3, size + 2, 0.35, '#dbe4ee', 0, 4.8, 0.5));
-    B.push(b(23, 0, 1.3, size + 2, 0.35, '#dbe4ee', 0, 4.8, 0.5));
-    B.push(b(0, -23, size + 2, 1.3, 0.35, '#dbe4ee', 0, 4.8, 0.5));
-    B.push(b(0, 23, size + 2, 1.3, 0.35, '#dbe4ee', 0, 4.8, 0.5));
-    B.push(b(-22.32, 0, 0.1, 40, 0.6, BLUE, 6, 3.4, 0.5, 1));
-    B.push(b(22.32, 0, 0.1, 40, 0.6, RED, 6, 3.4, 0.5, 1));
-    B.push(b(0, -22.32, 40, 0.1, 0.6, BLUE, 6, 3.4, 0.5, 1));
-    B.push(b(0, 22.32, 40, 0.1, 0.6, RED, 6, 3.4, 0.5, 1));
-    [-1, 1].forEach(function (sz) {
-      B.push(b(0, sz * 20.6, 40, 2.2, 0.9, TIER, 12, 0, 0.5));
-      B.push(b(0, sz * 22.4, 40, 1.4, 1.9, TIER_D, 12, 0, 0.5));
-      B.push(b(0, sz * 19.62, 36, 0.1, 0.22, YEL, 6, 0.5, 0.5, 1));
-      B.push(b(0, sz * 21.35, 36, 0.1, 0.22, BLUE, 6, 1.1, 0.5, 1));
-      B.push(b(-11, sz * 21.4, 12, 0.12, 0.26, RED, 6, 1.5, 0.5, 1));
-    });
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLUE : RED;
-      var pc = sx < 0 ? '#c6e0f8' : '#ffd3d8';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 7, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, '#dbe4ee', 1, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, tc, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
-      B.push(b(sx * 17.4, -4.0, 0.42, 0.42, 3.8, '#ffffff', 0, 0, 0.5));
-      B.push(b(sx * 17.4, 4.0, 0.42, 0.42, 3.8, '#ffffff', 0, 0, 0.5));
-      B.push(b(sx * 17.4, 0, 0.46, 8.4, 0.42, tc, 6, 3.8, 0.5, 1));
-      B.push(b(sx * 17.4, 0, 0.3, 8.0, 0.06, '#ffffff', 6, 0.02, 0.5, 1));
-    });
-    B.push(b(0, 0, 9.0, 9.0, 0.8, '#eef3f9', 12, 0, 0.45));
-    B.push(b(0, 0, 9.0, 9.0, 0.06, '#ffffff', 7, 0.8, 0.32));
-    B.push(b(0, 0, 7.2, 7.2, 0.02, '#2e9b57', 11, 0.82, 0.3));
+    // tracks (dark strips under trains) along z on both sides
     [-1, 1].forEach(function (s) {
-      B.push(b(0, s * 5.05, 3.2, 1.0, 0.53, '#e2e9f2', 12, 0, 0.5));
-      B.push(b(0, s * 5.75, 3.2, 0.5, 0.27, '#eef3f9', 12, 0, 0.5));
-      B.push(b(s * 5.05, 0, 1.0, 3.2, 0.53, '#e2e9f2', 12, 0, 0.5));
-      B.push(b(s * 5.75, 0, 0.5, 3.2, 0.27, '#eef3f9', 12, 0, 0.5));
+      bx(B, s * 20.5, 0, 8.2, 70, 0.08, '#3a4150', 10, 0.0, 0.4);
+      bx(B, s * 17.2, 0, 0.24, 70, 0.08, '#9aa6b8', 1, 0.08, 0.5);
+      bx(B, s * 23.8, 0, 0.24, 70, 0.08, '#9aa6b8', 1, 0.08, 0.5);
     });
-    B.push(b(-4.32, 0, 0.22, 4.0, 0.22, BLUE, 6, 0.8, 0.5, 1));
-    B.push(b(4.32, 0, 0.22, 4.0, 0.22, RED, 6, 0.8, 0.5, 1));
-    B.push(b(0, 0, 2.0, 2.0, 2.6, '#dbe4ee', 1, 0.8, 0.5));
-    B.push(b(0, 0, 2.14, 2.14, 0.3, BLUE, 6, 2.2, 0.5, 1));
-    B.push(b(0, 0, 2.14, 2.14, 0.3, RED, 6, 3.0, 0.5, 1));
-    B.push(b(0, 0, 1.2, 1.2, 0.5, '#fff3b0', 6, 3.7, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 3.1, sz * 3.1, 1.4, 1.4, 1.2, '#c9d4e2', 0, 0.8, 0.6));
-        B.push(b(sx * 3.1, sz * 3.1, 1.48, 1.48, 0.12, (sx < 0 ? BLUE : RED), 6, 2.0, 0.5, 1));
-      });
-    });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var tc = sx < 0 ? BLUE : RED;
-        B.push(b(sx * 10.6, sz * 7.6, 4.6, 0.9, 1.2, '#eef3f9', 0, 0, 0.6));
-        B.push(b(sx * 10.6, sz * 7.6, 4.66, 0.96, 0.12, tc, 6, 1.2, 0.5, 1));
-        B.push(b(sx * 7.2, sz * 13.0, 3.4, 0.9, 1.15, '#eef3f9', 0, 0, 0.6));
-        B.push(b(sx * 7.2, sz * 13.0, 3.46, 0.96, 0.12, YEL, 6, 1.15, 0.5, 1));
-        B.push(b(sx * 14.6, sz * 12.4, 1.0, 3.0, 1.15, '#e6edf5', 0, 0, 0.6));
-        B.push(b(sx * 14.6, sz * 12.4, 1.06, 3.06, 0.12, tc, 6, 1.15, 0.5, 1));
-      });
-    });
-    [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sz) {
-      B.push(b(sx * 21.0, sz * 18.4, 0.6, 0.6, 6.0, '#c9d5e1', 1, 0, 0.6));
-      B.push(b(sx * 21.0, sz * 18.4, 1.4, 1.4, 0.5, '#fff6d8', 6, 6.0, 0.5, 1));
-    }); });
-    var pads = [
-      { x: -11.4, z: -11.0, r: 1.25, power: 15.8, color: BLUE },
-      { x: -11.4, z: 11.0, r: 1.25, power: 15.8, color: YEL },
-      { x: 11.4, z: -11.0, r: 1.25, power: 15.8, color: BLUE },
-      { x: 11.4, z: 11.0, r: 1.25, power: 15.8, color: RED }
-    ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#5b6b80', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
-    return {
-      id: 'stadium', name: '스타디움', sub: 'STADIUM', tag: '잔디 구장 · 골대',
-      desc: '초록 잔디와 하얀 크로스 라인이 반짝이는 주경기장. 중앙 포디움과 양쪽 골대 아치, 햇살 가득한 계단식 관중석.',
-      size: size, half: half, height: 4.8, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#2f8ff5', horizon: '#e0f4ff', stars: 0, clouds: 1.0, sun: [0.5, 0.85], sunCol: '#fff8e2', sunPow: 1.4 },
-      fog: { color: '#e0f4ff', density: 0.0024 }, light: [0.42, 0.9, 0.2],
-      mini: { floor: '#3ecf6e', wall: '#ffffff', pad: '#ffd23f', accent: '#2f8bff' }
-    };
-  }
-
-  /* ============================== LIBRARY (도서관) ============================== */
-  function buildLibrary() {
-    var B = [];
-    var size = 46, half = 23;
-    var WOOD = '#d6a469', OAK = '#c98b4d', OAK_D = '#9d6a38', CREAM = '#f6ead2', BLUE = '#2f8bff', RED = '#ff4655', CYAN = '#35d6e8', GOLD = '#ffc93c';
-    var B1 = '#ff5a5f', B2 = '#3f9bff', B3 = '#ffd23f', B4 = '#3ecf6e';
-    B.push(b(0, 0, size, size, 0.2, WOOD, 2, -0.2, 0.3));
-    B.push(b(0, 0, 15, 15, 0.03, '#3e8f7a', 12, 0, 0.4));
-    B.push(b(0, 0, 15.4, 0.3, 0.04, GOLD, 6, 0.01, 0.5, 1));
-    B.push(b(0, 0, 0.3, 15.4, 0.04, GOLD, 6, 0.01, 0.5, 1));
-    B.push(b(0, -half, size + 2, 1.2, 6.0, OAK, 2, 0, 0.45));
-    B.push(b(0, half, size + 2, 1.2, 6.0, OAK, 2, 0, 0.45));
-    B.push(b(-half, 0, 1.2, size + 2, 6.0, OAK, 2, 0, 0.45));
-    B.push(b(half, 0, 1.2, size + 2, 6.0, OAK, 2, 0, 0.45));
-    B.push(b(0, -half, size + 2, 1.3, 0.4, OAK_D, 2, 6.0, 0.5));
-    B.push(b(0, half, size + 2, 1.3, 0.4, OAK_D, 2, 6.0, 0.5));
-    B.push(b(-half, 0, 1.3, size + 2, 0.4, OAK_D, 2, 6.0, 0.5));
-    B.push(b(half, 0, 1.3, size + 2, 0.4, OAK_D, 2, 6.0, 0.5));
-    B.push(b(0, -22.32, 38, 0.08, 0.6, CREAM, 1, 0.8, 0.5));
-    B.push(b(0, 22.32, 38, 0.08, 0.6, CREAM, 1, 0.8, 0.5));
-    B.push(b(-22.32, 0, 0.08, 38, 0.6, CREAM, 1, 0.8, 0.5));
-    B.push(b(22.32, 0, 0.08, 38, 0.6, CREAM, 1, 0.8, 0.5));
-    B.push(b(0, -22.32, 38, 0.1, 0.24, CYAN, 6, 4.3, 0.5, 1));
-    B.push(b(0, 22.32, 38, 0.1, 0.24, CYAN, 6, 4.3, 0.5, 1));
-    B.push(b(-22.32, 0, 0.1, 38, 0.24, GOLD, 6, 4.3, 0.5, 1));
-    B.push(b(22.32, 0, 0.1, 38, 0.24, GOLD, 6, 4.3, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLUE : RED;
-      var pc = sx < 0 ? '#c6e0f8' : '#ffd3d8';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 2, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, OAK_D, 2, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, tc, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
-    });
-    [-12, 0, 12].forEach(function (z) {
-      B.push(b(0, z, 46, 0.8, 0.35, OAK_D, 2, 5.6, 0.5));
-      B.push(b(0, z, 16, 0.5, 0.12, '#fff8dc', 6, 5.52, 0.5, 1));
-    });
-    B.push(b(-10, 0, 0.8, 46, 0.35, OAK_D, 2, 5.8, 0.5));
-    B.push(b(10, 0, 0.8, 46, 0.35, OAK_D, 2, 5.8, 0.5));
-    B.push(b(0, 0, 10, 10, 0.85, '#c89760', 2, 0, 0.45));
-    B.push(b(0, 0, 10, 10, 0.06, '#e2b77f', 7, 0.85, 0.32));
+    // ===== two parked subway trains (long, with windows + doors) =====
     [-1, 1].forEach(function (s) {
-      B.push(b(0, s * 5.55, 3.4, 1.1, 0.53, '#d9a870', 2, 0, 0.5));
-      B.push(b(0, s * 6.25, 3.4, 0.5, 0.27, '#e2b77f', 2, 0, 0.5));
-      B.push(b(s * 5.55, 0, 1.1, 3.4, 0.53, '#d9a870', 2, 0, 0.5));
-      B.push(b(s * 6.25, 0, 0.5, 3.4, 0.27, '#e2b77f', 2, 0, 0.5));
-    });
-    B.push(b(-4.7, 0, 0.2, 4.2, 0.24, BLUE, 6, 0.85, 0.5, 1));
-    B.push(b(4.7, 0, 0.2, 4.2, 0.24, RED, 6, 0.85, 0.5, 1));
-    B.push(b(0, 0, 2.4, 2.4, 2.6, OAK_D, 2, 0.85, 0.5));
-    B.push(b(0, 0, 2.56, 2.56, 0.28, CYAN, 6, 2.3, 0.5, 1));
-    B.push(b(0, 0, 2.56, 2.56, 0.28, GOLD, 6, 3.15, 0.5, 1));
-    B.push(b(0, 0, 1.5, 1.5, 0.5, '#fff8dc', 6, 3.45, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 3.5, sz * 3.5, 1.3, 1.3, 0.85, '#a87442', 2, 0.85, 0.6));
-        B.push(b(sx * 3.5, sz * 3.5, 1.36, 1.36, 0.12, GOLD, 6, 1.7, 0.5, 1));
-        B.push(b(sx * 3.5, sz * 3.5, 0.6, 0.6, 0.5, '#fff3b0', 6, 1.82, 0.5, 1));
-      });
-    });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var tc = sx < 0 ? BLUE : RED;
-        // tall oak bookshelves with colourful book spines
-        B.push(b(sx * 9.2, sz * 8.0, 5.2, 1.0, 2.8, OAK, 2, 0, 0.5));
-        B.push(b(sx * 9.2, sz * 8.0, 5.26, 1.06, 0.16, OAK_D, 2, 2.8, 0.5));
-        [B1, B2, B3].forEach(function (bc, i) {
-          B.push(b(sx * 9.2 + (i - 1) * 1.5, sz * 8.0 - sz * 0.52, 1.2, 0.08, 0.9, bc, 4, 0.7, 0.7));
-          B.push(b(sx * 9.2 + (i - 1) * 1.5, sz * 8.0 + sz * 0.52, 1.2, 0.08, 0.9, bc, 4, 1.8, 0.7));
-        });
-        B.push(b(sx * 12.8, sz * 4.4, 1.0, 4.8, 2.8, OAK, 2, 0, 0.5));
-        B.push(b(sx * 12.8, sz * 4.4, 1.06, 4.86, 0.16, OAK_D, 2, 2.8, 0.5));
-        [B4, B1, B2].forEach(function (bc, i) {
-          B.push(b(sx * 12.8 - sx * 0.52, sz * 4.4 + (i - 1) * 1.5, 0.08, 1.2, 0.9, bc, 4, 0.7, 0.7));
-          B.push(b(sx * 12.8 + sx * 0.52, sz * 4.4 + (i - 1) * 1.5, 0.08, 1.2, 0.9, bc, 4, 1.8, 0.7));
-        });
-        B.push(b(sx * 7.0, sz * 12.8, 3.0, 0.9, 1.15, OAK_D, 2, 0, 0.6));
-        B.push(b(sx * 7.0, sz * 12.8, 3.06, 0.96, 0.12, GOLD, 6, 1.15, 0.5, 1));
-        B.push(b(sx * 16.6, sz * 14.6, 2.8, 2.2, 2.6, OAK, 2, 0, 0.5));
-        B.push(b(sx * 16.6, sz * 14.6, 2.86, 2.26, 0.14, tc, 6, 2.6, 0.5, 1));
-        B.push(b(sx * 16.2, sz * 7.4, 1.4, 3.2, 2.6, OAK, 2, 0, 0.5));
-        B.push(b(sx * 16.2, sz * 7.4, 1.46, 3.26, 0.12, tc, 6, 2.6, 0.5, 1));
-        B.push(b(sx * 14.2, sz * 10.6, 2.6, 1.6, 0.95, '#a87442', 2, 0, 0.6));
-        B.push(b(sx * 14.2, sz * 10.6, 2.66, 1.66, 0.1, '#e2b77f', 6, 0.95, 0.5, 1));
-      });
-    });
-    var pads = [
-      { x: -10.6, z: -11.6, r: 1.25, power: 15.8, color: CYAN },
-      { x: -10.6, z: 11.6, r: 1.25, power: 15.8, color: CYAN },
-      { x: 10.6, z: -11.6, r: 1.25, power: 15.8, color: GOLD },
-      { x: 10.6, z: 11.6, r: 1.25, power: 15.8, color: GOLD }
-    ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#6b4e2e', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
-    return {
-      id: 'library', name: '도서관', sub: 'LIBRARY', tag: '서가 · 중앙 아트리움',
-      desc: '햇살이 천창으로 쏟아지는 나무 도서관. 높은 책장 미로와 중앙 독서 아트리움, 알록달록 책등 사이를 누빈다.',
-      size: size, half: half, height: 6.0, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#4a9bf0', horizon: '#ffe9c4', stars: 0, clouds: 0.8, sun: [0.35, 0.8], sunCol: '#fff6dc', sunPow: 1.5 },
-      fog: { color: '#f6e7c8', density: 0.0028 }, light: [0.42, 0.86, 0.26],
-      mini: { floor: '#b97f47', wall: '#ffc93c', pad: '#35d6e8', accent: '#3ecf6e' }
-    };
-  }
-
-  /* ============================== FACTORY (공장) ============================== */
-  function buildFactory() {
-    var B = [];
-    var size = 46, half = 23;
-    var YEL = '#ffc93c', STEEL = '#aeb9c6', STEEL_D = '#8793a3', BELT = '#4b5563', RED = '#ff5a4d', BLUE = '#3f8bff', CRATE = '#dd9b54', TILE = '#e6ebf0';
-    B.push(b(0, 0, size, size, 0.2, '#e2e7ed', 7, -0.2, 0.3));
-    B.push(b(0, 0, 42, 0.6, 0.03, YEL, 5, 0, 0.9));
-    B.push(b(-11.4, 0, 0.6, 42, 0.03, YEL, 5, 0, 0.9));
-    B.push(b(11.4, 0, 0.6, 42, 0.03, YEL, 5, 0, 0.9));
-    B.push(b(-16, 0, 4.2, 12, 0.02, '#bcd4ea', 7, 0, 0.4));
-    B.push(b(16, 0, 4.2, 12, 0.02, '#bcd4ea', 7, 0, 0.4));
-    B.push(b(0, -half, size + 2, 1.2, 6.2, '#bcc7d3', 1, 0, 0.45));
-    B.push(b(0, half, size + 2, 1.2, 6.2, '#bcc7d3', 1, 0, 0.45));
-    B.push(b(-half, 0, 1.2, size + 2, 6.2, '#bcc7d3', 1, 0, 0.45));
-    B.push(b(half, 0, 1.2, size + 2, 6.2, '#bcc7d3', 1, 0, 0.45));
-    B.push(b(0, -half, size + 2, 1.3, 0.4, '#8793a3', 1, 6.2, 0.5));
-    B.push(b(0, half, size + 2, 1.3, 0.4, '#8793a3', 1, 6.2, 0.5));
-    B.push(b(-half, 0, 1.3, size + 2, 0.4, '#8793a3', 1, 6.2, 0.5));
-    B.push(b(half, 0, 1.3, size + 2, 0.4, '#8793a3', 1, 6.2, 0.5));
-    B.push(b(0, -22.32, 38, 0.1, 0.3, YEL, 6, 4.2, 0.5, 1));
-    B.push(b(0, 22.32, 38, 0.1, 0.3, YEL, 6, 4.2, 0.5, 1));
-    B.push(b(-22.32, 0, 0.1, 38, 0.3, YEL, 6, 4.2, 0.5, 1));
-    B.push(b(22.32, 0, 0.1, 38, 0.3, YEL, 6, 4.2, 0.5, 1));
-    for (var pi = -2; pi <= 2; pi++) {
-      B.push(b(pi * 8.4, -22.2, 0.5, 0.4, 6.0, pi % 2 ? RED : BLUE, 1, 0, 0.6));
-      B.push(b(pi * 8.4, 22.2, 0.5, 0.4, 6.0, pi % 2 ? BLUE : RED, 1, 0, 0.6));
-    }
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLUE : RED;
-      var pc = sx < 0 ? '#c6e0f8' : '#ffd3d8';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 7, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, '#9aa6b5', 1, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, YEL, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
-    });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var px = sx * 14.6, pz = sz * 15.2;
-        B.push(b(px, pz, 6.4, 4.4, 2.2, '#98a5b5', 1, 0, 0.5));
-        B.push(b(px, pz, 6.4, 4.4, 0.08, '#d3dce6', 7, 2.2, 0.4));
-        B.push(b(px, pz - sz * 2.2, 5.6, 0.1, 0.12, YEL, 6, 2.2, 0.5, 1));
-        // yellow safety rail on the outer side
-        B.push(b(px + sx * 3.0, pz, 0.3, 4.2, 0.9, YEL, 4, 2.2, 0.6));
-        // stairs descending toward the centre
-        B.push(b(px, sz * 11.8, 3.0, 1.2, 0.55, '#b6c1ce', 1, 0, 0.6));
-        B.push(b(px, sz * 12.7, 3.0, 1.0, 1.1, '#b6c1ce', 1, 0, 0.6));
-        B.push(b(px, sz * 13.4, 3.0, 0.8, 1.65, '#b6c1ce', 1, 0, 0.6));
-        // cover on catwalk
-        B.push(b(px - sx * 1.8, pz, 1.8, 0.8, 0.95, STEEL_D, 1, 2.2, 0.6));
-        B.push(b(px - sx * 1.8, pz, 1.86, 0.86, 0.1, YEL, 6, 3.15, 0.5, 1));
-      });
-    });
-    B.push(b(0, -12.4, 14, 1.8, 0.52, BELT, 10, 0, 0.6));
-    B.push(b(0, 12.4, 14, 1.8, 0.52, BELT, 10, 0, 0.6));
-    B.push(b(0, -11.44, 14, 0.14, 0.1, YEL, 6, 0.52, 0.5, 1));
-    B.push(b(0, -13.36, 14, 0.14, 0.1, YEL, 6, 0.52, 0.5, 1));
-    B.push(b(0, 11.44, 14, 0.14, 0.1, YEL, 6, 0.52, 0.5, 1));
-    B.push(b(0, 13.36, 14, 0.14, 0.1, YEL, 6, 0.52, 0.5, 1));
-    [3.5, -3.5].forEach(function (cx) {
-      B.push(b(cx, -12.4, 1.0, 1.5, 0.9, CRATE, 2, 0.52, 0.8));
-      B.push(b(cx, 12.4, 1.0, 1.5, 0.9, CRATE, 2, 0.52, 0.8));
-    });
-    B.push(b(0, 0, 8.2, 8.2, 0.6, '#c9d3de', 12, 0, 0.45));
-    B.push(b(0, 0, 8.2, 8.2, 0.06, '#eef2f6', 7, 0.6, 0.32));
-    [-1, 1].forEach(function (s) {
-      B.push(b(0, s * 4.7, 3.0, 1.1, 0.3, '#b6c1ce', 12, 0, 0.5));
-      B.push(b(s * 4.7, 0, 1.1, 3.0, 0.3, '#b6c1ce', 12, 0, 0.5));
-    });
-    B.push(b(0, 0, 3.0, 3.0, 2.6, '#a7b3c1', 1, 0.6, 0.5));
-    B.push(b(0, 0, 3.14, 3.14, 0.3, YEL, 6, 2.0, 0.5, 1));
-    B.push(b(0, 0, 1.6, 1.6, 0.6, '#ffe9a8', 6, 3.2, 0.5, 1));
-    [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sz) {
-      B.push(b(sx * 3.2, sz * 3.2, 1.2, 1.2, 1.1, STEEL_D, 1, 0.6, 0.6));
-      B.push(b(sx * 3.2, sz * 3.2, 1.26, 1.26, 0.1, (sx < 0 ? BLUE : RED), 6, 1.7, 0.5, 1));
-    }); });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 17.2, sz * 6.4, 1.5, 1.5, 1.5, CRATE, 2, 0, 0.8));
-        B.push(b(sx * 17.2, sz * 6.4, 1.5, 1.5, 1.4, CRATE, 2, 1.5, 0.8));
-        B.push(b(sx * 9.6, sz * 7.6, 3.2, 0.9, 1.15, STEEL, 1, 0, 0.6));
-        B.push(b(sx * 9.6, sz * 7.6, 3.26, 0.96, 0.1, YEL, 6, 1.15, 0.5, 1));
-      });
-    });
-    [8.6, -8.6].forEach(function (z) {
-      B.push(b(0, z, 44, 0.5, 0.5, BLUE, 1, 4.8, 0.5));
-      B.push(b(0, z, 40, 0.2, 0.12, '#bfe0ff', 6, 5.3, 0.5, 1));
-    });
-    B.push(b(-7.4, 0, 0.5, 44, 0.5, RED, 1, 5.1, 0.5));
-    B.push(b(7.4, 0, 0.5, 44, 0.5, RED, 1, 5.1, 0.5));
-    var pads = [
-      { x: -10.2, z: -4.4, r: 1.25, power: 15.8, color: BLUE },
-      { x: -10.2, z: 4.4, r: 1.25, power: 15.8, color: BLUE },
-      { x: 10.2, z: -4.4, r: 1.25, power: 15.8, color: RED },
-      { x: 10.2, z: 4.4, r: 1.25, power: 15.8, color: RED }
-    ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#5b6b80', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
-    return {
-      id: 'factory', name: '공장', sub: 'FACTORY', tag: '컨베이어 · 캣워크',
-      desc: '노란 위험 줄무늬가 번쩍이는 밝은 공장. 컨베이어 벨트와 높은 캣워크, 거대한 프레스 기계 사이를 오간다.',
-      size: size, half: half, height: 6.2, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#4a9cf0', horizon: '#ffe8bd', stars: 0, clouds: 0.7, sun: [0.6, 0.78], sunCol: '#fff6dc', sunPow: 1.4 },
-      fog: { color: '#e6ecf2', density: 0.0028 }, light: [0.42, 0.88, 0.22],
-      mini: { floor: '#cfd8e2', wall: '#ffc93c', pad: '#3f8bff', accent: '#ff5a4d' }
-    };
-  }
-
-  /* ============================== TEMPLE (고대 신전) ============================== */
-  function buildTemple() {
-    var B = [];
-    var size = 46, half = 23;
-    var STONE = '#ded8c4', STONE_L = '#efe9d8', STONE_D = '#c2b99e', JADE = '#4ec9a0', MOSS = '#79d466', WATER = '#2fe0c8', GOLD = '#ffc93c', BLUE = '#2f8bff', RED = '#ff4655';
-    B.push(b(0, 0, size, size, 0.2, STONE, 12, -0.2, 0.3));
-    B.push(b(-11.4, 0, 4.6, 41, 0.03, '#9be0c9', 7, 0, 0.4));
-    B.push(b(11.4, 0, 4.6, 41, 0.03, '#9be0c9', 7, 0, 0.4));
-    B.push(b(0, -11.4, 41, 4.6, 0.03, '#9be0c9', 7, 0, 0.4));
-    B.push(b(0, 11.4, 41, 4.6, 0.03, '#9be0c9', 7, 0, 0.4));
-    B.push(b(0, -half, size + 2, 1.2, 5.6, STONE, 12, 0, 0.42));
-    B.push(b(0, half, size + 2, 1.2, 5.6, STONE, 12, 0, 0.42));
-    B.push(b(-half, 0, 1.2, size + 2, 5.6, STONE, 12, 0, 0.42));
-    B.push(b(half, 0, 1.2, size + 2, 5.6, STONE, 12, 0, 0.42));
-    for (var mi = -5; mi <= 5; mi++) {
-      var mp = mi * 3.8;
-      B.push(b(mp, -half, 1.9, 1.3, 0.55, STONE_D, 12, 5.6, 0.55));
-      B.push(b(mp + 1.9, half, 1.9, 1.3, 0.55, STONE_D, 12, 5.6, 0.55));
-      if (mi % 2 === 0) B.push(b(-half, mp, 1.3, 1.9, 0.55, STONE_D, 12, 5.6, 0.55));
-      if (mi % 2 !== 0) B.push(b(half, mp, 1.3, 1.9, 0.55, STONE_D, 12, 5.6, 0.55));
-    }
-    B.push(b(0, -22.32, 40, 0.08, 0.22, JADE, 6, 4.1, 0.5, 1));
-    B.push(b(0, 22.32, 40, 0.08, 0.22, JADE, 6, 4.1, 0.5, 1));
-    B.push(b(-22.32, 0, 0.08, 40, 0.22, GOLD, 6, 4.1, 0.5, 1));
-    B.push(b(22.32, 0, 0.08, 40, 0.22, GOLD, 6, 4.1, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLUE : RED;
-      var pc = sx < 0 ? '#c6e0d8' : '#f6d6d0';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 12, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, STONE_D, 12, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, tc, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
-    });
-    B.push(b(0, 0, 13, 13, 0.72, STONE_L, 12, 0, 0.45));
-    B.push(b(0, 0, 13, 13, 0.05, '#f6f0e0', 7, 0.72, 0.35));
-    B.push(b(0, 0, 8.6, 8.6, 0.72, STONE, 12, 0.72, 0.45));
-    B.push(b(0, 0, 8.6, 8.6, 0.05, '#e9e2cc', 7, 1.44, 0.35));
-    [-1, 1].forEach(function (s) {
-      B.push(b(0, s * 7.35, 3.4, 0.9, 0.36, STONE, 12, 0, 0.5));
-      B.push(b(0, s * 6.75, 3.4, 0.8, 0.72, STONE, 12, 0, 0.5));
-      B.push(b(s * 7.35, 0, 0.9, 3.4, 0.36, STONE, 12, 0, 0.5));
-      B.push(b(s * 6.75, 0, 0.8, 3.4, 0.72, STONE, 12, 0, 0.5));
-      B.push(b(0, s * 4.95, 3.0, 1.1, 0.36, STONE, 12, 0.72, 0.5));
-      B.push(b(s * 4.95, 0, 1.1, 3.0, 0.36, STONE, 12, 0.72, 0.5));
-    });
-    B.push(b(0, 0, 4.2, 4.2, 0.7, STONE_L, 12, 1.44, 0.5));
-    B.push(b(0, 0, 4.34, 4.34, 0.16, JADE, 6, 2.14, 0.5, 1));
-    B.push(b(0, 0, 1.6, 1.6, 1.5, GOLD, 4, 2.14, 0.6));
-    B.push(b(0, 0, 0.7, 0.7, 0.6, '#fff3b0', 6, 3.64, 0.5, 1));
-    [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sz) {
-      B.push(b(sx * 3.4, sz * 3.4, 0.8, 0.8, 1.6, STONE, 12, 1.44, 0.55));
-      B.push(b(sx * 3.4, sz * 3.4, 0.9, 0.9, 0.2, GOLD, 6, 3.04, 0.5, 1));
-    }); });
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 8.6, sz * 8.6, 1.2, 1.2, 4.4, STONE, 12, 0, 0.5));
-        B.push(b(sx * 8.6, sz * 8.6, 1.3, 1.3, 0.3, JADE, 6, 2.4, 0.5, 1));
-        B.push(b(sx * 8.6, sz * 8.6, 1.3, 1.3, 0.25, JADE, 6, 3.8, 0.5, 1));
-        B.push(b(sx * 8.6, sz * 8.6, 1.4, 1.4, 0.3, MOSS, 11, 4.4, 0.6));
-        B.push(b(sx * 14.4, sz * 6.4, 1.1, 1.1, 4.0, STONE, 12, 0, 0.5));
-        B.push(b(sx * 14.4, sz * 6.4, 1.2, 1.2, 0.24, GOLD, 6, 2.6, 0.5, 1));
-        B.push(b(sx * 14.4, sz * 6.4, 1.3, 1.3, 0.26, MOSS, 11, 4.0, 0.6));
-        B.push(b(sx * 9.4, sz * 12.6, 3.6, 0.9, 1.2, STONE_L, 12, 0, 0.6));
-        B.push(b(sx * 9.4, sz * 12.6, 3.66, 0.96, 0.12, JADE, 6, 1.2, 0.5, 1));
-        B.push(b(sx * 13.2, sz * 9.0, 0.9, 3.2, 1.2, STONE_L, 12, 0, 0.6));
-        B.push(b(sx * 13.2, sz * 9.0, 0.96, 3.26, 0.12, GOLD, 6, 1.2, 0.5, 1));
-        B.push(b(sx * 15.8, sz * 15.4, 5.2, 4.6, 1.15, STONE_L, 12, 0, 0.5));
-        B.push(b(sx * 15.8, sz * 13.14, 5.2, 0.12, 0.1, JADE, 6, 1.15, 0.5, 1));
-        B.push(b(sx * 15.8, sz * 12.55, 3.4, 1.3, 0.84, STONE, 12, 0, 0.6));
-        B.push(b(sx * 15.8, sz * 11.25, 3.4, 1.3, 0.42, STONE, 12, 0, 0.6));
-        B.push(b(sx * 17.0, sz * 16.5, 1.4, 1.4, 0.95, STONE, 12, 1.15, 0.6));
-        B.push(b(sx * 17.0, sz * 16.5, 1.46, 1.46, 0.1, MOSS, 11, 2.1, 0.6));
-      });
-    });
-    [-1, 1].forEach(function (sx) {
-      B.push(b(sx * 15.0, 0, 3.6, 7.2, 0.18, STONE_L, 12, 0, 0.5));
-      B.push(b(sx * 15.0, 0, 2.8, 6.4, 0.06, WATER, 6, 0.18, 0.5, 1));
-      B.push(b(sx * 15.0, 0, 0.24, 6.4, 0.05, '#c9fff5', 6, 0.24, 0.5, 1));
-    });
-    var pads = [
-      { x: -10.4, z: -10.4, r: 1.25, power: 15.8, color: JADE },
-      { x: -10.4, z: 10.4, r: 1.25, power: 15.8, color: GOLD },
-      { x: 10.4, z: -10.4, r: 1.25, power: 15.8, color: GOLD },
-      { x: 10.4, z: 10.4, r: 1.25, power: 15.8, color: JADE }
-    ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#6b6650', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
-    return {
-      id: 'temple', name: '고대 신전', sub: 'TEMPLE', tag: '계단 피라미드 · 연못',
-      desc: '비취빛 정원 한가운데 우뚝 선 계단식 신전 피라미드. 이끼 낀 기둥과 반짝이는 청록 연못, 모퉁이 유적 고지가 시야를 가른다.',
-      size: size, half: half, height: 5.6, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#3aa0f2', horizon: '#d9f6e9', stars: 0, clouds: 0.9, sun: [0.5, 0.84], sunCol: '#fff8e0', sunPow: 1.5 },
-      fog: { color: '#dcf4ea', density: 0.0026 }, light: [0.42, 0.88, 0.22],
-      mini: { floor: '#bfe3d2', wall: '#ffc93c', pad: '#2fe0c8', accent: '#4ec9a0' }
-    };
-  }
-
-  /* ============================== ARCADE (오락실) ============================== */
-  function buildArcade() {
-    var B = [];
-    var size = 46, half = 23;
-    var PINK = '#ff4fd8', CYAN = '#35e6ff', YEL = '#ffe042', PURP = '#9d6bff', ORANGE = '#ff8a3d', BLUE = '#2f8bff', RED = '#ff4655';
-    B.push(b(0, 0, size, size, 0.2, '#e8dcff', 7, -0.2, 0.3));
-    B.push(b(5.75, 5.75, 11.5, 11.5, 0.03, '#c9f1ff', 7, 0, 0.4));
-    B.push(b(-5.75, -5.75, 11.5, 11.5, 0.03, '#c9f1ff', 7, 0, 0.4));
-    B.push(b(5.75, -5.75, 11.5, 11.5, 0.03, '#ffe9a8', 7, 0, 0.4));
-    B.push(b(-5.75, 5.75, 11.5, 11.5, 0.03, '#ffe9a8', 7, 0, 0.4));
-    B.push(b(-11.4, 0, 0.4, 41, 0.04, PINK, 6, 0.01, 0.5, 1));
-    B.push(b(11.4, 0, 0.4, 41, 0.04, CYAN, 6, 0.01, 0.5, 1));
-    B.push(b(0, -11.4, 41, 0.4, 0.04, CYAN, 6, 0.01, 0.5, 1));
-    B.push(b(0, 11.4, 41, 0.4, 0.04, PINK, 6, 0.01, 0.5, 1));
-    B.push(b(0, -half, size + 2, 1.2, 5.8, '#f6e9ff', 1, 0, 0.5));
-    B.push(b(0, half, size + 2, 1.2, 5.8, '#e3f4ff', 1, 0, 0.5));
-    B.push(b(-half, 0, 1.2, size + 2, 5.8, '#ffe4f4', 1, 0, 0.5));
-    B.push(b(half, 0, 1.2, size + 2, 5.8, '#fff3cf', 1, 0, 0.5));
-    B.push(b(0, -half, size + 2, 1.3, 0.4, '#d9b8ff', 1, 5.8, 0.5));
-    B.push(b(0, half, size + 2, 1.3, 0.4, '#a8e6ff', 1, 5.8, 0.5));
-    B.push(b(-half, 0, 1.3, size + 2, 0.4, '#ffb8e6', 1, 5.8, 0.5));
-    B.push(b(half, 0, 1.3, size + 2, 0.4, '#ffe08a', 1, 5.8, 0.5));
-    var NEON = [PINK, CYAN, YEL, PURP, ORANGE];
-    for (var ni = -4; ni <= 4; ni++) {
-      var np = ni * 4.4;
-      if (Math.abs(np) < 7) continue;
-      var ncol = NEON[(ni + 9) % NEON.length];
-      B.push(b(np, -22.32, 3.0, 0.1, 0.4, ncol, 6, 4.2, 0.5, 1));
-      B.push(b(np, 22.32, 3.0, 0.1, 0.4, NEON[(ni + 11) % NEON.length], 6, 4.2, 0.5, 1));
-      B.push(b(-22.32, np, 0.1, 3.0, 0.4, NEON[(ni + 10) % NEON.length], 6, 4.2, 0.5, 1));
-      B.push(b(22.32, np, 0.1, 3.0, 0.4, NEON[(ni + 12) % NEON.length], 6, 4.2, 0.5, 1));
-      B.push(b(np, -22.32, 2.0, 0.1, 0.22, NEON[(ni + 13) % NEON.length], 6, 2.2, 0.5, 1));
-      B.push(b(np, 22.32, 2.0, 0.1, 0.22, NEON[(ni + 14) % NEON.length], 6, 2.2, 0.5, 1));
-      B.push(b(-22.32, np, 0.1, 2.0, 0.22, NEON[(ni + 15) % NEON.length], 6, 2.2, 0.5, 1));
-      B.push(b(22.32, np, 0.1, 2.0, 0.22, NEON[(ni + 16) % NEON.length], 6, 2.2, 0.5, 1));
-    }
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLUE : RED;
-      var pc = sx < 0 ? '#c6e0f8' : '#ffd3d8';
-      B.push(b(sx * 18.8, 0, 6.0, 11.6, 0.10, pc, 7, 0, 0.5));
-      B.push(b(sx * 18.8, 5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 18.8, -5.62, 6.0, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.62, 0, 0.3, 11.6, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 21.3, 0, 0.55, 10.2, 2.8, '#e9d6ff', 1, 0, 0.55));
-      B.push(b(sx * 21.56, 0, 0.14, 8.6, 0.26, tc, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 20.85, 0, 0.45, 0.45, 1.1, tc, 4, 0, 0.8));
-    });
-    B.push(b(0, 0, 9.0, 9.0, 0.6, '#ffd9f4', 7, 0, 0.45));
-    B.push(b(0, 0, 9.0, 9.0, 0.06, '#fff0fb', 7, 0.6, 0.32));
-    [-1, 1].forEach(function (s) {
-      B.push(b(0, s * 4.8, 3.4, 1.0, 0.3, '#ffd9f4', 7, 0, 0.5));
-      B.push(b(s * 4.8, 0, 1.0, 3.4, 0.3, '#ffd9f4', 7, 0, 0.5));
-    });
-    B.push(b(-4.34, 0, 0.2, 4.2, 0.22, PINK, 6, 0.6, 0.5, 1));
-    B.push(b(4.34, 0, 0.2, 4.2, 0.22, CYAN, 6, 0.6, 0.5, 1));
-    B.push(b(0, 0, 2.2, 2.2, 2.6, PURP, 4, 0.6, 0.5));
-    B.push(b(0, 0, 2.34, 2.34, 0.3, CYAN, 6, 2.2, 0.5, 1));
-    B.push(b(0, 0, 2.34, 2.34, 0.3, PINK, 6, 3.0, 0.5, 1));
-    B.push(b(0, 0, 1.4, 1.4, 0.5, YEL, 6, 3.3, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 3.0, sz * 3.0, 1.2, 1.2, 1.1, (sx < 0 ? (sz < 0 ? YEL : CYAN) : (sz < 0 ? PINK : ORANGE)), 4, 0.6, 0.6));
-        B.push(b(sx * 3.0, sz * 3.0, 1.26, 1.26, 0.1, '#ffffff', 6, 1.7, 0.5, 1));
-      });
-    });
-    function cabinet(cx, cz, col, sz) {
-      B.push(b(cx, cz, 1.8, 1.4, 2.2, col, 4, 0, 0.55));
-      B.push(b(cx, cz, 1.9, 1.5, 0.18, '#ffffff', 6, 2.2, 0.5));
-      B.push(b(cx, cz - sz * 0.72, 1.1, 0.08, 0.7, '#ffffff', 6, 1.3, 0.5, 1));
-      B.push(b(cx, cz - sz * 0.72, 1.2, 0.08, 0.2, PINK, 6, 2.0, 0.5, 1));
-    }
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var cols = [PINK, CYAN, YEL, PURP, ORANGE];
-        var ci = (sx < 0 ? 0 : 2) + (sz < 0 ? 1 : 0);
-        cabinet(sx * 9.0, sz * 6.2, cols[ci % 5], sz);
-        cabinet(sx * 13.4, sz * 6.2, cols[(ci + 2) % 5], sz);
-        cabinet(sx * 9.0, sz * 12.8, cols[(ci + 3) % 5], sz);
-        cabinet(sx * 13.4, sz * 12.8, cols[(ci + 1) % 5], sz);
-        B.push(b(sx * 16.6, sz * 16.6, 3.0, 2.2, 1.4, ORANGE, 4, 0, 0.55));
-        B.push(b(sx * 16.6, sz * 16.6, 3.1, 2.3, 0.16, YEL, 6, 1.4, 0.5, 1));
-        B.push(b(sx * 16.0, sz * 3.6, 1.6, 2.8, 1.2, PURP, 4, 0, 0.55));
-        B.push(b(sx * 16.0, sz * 3.6, 1.66, 2.86, 0.12, CYAN, 6, 1.2, 0.5, 1));
-      });
-    });
-    [-1, 1].forEach(function (s) {
-      B.push(b(s * 2.4, -7.4, 0.45, 0.45, 2.6, PINK, 4, 0, 0.6));
-      B.push(b(s * 2.4, 7.4, 0.45, 0.45, 2.6, CYAN, 4, 0, 0.6));
-      B.push(b(0, s * 7.4, 5.2, 0.45, 0.45, YEL, 6, 2.6, 0.5, 1));
-    });
-    [-10, 10].forEach(function (z) {
-      B.push(b(0, z, 46, 0.8, 0.3, '#d9c2ff', 1, 5.5, 0.5));
-      B.push(b(0, z, 12, 0.4, 0.12, '#fff0ff', 6, 5.44, 0.5, 1));
-    });
-    var pads = [
-      { x: -11.2, z: -9.2, r: 1.25, power: 15.8, color: PINK },
-      { x: -11.2, z: 9.2, r: 1.25, power: 15.8, color: CYAN },
-      { x: 11.2, z: -9.2, r: 1.25, power: 15.8, color: YEL },
-      { x: 11.2, z: 9.2, r: 1.25, power: 15.8, color: PURP }
-    ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#6b5b8a', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.2, z: 0, yaw: Math.PI / 2 }, { x: -19.2, z: -2.8, yaw: Math.PI / 2 }, { x: -19.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.2, z: 0, yaw: -Math.PI / 2 }, { x: 19.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
-    return {
-      id: 'arcade', name: '오락실', sub: 'ARCADE', tag: '네온 홀 · 상품 무대',
-      desc: '파스텔 네온으로 반짝이는 오락실 홀. 알록달록한 게임기 미로와 중앙 상품 무대, 경품 타워 사이를 누빈다.',
-      size: size, half: half, height: 5.8, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#8a6bff', horizon: '#ffd1f4', stars: 0, clouds: 0.5, sun: [0.5, 0.6], sunCol: '#ffe6ff', sunPow: 1.5 },
-      fog: { color: '#efe0ff', density: 0.0025 }, light: [0.42, 0.88, 0.26],
-      mini: { floor: '#e8dcff', wall: '#ff4fd8', pad: '#35e6ff', accent: '#ffe042' }
-    };
-  }
-
-  /* ============================== CANYON (v5.0) ============================== */
-  function buildCanyon() {
-    var B = [];
-    var size = 46, half = 23;
-    var ROCK = '#c98a4e', ROCK_L = '#e2b477', ROCK_D = '#9c6536', SAND = '#efd09a', SAND_L = '#f8e4bd';
-    var BLUE = '#2f8bff', RED = '#ff4655';
-    B.push(b(0, 0, size, size, 0.2, SAND, 2, -0.2, 0.3));
-    B.push(b(0, -half, size + 2, 1.2, 6.2, ROCK, 2, 0, 0.45));
-    B.push(b(0, half, size + 2, 1.2, 6.2, ROCK, 2, 0, 0.45));
-    B.push(b(-half, 0, 1.2, size + 2, 6.2, ROCK, 2, 0, 0.45));
-    B.push(b(half, 0, 1.2, size + 2, 6.2, ROCK, 2, 0, 0.45));
-    // sandstone strata bands on the four cliffs
-    [1.1, 2.4, 3.7, 4.9].forEach(function (sy, si) {
-      var col = si % 2 ? ROCK_L : ROCK_D;
-      B.push(b(0, -22.34, size, 0.1, 0.26, col, 2, sy, 0.5));
-      B.push(b(0, 22.34, size, 0.1, 0.26, col, 2, sy, 0.5));
-      B.push(b(-22.34, 0, 0.1, size, 0.26, col, 2, sy, 0.5));
-      B.push(b(22.34, 0, 0.1, size, 0.26, col, 2, sy, 0.5));
-    });
-    // glowing team lines along the cliffs
-    B.push(b(-22.3, 0, 0.2, 34, 0.3, BLUE, 6, 4.5, 0.5, 1));
-    B.push(b(22.3, 0, 0.2, 34, 0.3, RED, 6, 4.5, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLUE : RED;
-      var pc = sx < 0 ? '#c6e0f8' : '#ffd3d8';
-      B.push(b(sx * 19.0, 0, 5.4, 11.6, 0.10, pc, 2, 0, 0.5));
-      B.push(b(sx * 19.0, 5.62, 5.4, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-      B.push(b(sx * 19.0, -5.62, 5.4, 0.3, 0.14, tc, 6, 0.06, 0.5, 1));
-    });
-    // central mesa (1.2m high ground) with four stepped ramps
-    B.push(b(0, 0, 10.0, 10.0, 1.2, ROCK, 2, 0, 0.45));
-    B.push(b(0, 0, 10.1, 10.1, 0.06, SAND_L, 7, 1.2, 0.4));
-    B.push(b(0, 0, 2.0, 2.0, 1.1, ROCK_D, 2, 1.2, 0.6));
-    B.push(b(0, 0, 2.2, 2.2, 0.16, '#ffe27a', 6, 2.3, 0.5, 1));
-    B.push(b(0, 0, 2.2, 2.2, 0.16, '#7fe6ff', 6, 2.75, 0.5, 1));
-    [-1, 1].forEach(function (sx) {
-      // ramps on the x sides (three 0.3m steps up to the 1.2m mesa)
-      for (var k = 0; k < 3; k++) {
-        B.push(b(sx * (5.0 + 0.55 + k * 1.1), 0, 1.1, 4.2, 0.9 - 0.3 * k, k % 2 ? ROCK_L : ROCK, 2, 0, 0.5));
-      }
-      // ramps on the z sides
-      for (var k2 = 0; k2 < 3; k2++) {
-        B.push(b(0, sx * (5.0 + 0.55 + k2 * 1.1), 4.2, 1.1, 0.9 - 0.3 * k2, k2 % 2 ? ROCK_L : ROCK, 2, 0, 0.5));
-      }
-    });
-    // side rock mesas (1.4m) with a single stepping stone
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var mx = sx * 13.6, mz = sz * 11.8;
-        B.push(b(mx, mz, 5.2, 4.6, 1.4, ROCK, 2, 0, 0.45));
-        B.push(b(mx, mz, 5.3, 4.7, 0.06, SAND_L, 7, 1.4, 0.4));
-        B.push(b(mx - sx * 1.4, mz, 1.6, 1.6, 2.4, ROCK_D, 2, 1.4, 0.6));
-        B.push(b(mx - sx * 1.4, mz, 1.7, 1.7, 0.14, sz < 0 ? '#7fe6ff' : '#ffe27a', 6, 3.8, 0.5, 1));
-        // stepping stone toward the center
-        B.push(b(mx - sx * 3.35, mz - sz * 0.6, 1.5, 2.2, 0.7, ROCK_L, 2, 0, 0.5));
-      });
-    });
-    // natural rock spires & boulders for sightline cover
-    [[-11.5, 4.6, 1.5, 4.2], [11.5, -4.6, 1.5, 4.2], [-16.8, -8.6, 1.3, 3.6], [16.8, 8.6, 1.3, 3.6], [-16.8, 8.6, 1.3, 3.6], [16.8, -8.6, 1.3, 3.6]].forEach(function (s) {
-      B.push(b(s[0], s[1], s[2], s[2], s[3], ROCK_D, 2, 0, 0.55));
-      B.push(b(s[0], s[1], s[2] * 0.7, s[2] * 0.7, 0.3, ROCK_L, 2, s[3], 0.6));
-    });
-    B.push(b(-6.4, -6.4, 2.2, 2.2, 1.1, ROCK_L, 2, 0, 0.55));
-    B.push(b(6.4, 6.4, 2.2, 2.2, 1.1, ROCK_L, 2, 0, 0.55));
-    B.push(b(-6.4, 6.4, 2.2, 2.2, 1.1, ROCK_L, 2, 0, 0.55));
-    B.push(b(6.4, -6.4, 2.2, 2.2, 1.1, ROCK_L, 2, 0, 0.55));
-    // low sandstone cover walls along the z axis
-    [-9.0, 9.0].forEach(function (z) {
-      B.push(b(-2.6, z, 4.2, 0.8, 1.05, ROCK, 2, 0, 0.5));
-      B.push(b(2.6, z, 4.2, 0.8, 1.05, ROCK, 2, 0, 0.5));
-      B.push(b(0, z, 4.2, 0.8, 0.08, SAND_L, 7, 1.05, 0.4));
-    });
-    var pads = [
-      { x: -7.8, z: -13.0, r: 1.25, power: 15.8, color: '#35e6ff' },
-      { x: -7.8, z: 13.0, r: 1.25, power: 15.8, color: '#ffb347' },
-      { x: 7.8, z: -13.0, r: 1.25, power: 15.8, color: '#ffb347' },
-      { x: 7.8, z: 13.0, r: 1.25, power: 15.8, color: '#35e6ff' }
-    ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#7a4a22', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.6, z: 0, yaw: Math.PI / 2 }, { x: -19.6, z: -2.8, yaw: Math.PI / 2 }, { x: -19.6, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.6, z: 0, yaw: -Math.PI / 2 }, { x: 19.6, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.6, z: 2.8, yaw: -Math.PI / 2 }]
-    };
-    return {
-      id: 'canyon', name: '협곡', sub: 'CANYON', tag: '메사 고지 · 장거리 사선',
-      desc: '붉은 사암 절벽 사이로 중앙 메사와 계단식 협곡 고지가 솟은 사막 협곡. 고저차를 이용한 장거리 사선 싸움에 강하다.',
-      size: size, half: half, height: 6.2, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#3f9cf2', horizon: '#ffe6bf', stars: 0, clouds: 0.35, sun: [0.55, 0.72], sunCol: '#fff0cf', sunPow: 1.8 },
-      fog: { color: '#f6dfbc', density: 0.0026 }, light: [0.44, 0.88, 0.24],
-      mini: { floor: '#efd09a', wall: '#c98a4e', pad: '#35e6ff', accent: '#ff8a3d' }
-    };
-  }
-
-  /* ============================== MALL (v5.0) ============================== */
-  function buildMall() {
-    var B = [];
-    var size = 46, half = 23;
-    var CREAM = '#f6e9dc', PINK = '#ffb3c8', TEAL = '#59d8e6', BLUE = '#2f8bff', RED = '#ff4655';
-    var GLASS = '#bfe6ff', STEEL = '#c7d3e0';
-    B.push(b(0, 0, size, size, 0.2, '#f2efe9', 7, -0.2, 0.3));
-    // glossy atrium tiles
-    B.push(b(0, 0, 16, 30, 0.03, '#ffe1ec', 7, 0, 0.4));
-    B.push(b(-12, 0, 8, 30, 0.03, '#d7f2ff', 7, 0, 0.4));
-    B.push(b(12, 0, 8, 30, 0.03, '#fff0c9', 7, 0, 0.4));
-    // walls: cream concrete + glass storefront strips
-    B.push(b(0, -half, size + 2, 1.2, 6.4, CREAM, 1, 0, 0.5));
-    B.push(b(0, half, size + 2, 1.2, 6.4, CREAM, 1, 0, 0.5));
-    B.push(b(-half, 0, 1.2, size + 2, 6.4, CREAM, 1, 0, 0.5));
-    B.push(b(half, 0, 1.2, size + 2, 6.4, CREAM, 1, 0, 0.5));
-    [-1, 1].forEach(function (s) {
-      B.push(b(0, s * 22.32, 36, 0.1, 2.2, GLASS, 6, 1.2, 0.5, 1));
-      B.push(b(s * 22.32, 0, 0.1, 36, 2.2, GLASS, 6, 1.2, 0.5, 1));
-      B.push(b(0, s * 22.3, 40, 0.16, 0.4, s < 0 ? TEAL : PINK, 6, 4.4, 0.5, 1));
-      B.push(b(s * 22.3, 0, 0.16, 40, 0.4, s < 0 ? PINK : TEAL, 6, 4.4, 0.5, 1));
-    });
-    // ---- second-floor balcony ring (top at y = 2.6) ----
-    var BAL_Y = 2.3, BAL_H = 0.3, BAL_TOP = BAL_Y + BAL_H;
-    [-1, 1].forEach(function (sz) {
-      B.push(b(0, sz * 16.6, 40.4, 5.0, BAL_H, PINK, 7, BAL_Y, 0.45));
-      B.push(b(0, sz * 16.6, 40.4, 5.02, 0.04, '#fff3f8', 7, BAL_TOP, 0.4));
-    });
-    [-1, 1].forEach(function (sx) {
-      B.push(b(sx * 17.6, 0, 5.0, 28.2, BAL_H, TEAL, 7, BAL_Y, 0.45));
-      B.push(b(sx * 17.6, 0, 5.02, 28.2, 0.04, '#f0fcff', 7, BAL_TOP, 0.4));
-    });
-    // support columns under the balcony
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 15.3, sz * 15.2, 1.1, 1.1, BAL_Y, STEEL, 1, 0, 0.5));
-        B.push(b(sx * 19.8, sz * 15.2, 1.1, 1.1, BAL_Y, STEEL, 1, 0, 0.5));
-        B.push(b(sx * 15.3, sz * 8.4, 1.1, 1.1, BAL_Y, STEEL, 1, 0, 0.5));
-        B.push(b(sx * 15.3, sz * 1.6, 1.1, 1.1, BAL_Y, STEEL, 1, 0, 0.5));
-      });
-    });
-    // balcony railings (inner edge) with a gap where each escalator lands
-    [-1, 1].forEach(function (sz) {
-      var zr = sz * 14.14;
-      B.push(b(-15.4, zr, 8.6, 0.2, 0.95, '#ffffff', 1, BAL_TOP, 0.5));
-      B.push(b(15.4, zr, 8.6, 0.2, 0.95, '#ffffff', 1, BAL_TOP, 0.5));
-      B.push(b(0, zr, 10.4, 0.2, 0.95, '#ffffff', 1, BAL_TOP, 0.5));
-      B.push(b(-15.4, zr, 8.7, 0.22, 0.12, sz < 0 ? TEAL : PINK, 6, BAL_TOP + 0.95, 0.5, 1));
-      B.push(b(15.4, zr, 8.7, 0.22, 0.12, sz < 0 ? PINK : TEAL, 6, BAL_TOP + 0.95, 0.5, 1));
-    });
-    [-1, 1].forEach(function (sx) {
-      var xr = sx * 15.14;
-      B.push(b(xr, -11.2, 0.2, 5.6, 0.95, '#ffffff', 1, BAL_TOP, 0.5));
-      B.push(b(xr, 11.2, 0.2, 5.6, 0.95, '#ffffff', 1, BAL_TOP, 0.5));
-      B.push(b(xr, -5.6, 0.2, 5.6, 0.95, '#ffffff', 1, BAL_TOP, 0.5));
-      B.push(b(xr, 5.6, 0.2, 5.6, 0.95, '#ffffff', 1, BAL_TOP, 0.5));
-    });
-    // escalators: stepped ramps up to the north/south balconies at x = ±9.5
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        for (var i = 0; i < 9; i++) {
-          var sh = 0.29 * (i + 1);
-          var ez = sz * (9.6 + i * 0.62);
-          B.push(b(sx * 9.5, ez, 2.1, 0.64, sh, i % 2 ? '#d7dee8' : '#e9eef4', 1, 0, 0.5));
-          B.push(b(sx * 9.5, ez, 2.12, 0.2, 0.05, TEAL, 6, sh - 0.05, 0.5, 1));
+      var col = s < 0 ? TRAIN_R : TRAIN_B;
+      for (var car = -1; car <= 1; car++) {
+        var cz = car * 22;
+        bx(B, s * 20.5, cz, 4.2, 20.5, 3.5, '#f2f5f9', 1, 0.15, 0.55);
+        bx(B, s * 20.5, cz, 4.3, 20.6, 0.45, col, 4, 0.35, 0.5);
+        bx(B, s * 20.5, cz, 4.3, 20.6, 0.3, col, 4, 2.3, 0.5);
+        // windows facing platform
+        for (var wn = -2; wn <= 2; wn++) {
+          bx(B, s * 18.35, cz + wn * 3.4, 0.14, 2.0, 1.1, '#8fd3ff', 6, 1.55, 0.5, 1);
         }
-        B.push(b(sx * 9.5, sz * 14.55, 2.1, 0.7, BAL_TOP, '#e9eef4', 1, 0, 0.5));
+        // doors
+        bx(B, s * 18.3, cz + 8.2, 0.2, 1.5, 2.4, '#cfd9e6', 0, 0.2, 0.6);
+        // roof vents + headlight
+        bx(B, s * 20.5, cz, 1.8, 6, 0.4, '#b9c5d4', 1, 3.65, 0.6);
+        bx(B, s * 20.5, cz - 10.3, 1.2, 0.3, 0.7, '#fff3b0', 6, 1.2, 0.5, 1);
+      }
+    });
+    // overhead beams + hanging signs + light bars
+    [-24, -8, 8, 24].forEach(function (z) {
+      bx(B, 0, z, 70, 0.8, 0.6, '#95a3b7', 1, 7.4, 0.5);
+      bx(B, 0, z, 12, 0.4, 0.3, '#ffffff', 6, 7.0, 0.5, 1);
+    });
+    [[-8, -22], [8, 22]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 0.25, 0.25, 1.6, '#5b6b80', 1, 5.8, 0.6);
+      bx(B, p[0], p[1], 7.2, 0.3, 1.3, BLUE, 6, 4.6, 0.5, 1);
+      bx(B, p[0], p[1], 5.2, 0.2, 0.5, '#ffffff', 6, 5.0, 0.5, 1);
+    });
+    // platform pillars row
+    [-24, -12, 12, 24].forEach(function (z) {
+      [-4.6, 4.6].forEach(function (x) {
+        bx(B, x, z, 1.3, 1.3, 6.8, '#e3e9f0', 12, 0, 0.5);
+        bx(B, x, z, 1.5, 1.5, 0.35, BLUE, 6, 2.2, 0.5, 1);
+        bx(B, x, z, 1.5, 1.5, 0.3, BLUE, 6, 5.6, 0.5, 1);
       });
     });
-    // ---- central atrium: fountain, benches, planters ----
-    B.push(b(0, 0, 5.0, 5.0, 0.75, '#b9d8ee', 12, 0, 0.5));
-    B.push(b(0, 0, 4.2, 4.2, 0.06, '#6fd6ff', 6, 0.75, 0.5, 1));
-    B.push(b(0, 0, 1.3, 1.3, 2.1, '#dfeaf5', 1, 0, 0.5));
-    B.push(b(0, 0, 1.5, 1.5, 0.24, TEAL, 6, 2.1, 0.5, 1));
-    B.push(b(0, 0, 0.8, 0.8, 0.4, '#ffffff', 6, 2.34, 0.5, 1));
-    [-1, 1].forEach(function (s) {
-      B.push(b(s * 5.4, 0, 1.0, 3.4, 0.62, PINK, 1, 0, 0.6));
-      B.push(b(0, s * 5.4, 3.4, 1.0, 0.62, PINK, 1, 0, 0.6));
-      B.push(b(s * 6.4, s * 6.4, 1.9, 1.9, 1.0, '#7fd3a0', 4, 0, 0.6));
-      B.push(b(s * 6.4, s * 6.4, 1.5, 1.5, 0.5, '#3fae6c', 4, 1.0, 0.6));
-      B.push(b(s * 6.4, -s * 6.4, 1.9, 1.9, 1.0, '#7fd3a0', 4, 0, 0.6));
-      B.push(b(s * 6.4, -s * 6.4, 1.5, 1.5, 0.5, '#3fae6c', 4, 1.0, 0.6));
-      B.push(b(s * 8.0, 0, 2.6, 0.7, 1.15, '#fff4e0', 1, 0, 0.55));
-      B.push(b(s * 8.0, 0, 2.7, 0.8, 0.12, s < 0 ? BLUE : RED, 6, 1.15, 0.5, 1));
+    // benches + ticket gates at both ends + stairs to mezzanine
+    [[-2, 18], [2, -18], [-2, -30], [2, 30]].forEach(function (p) {
+      bx(B, p[0], p[1], 3.4, 0.9, 0.55, '#8a6a48', 2, 0.25, 0.6);
     });
-    // shop kiosks in the four corners of the ground floor
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 10.4, sz * 17.8, 3.2, 2.0, 2.4, '#ffe3ee', 1, 0, 0.5));
-        B.push(b(sx * 10.4, sz * 17.8, 3.3, 2.1, 0.2, sz < 0 ? TEAL : PINK, 6, 2.4, 0.5, 1));
-        B.push(b(sx * 10.4, sz * 17.8 - sz * 0.72, 2.4, 0.06, 0.9, '#9fe8ff', 6, 1.25, 0.5, 1));
+    [-1, 1].forEach(function (s) {
+      bx(B, 0, s * 33.5, 14, 0.8, 3.2, '#b9c5d4', 1, 0, 0.5);
+      [-3.6, -1.2, 1.2, 3.6].forEach(function (x) {
+        bx(B, x, s * 33.2, 1.4, 0.6, 1.5, '#4b5a70', 1, 0, 0.6);
+        bx(B, x, s * 33.2, 1.0, 0.2, 0.5, '#3ee07a', 6, 1.1, 0.5, 1);
       });
     });
     var pads = [
-      { x: -6.2, z: 10.6, r: 1.25, power: 15.8, color: PINK },
-      { x: 6.2, z: 10.6, r: 1.25, power: 15.8, color: TEAL },
-      { x: -6.2, z: -10.6, r: 1.25, power: 15.8, color: TEAL },
-      { x: 6.2, z: -10.6, r: 1.25, power: 15.8, color: PINK }
+      { x: 0, z: 14, r: 1.3, power: 16.5, color: '#39e67a' }, { x: 0, z: -14, r: 1.3, power: 16.5, color: '#39e67a' },
+      { x: 0, z: 4, r: 1.2, power: 15.5, color: YEL }, { x: 0, z: -4, r: 1.2, power: 15.5, color: YEL }
     ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#6a7c94', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.4, z: 0, yaw: Math.PI / 2 }, { x: -19.4, z: -2.8, yaw: Math.PI / 2 }, { x: -19.4, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.4, z: 0, yaw: -Math.PI / 2 }, { x: 19.4, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.4, z: 2.8, yaw: -Math.PI / 2 }]
-    };
+    addPads(B, pads, '#7d8ba0');
     return {
-      id: 'mall', name: '쇼핑몰', sub: 'MALL', tag: '2층 발코니 · 에스컬레이터',
-      desc: '중앙 분수 광장과 2층 발코니가 둘러선 쇼핑몰 아트리움. 에스컬레이터로 발코니에 올라 내려다보며 싸운다.',
-      size: size, half: half, height: 6.4, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#66b8ff', horizon: '#fff1f6', stars: 0, clouds: 0.4, sun: [0.5, 0.8], sunCol: '#fff6e8', sunPow: 1.6 },
-      fog: { color: '#fbf0f4', density: 0.0022 }, light: [0.44, 0.86, 0.3],
-      mini: { floor: '#f2efe9', wall: '#ffb3c8', pad: '#59d8e6', accent: '#ffb347' }
+      id: 'station', name: '지하철역', sub: 'SUBWAY STATION', tag: '대합실 · 중앙 승강장 · 76m', biome: '지하철',
+      desc: '76m 복층 지하철역. 중앙 승강장 양옆으로 빨간·파란 전철 3량씩이 서 있고, 노란 안전선과 천장 조명이 번쩍인다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#0f1a30', horizon: '#3a4f7a', stars: 0, clouds: 0, sun: [0.5, 0.8], sunCol: '#dfe9ff', sunPow: 1.2 },
+      fog: { color: '#28364f', density: 0.0022 }, light: [0.4, 0.9, 0.25],
+      mini: { floor: '#c3cbd6', wall: '#1f5fd0', pad: '#39e67a', accent: '#ffd400' }
     };
   }
 
-  /* ============================== DOJO (v5.0) ============================== */
-  function buildDojo() {
-    var B = [];
-    var size = 46, half = 23;
-    var WOOD = '#7a4a2a', WOOD_L = '#a56a3c', WOOD_D = '#5a341c', PLASTER = '#f3ead6', TATAMI = '#e6d3a3', TATAMI_L = '#f0e2bb';
-    var RED = '#d83a3a', GOLD = '#ffc93c', BLUE = '#2f8bff';
-    B.push(b(0, 0, size, size, 0.2, TATAMI, 7, -0.2, 0.36));
-    // woven tatami mat pattern on the floor
-    for (var mi = -2; mi <= 2; mi++) {
-      B.push(b(mi * 8.4, 0, 0.18, 42, 0.02, WOOD_D, 7, 0.0, 0.5));
-      B.push(b(0, mi * 8.4, 42, 0.18, 0.02, WOOD_D, 7, 0.0, 0.5));
+  /* ============================== 12. DOCK (항구 컨테이너) ============================== */
+  function buildDock() {
+    var B = [], half = 40, H = 8;
+    var WATER = '#2aa7c4', WATER2 = '#57cfe0', PIER = '#c99a62', PIER2 = '#b0824c', RED = '#d94a3d', BLU = '#2f6fd6', YEL = '#f2c23a', GRN = '#2eab6b', TEAL = '#1fa8a0', ORG = '#ff8a3c';
+    shell(B, half, H, { floor: WATER, floorTile: 7, floorUv: 0.3, wall: '#9fb2c4', wallTile: 1, cap: '#6b7c8f', wallUv: 0.45 });
+    // water shimmer lines
+    for (var wl = -30; wl <= 30; wl += 10) {
+      bx(B, wl, 0, 4.0, 0.3, 0.04, WATER2, 4, 0.02, 0.5, 1);
+      bx(B, 0, wl, 0.3, 4.0, 0.04, WATER2, 4, 0.02, 0.5, 1);
     }
-    // walls: plaster panels framed by dark timber, shoji windows glowing
-    B.push(b(0, -half, size + 2, 1.2, 5.4, PLASTER, 1, 0, 0.5));
-    B.push(b(0, half, size + 2, 1.2, 5.4, PLASTER, 1, 0, 0.5));
-    B.push(b(-half, 0, 1.2, size + 2, 5.4, PLASTER, 1, 0, 0.5));
-    B.push(b(half, 0, 1.2, size + 2, 5.4, PLASTER, 1, 0, 0.5));
-    [-22.3, 22.3].forEach(function (c) {
-      B.push(b(0, c, 44, 0.16, 0.4, WOOD_D, 4, 0.0, 0.5));
-      B.push(b(0, c, 44, 0.16, 0.4, WOOD_D, 4, 5.0, 0.5));
-      B.push(b(c, 0, 0.16, 44, 0.4, WOOD_D, 4, 0.0, 0.5));
-      B.push(b(c, 0, 0.16, 44, 0.4, WOOD_D, 4, 5.0, 0.5));
-    });
-    [-1, 1].forEach(function (s) {
-      [-1, 1].forEach(function (s2) {
-        B.push(b(s * 17.6, s2 * 22.32, 6.4, 0.1, 2.0, '#ffe9b0', 6, 1.6, 0.5, 1));
-        B.push(b(s * 22.32, s2 * 17.6, 0.1, 6.4, 2.0, '#ffe9b0', 6, 1.6, 0.5, 1));
-        B.push(b(s * 22.3, s2 * 17.6, 0.16, 7.2, 0.16, WOOD_D, 4, 2.3, 0.5));
-        B.push(b(s * 17.6, s2 * 22.3, 7.2, 0.16, 0.16, WOOD_D, 4, 2.3, 0.5));
-      });
-    });
-    // tall timber pillars (sightline blockers)
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 8.4, sz * 8.4, 1.0, 1.0, 5.4, WOOD, 4, 0, 0.5));
-        B.push(b(sx * 8.4, sz * 8.4, 1.2, 1.2, 0.26, GOLD, 4, 1.14, 0.5));
-        B.push(b(sx * 15.4, sz * 15.4, 1.0, 1.0, 5.4, WOOD, 4, 0, 0.5));
-        B.push(b(sx * 15.4, sz * 15.4, 1.2, 1.2, 0.26, GOLD, 4, 1.14, 0.5));
-      });
-    });
-    // central raised combat ring (0.5m, step-up friendly)
-    B.push(b(0, 0, 9.6, 9.6, 0.5, WOOD_L, 4, 0, 0.4));
-    B.push(b(0, 0, 9.0, 9.0, 0.04, TATAMI_L, 7, 0.5, 0.35));
-    [-1, 1].forEach(function (s) {
-      B.push(b(0, s * 4.45, 9.6, 0.12, 0.1, RED, 6, 0.5, 0.5, 1));
-      B.push(b(s * 4.45, 0, 0.12, 9.6, 0.1, RED, 6, 0.5, 0.5, 1));
-    });
-    // shoji low screens (1.3m cover, lattice pattern)
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 5.6, sz * 12.4, 4.6, 0.3, 1.3, '#fff8e6', 1, 0, 0.5));
-        B.push(b(sx * 5.6, sz * 12.4, 4.8, 0.42, 0.14, WOOD_D, 4, 1.3, 0.5));
-        B.push(b(sx * 5.6, sz * 12.4, 0.14, 0.42, 1.3, WOOD_D, 4, 0, 0.5));
-        B.push(b(sx * 12.4, sz * 5.6, 0.3, 4.6, 1.3, '#fff8e6', 1, 0, 0.5));
-        B.push(b(sx * 12.4, sz * 5.6, 0.42, 4.8, 0.14, WOOD_D, 4, 1.3, 0.5));
-        B.push(b(sx * 12.4, sz * 5.6, 0.42, 0.14, 1.3, WOOD_D, 4, 0, 0.5));
-      });
-    });
-    // weapon racks near the walls + drum stands
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 18.6, sz * 9.0, 1.0, 3.4, 1.7, WOOD_D, 4, 0, 0.55));
-        B.push(b(sx * 18.6, sz * 9.0, 1.06, 3.5, 0.16, GOLD, 4, 1.7, 0.5));
-        B.push(b(sx * 13.6, sz * 13.6, 1.4, 1.4, 0.9, '#b23a3a', 4, 0, 0.6));
-        B.push(b(sx * 13.6, sz * 13.6, 1.5, 1.5, 0.14, '#ffe2a0', 4, 0.9, 0.5));
-      });
-    });
-    // ceiling beams and hanging lanterns (decor)
-    [-14, -7, 0, 7, 14].forEach(function (bx) {
-      B.push(b(bx, 0, 0.5, 44, 0.4, WOOD_D, 4, 5.0, 0.5));
-    });
-    [-1, 1].forEach(function (s) {
-      [-1, 1].forEach(function (s2) {
-        B.push(b(s * 11, s2 * 11, 0.7, 0.7, 0.7, RED, 6, 4.2, 0.5, 1));
-        B.push(b(s * 11, s2 * 11, 0.3, 0.3, 0.3, '#ffe27a', 6, 3.95, 0.5, 1));
-      });
-    });
+    // main wooden pier deck (56×56) + 4 pier arms to edge
+    bx(B, 0, 0, 58, 58, 0.3, PIER, 2, 0, 0.4);
+    bx(B, 0, 0, 58, 1.2, 0.06, PIER2, 2, 0.3, 0.5);
+    bx(B, 0, 0, 1.2, 58, 0.06, PIER2, 2, 0.3, 0.5);
+    [-1, 1].forEach(function (s) { bx(B, s * 22, 0, 10, 58, 0.05, PIER2, 2, 0.3, 0.4); bx(B, 0, s * 22, 58, 10, 0.05, PIER2, 2, 0.3, 0.4); });
+    bx(B, 0, -32, 14, 16, 0.3, PIER, 2, 0, 0.5); bx(B, 0, 32, 14, 16, 0.3, PIER, 2, 0, 0.5);
+    // ===== signature: giant orange gantry crane =====
+    [[-12, -2], [-12, 2], [12, -2], [12, 2]].forEach(function (p) { bx(B, p[0], p[1], 1.5, 1.5, 13, ORG, 1, 0, 0.55); });
+    bx(B, 0, -2, 28, 1.0, 0.9, ORG, 1, 13, 0.55); bx(B, 0, 2, 28, 1.0, 0.9, ORG, 1, 13, 0.55);
+    bx(B, 0, 0, 3.2, 4.6, 1.6, YEL, 1, 13.9, 0.5);
+    bx(B, 4, 0, 0.3, 0.3, 5.2, '#3a4658', 1, 8.8, 0.6);
+    bx(B, 4, 0, 2.4, 2.4, 1.9, TEAL, 3, 6.9, 0.5);
+    // shipping container maze (16+ containers)
+    container(B, -19, -16, 11, 'x', 2.9, RED); container(B, -19, -16, 11, 'x', 2.7, BLU);
+    container(B, 19, 16, 11, 'x', 2.9, YEL); bx(B, 19, 16, 3.0, 11.2, 2.7, GRN, 3, 2.9, 0.5);
+    container(B, -19, 10, 10, 'z', 2.9, TEAL); container(B, 19, -10, 10, 'z', 2.9, ORG);
+    container(B, -8, -22, 9, 'x', 2.8, GRN); container(B, 8, 22, 9, 'x', 2.8, RED);
+    container(B, -24, 24, 8, 'z', 2.8, BLU); container(B, 24, -24, 8, 'z', 2.8, YEL);
+    container(B, -7, 0, 9, 'z', 2.8, ORG); container(B, 7, 0, 9, 'z', 2.8, TEAL);
+    container(B, 0, -12, 8, 'x', 2.7, BLU); container(B, 0, 12, 8, 'x', 2.7, YEL);
+    // cargo ship docked at south edge (outside pier deck, in water)
+    bx(B, 0, -37, 26, 7, 3.4, '#f0f3f7', 1, 0, 0.5);
+    bx(B, 0, -37, 26.4, 7.4, 0.5, RED, 4, 3.4, 0.5);
+    bx(B, 8, -37, 6, 5, 3.6, '#e2e8ef', 1, 3.4, 0.5);
+    bx(B, 8, -37, 3, 3.4, 2.6, '#bfd9f2', 6, 7.0, 0.5, 1);
+    container(B, -6, -36.6, 8, 'x', 2.4, BLU); container(B, -6, -36.6, 2.5, 'x', 2.2, ORG);
+    container(B, 1, -36.6, 5, 'x', 2.4, GRN);
+    // bollards + rope posts + warehouse shed on north pier
+    for (var bX = -24; bX <= 24; bX += 8) {
+      [[-28.5, 0], [28.5, 0]].forEach(function () {});
+      bx(B, bX, 28.6, 0.8, 0.8, 1.1, '#3a4658', 1, 0, 0.6);
+      bx(B, bX, -28.6, 0.8, 0.8, 1.1, '#3a4658', 1, 0, 0.6);
+    }
+    bx(B, -26, 32, 12, 8, 3.6, '#d5dde6', 3, 0, 0.5);
+    bx(B, -26, 32, 12.4, 8.4, 0.4, RED, 1, 3.6, 0.5);
+    bx(B, 26, -32, 12, 8, 3.6, '#d5dde6', 3, 0, 0.5);
+    bx(B, 26, -32, 12.4, 8.4, 0.4, BLU, 1, 3.6, 0.5);
     var pads = [
-      { x: -11.0, z: -11.0, r: 1.25, power: 15.8, color: RED },
-      { x: -11.0, z: 11.0, r: 1.25, power: 15.8, color: GOLD },
-      { x: 11.0, z: -11.0, r: 1.25, power: 15.8, color: GOLD },
-      { x: 11.0, z: 11.0, r: 1.25, power: 15.8, color: RED }
+      { x: 14, z: 14, r: 1.3, power: 17.0, color: '#4fd8ff' }, { x: -14, z: -14, r: 1.3, power: 17.0, color: '#4fd8ff' },
+      { x: 14, z: -14, r: 1.3, power: 17.0, color: '#ffc857' }, { x: -14, z: 14, r: 1.3, power: 17.0, color: '#ffc857' }
     ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#5a3a2a', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -19.4, z: 0, yaw: Math.PI / 2 }, { x: -19.4, z: -2.8, yaw: Math.PI / 2 }, { x: -19.4, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 19.4, z: 0, yaw: -Math.PI / 2 }, { x: 19.4, z: -2.8, yaw: -Math.PI / 2 }, { x: 19.4, z: 2.8, yaw: -Math.PI / 2 }]
-    };
+    addPads(B, pads, '#6b4f30');
     return {
-      id: 'dojo', name: '도장', sub: 'DOJO', tag: '다다미 · 낮은 엄폐물',
-      desc: '쇼지 병풍과 목재 기둥이 늘어선 다다미 도장. 가운데 높이 0.5m의 결투 무대를 중심으로 낮은 엄폐물 사이를 누빈다.',
-      size: size, half: half, height: 5.4, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#6fb2ff', horizon: '#ffe3b0', stars: 0, clouds: 0.45, sun: [0.5, 0.85], sunCol: '#fff2d6', sunPow: 1.7 },
-      fog: { color: '#f6ecd6', density: 0.0024 }, light: [0.44, 0.88, 0.26],
-      mini: { floor: '#e6d3a3', wall: '#7a4a2a', pad: '#ffc93c', accent: '#d83a3a' }
+      id: 'dock', name: '항구', sub: 'HARBOR', tag: '컨테이너 · 크레인 · 80m', biome: '항구',
+      desc: '80m 컨테이너 항구. 13m 높이 주황 갠트리 크레인 아래 4색 컨테이너 미로와 정박한 화물선이 펼쳐진다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#2fa9e0', horizon: '#d9f6ff', stars: 0, clouds: 0.8, sun: [0.65, 0.78], sunCol: '#fff8e0', sunPow: 1.5 },
+      fog: { color: '#d8f2ff', density: 0.0017 }, light: [0.45, 0.86, 0.28],
+      mini: { floor: '#2aa7c4', wall: '#ff8a3c', pad: '#4fd8ff', accent: '#d94a3d' }
     };
   }
 
-  /* ============================== ORBITAL STATION (v5.0) ============================== */
-  function buildOrbital() {
-    var B = [];
-    var size = 46, half = 23;
-    var WHITE = '#dfe8f2', STEEL = '#aebfd0', DARK = '#3d4f66', CYAN = '#5df2ff', BLUE = '#2f8bff', RED = '#ff4655', GOLD = '#ffd34d';
-    B.push(b(0, 0, size, size, 0.2, WHITE, 8, -0.2, 0.28));
-    // deck lanes
-    B.push(b(0, 0, 3.2, 40, 0.03, '#cfe9ff', 7, 0, 0.4));
-    B.push(b(0, 0, 40, 3.2, 0.03, '#cfe9ff', 7, 0, 0.4));
-    B.push(b(0, 0, 0.5, 40, 0.04, CYAN, 6, 0.01, 0.5, 1));
-    B.push(b(0, 0, 40, 0.5, 0.04, CYAN, 6, 0.01, 0.5, 1));
-    // hull walls with emissive viewport strips
-    B.push(b(0, -half, size + 2, 1.2, 5.8, STEEL, 8, 0, 0.45));
-    B.push(b(0, half, size + 2, 1.2, 5.8, STEEL, 8, 0, 0.45));
-    B.push(b(-half, 0, 1.2, size + 2, 5.8, STEEL, 8, 0, 0.45));
-    B.push(b(half, 0, 1.2, size + 2, 5.8, STEEL, 8, 0, 0.45));
+  /* ============================== 13. STADIUM (스타디움) ============================== */
+  function buildStadium() {
+    var B = [], half = 40, H = 9;
+    var GRASS = '#3fa84a', GRASS2 = '#49b455', LINE = '#ffffff', SEAT_B = '#2f6fd6', SEAT_R = '#e04a4a', SEAT_W = '#f2f5f9', DARK = '#2a3342', STEEL = '#8fa3bd';
+    shell(B, half, H, { floor: GRASS, floorTile: 11, floorUv: 0.28, wall: '#c9d4e0', wallTile: 12, cap: '#4a5a70', wallUv: 0.4 });
+    // mowing stripes
+    for (var ms = -34; ms <= 34; ms += 8.5) bx(B, ms, 0, 4.2, 70, 0.03, GRASS2, 11, 0.01, 0.3);
+    // pitch lines
+    for (var lx = -30; lx <= 30; lx += 3.0) { }
+    bx(B, 0, -27, 60, 0.35, 0.05, LINE, 4, 0.04, 0.5, 1); bx(B, 0, 27, 60, 0.35, 0.05, LINE, 4, 0.04, 0.5, 1);
+    bx(B, -30, 0, 0.35, 54, 0.05, LINE, 4, 0.04, 0.5, 1); bx(B, 30, 0, 0.35, 54, 0.05, LINE, 4, 0.04, 0.5, 1);
+    bx(B, 0, 0, 0.35, 54, 0.05, LINE, 4, 0.04, 0.5, 1);
+    ringOf(B, 0, 0, 6.5, 20, 0.5, 0.04, LINE, 6, null, 0.1);
+    // penalty boxes
     [-1, 1].forEach(function (s) {
-      B.push(b(0, s * 22.32, 36, 0.1, 1.1, '#9be6ff', 6, 2.6, 0.5, 1));
-      B.push(b(s * 22.32, 0, 0.1, 36, 1.1, '#9be6ff', 6, 2.6, 0.5, 1));
-      B.push(b(0, s * 22.3, 42, 0.14, 0.3, s < 0 ? BLUE : RED, 6, 4.5, 0.5, 1));
-      B.push(b(s * 22.3, 0, 0.14, 42, 0.3, s < 0 ? BLUE : RED, 6, 4.5, 0.5, 1));
-      B.push(b(0, s * 22.3, 42, 0.14, 0.22, '#ffffff', 6, 0.5, 0.5, 1));
-      B.push(b(s * 22.3, 0, 0.14, 42, 0.22, '#ffffff', 6, 0.5, 0.5, 1));
+      bx(B, s * 24, 12, 0.3, 24, 0.05, LINE, 4, 0.04, 0.5, 1);
+      bx(B, s * 24, -12, 0.3, 24, 0.05, LINE, 4, 0.04, 0.5, 1);
+      bx(B, s * 12, 0, 24, 0.3, 0.05, LINE, 4, 0.04, 0.5, 1);
     });
-    // central reactor core
-    B.push(b(0, 0, 3.4, 3.4, 3.6, DARK, 8, 0, 0.5));
-    B.push(b(0, 0, 3.7, 3.7, 0.22, CYAN, 6, 1.15, 0.5, 1));
-    B.push(b(0, 0, 3.7, 3.7, 0.22, CYAN, 6, 2.15, 0.5, 1));
-    B.push(b(0, 0, 3.7, 3.7, 0.22, GOLD, 6, 2.95, 0.5, 1));
-    B.push(b(0, 0, 2.0, 2.0, 0.7, '#e9fbff', 6, 3.6, 0.5, 2));
-    B.push(b(0, 0, 0.9, 0.9, 0.6, '#ffffff', 6, 4.3, 0.5, 2));
-    // four low reactor barrier panels around the core
+    // goals at ±x
     [-1, 1].forEach(function (s) {
-      B.push(b(s * 6.8, 0, 0.5, 4.8, 1.25, WHITE, 1, 0, 0.5));
-      B.push(b(s * 6.8, 0, 0.56, 4.9, 0.14, CYAN, 6, 1.25, 0.5, 1));
-      B.push(b(0, s * 6.8, 4.8, 0.5, 1.25, WHITE, 1, 0, 0.5));
-      B.push(b(0, s * 6.8, 4.9, 0.56, 0.14, CYAN, 6, 1.25, 0.5, 1));
+      bx(B, s * 28, -3.6, 1.0, 1.0, 3.4, LINE, 4, 0, 0.6);
+      bx(B, s * 28, 3.6, 1.0, 1.0, 3.4, LINE, 4, 0, 0.6);
+      bx(B, s * 28, 0, 1.0, 8.2, 0.8, LINE, 4, 3.4, 0.6);
+      for (var nn = -3; nn <= 3; nn++) bx(B, s * 30.2, nn * 1.1, 0.14, 0.14, 3.4, '#dfe8f2', 10, 0, 0.7);
+      bx(B, s * 32, 0, 0.14, 8.0, 0.16, '#dfe8f2', 10, 3.2, 0.7);
     });
-    // side raised observation decks (1.1m high) with a step ledge
-    [-1, 1].forEach(function (sx) {
-      var tc = sx < 0 ? BLUE : RED;
-      B.push(b(sx * 14.6, 0, 5.2, 6.4, 1.1, '#cfdcea', 1, 0, 0.45));
-      B.push(b(sx * 14.6, 0, 5.3, 6.5, 0.05, '#eef6ff', 7, 1.1, 0.35));
-      B.push(b(sx * 11.5, 0, 1.1, 4.2, 0.55, '#b9c9db', 1, 0, 0.5));
-      B.push(b(sx * 14.6, 3.1, 5.2, 0.22, 0.9, WHITE, 1, 1.1, 0.5));
-      B.push(b(sx * 14.6, -3.1, 5.2, 0.22, 0.9, WHITE, 1, 1.1, 0.5));
-      B.push(b(sx * 14.6, 3.1, 5.3, 0.24, 0.12, tc, 6, 2.0, 0.5, 1));
-      B.push(b(sx * 14.6, -3.1, 5.3, 0.24, 0.12, tc, 6, 2.0, 0.5, 1));
-      B.push(b(sx * 17.5, 4.6, 1.6, 1.6, 2.2, DARK, 8, 0, 0.5));
-      B.push(b(sx * 17.5, 4.6, 1.7, 1.7, 0.16, CYAN, 6, 2.2, 0.5, 1));
-      B.push(b(sx * 17.5, -4.6, 1.6, 1.6, 2.2, DARK, 8, 0, 0.5));
-      B.push(b(sx * 17.5, -4.6, 1.7, 1.7, 0.16, tc, 6, 2.2, 0.5, 1));
+    // ===== bleachers along both long sides (stepped 4 tiers) =====
+    [-1, 1].forEach(function (s) {
+      for (var t = 0; t < 4; t++) {
+        bx(B, 0, s * (31.2 + t * 1.7), 66, 1.7, 1.4 + t * 1.1, t % 2 ? SEAT_B : SEAT_W, 11, 0, 0.5);
+        bx(B, 0, s * (31.2 + t * 1.7), 66.2, 0.5, 0.28, t === 3 ? SEAT_R : SEAT_B, 4, 1.4 + t * 1.1 + 0.6, 0.5);
+      }
+      bx(B, 0, s * 37.6, 67, 0.5, 1.2, STEEL, 1, 6.0, 0.5);
     });
-    // corner consoles + low north/south barriers
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 12.2, sz * 12.2, 2.6, 2.6, 1.45, '#eef3f9', 1, 0, 0.5));
-        B.push(b(sx * 12.2, sz * 12.2, 2.7, 2.7, 0.16, CYAN, 6, 1.45, 0.5, 1));
-        B.push(b(sx * 12.2 - sx * 0.9, sz * 12.2 - sz * 0.9, 0.7, 0.08, 0.7, '#7fe6ff', 6, 0.6, 0.5, 1));
-        B.push(b(sx * 18.4, sz * 18.4, 1.8, 1.8, 2.8, DARK, 8, 0, 0.5));
-        B.push(b(sx * 18.4, sz * 18.4, 1.9, 1.9, 0.2, sz < 0 ? BLUE : RED, 6, 2.8, 0.5, 1));
-      });
+    // floodlight masts (4 corners, tall)
+    [[-36, -30], [36, -30], [-36, 30], [36, 30]].forEach(function (p) {
+      bx(B, p[0], p[1], 1.4, 1.4, 15, STEEL, 1, 0, 0.5);
+      bx(B, p[0], p[1], 4.0, 1.2, 1.2, '#fdf6d8', 6, 15, 0.5, 1);
+      bx(B, p[0], p[1], 1.2, 4.0, 1.2, '#fdf6d8', 6, 15, 0.5, 1);
     });
-    [-1, 1].forEach(function (sz) {
-      B.push(b(-3.2, sz * 16.4, 4.4, 1.0, 1.15, WHITE, 1, 0, 0.5));
-      B.push(b(3.2, sz * 16.4, 4.4, 1.0, 1.15, WHITE, 1, 0, 0.5));
-      B.push(b(0, sz * 16.4, 4.6, 1.06, 0.14, CYAN, 6, 1.15, 0.5, 1));
-    });
-    // ceiling light ribs (decor)
-    [-10, 10].forEach(function (z) {
-      B.push(b(0, z, 46, 0.5, 0.24, DARK, 8, 5.5, 0.5));
-      B.push(b(0, z, 20, 0.3, 0.1, CYAN, 6, 5.42, 0.5, 1));
+    // scoreboard tower (east end)
+    bx(B, 36.2, 0, 1.0, 14, 6.5, DARK, 1, 6.5, 0.5);
+    bx(B, 35.4, 0, 0.6, 11, 5.2, '#101826', 1, 7.4, 0.5);
+    bx(B, 35.1, -2.6, 0.2, 4.2, 1.6, '#ffd34d', 6, 9.4, 0.5, 1);
+    bx(B, 35.1, 2.6, 0.2, 4.2, 1.6, '#39e6ff', 6, 9.4, 0.5, 1);
+    // center circle flag + team dugouts + corner flags
+    bx(B, 0, 0, 0.25, 0.25, 4.2, STEEL, 1, 0, 0.6);
+    bx(B, 0, 0, 0.2, 2.4, 1.3, '#ffd34d', 6, 3.2, 0.5, 1);
+    [[-42 + 42, 0]];
+    // dugout benches + balls
+    [[-14, 28], [14, -28]].forEach(function (p) {
+      bx(B, p[0], p[1], 7, 1.4, 0.6, '#e8eef5', 4, 0, 0.6); bx(B, p[0], p[1], 7, 1.5, 0.2, SEAT_B, 4, 0.6, 0.5);
     });
     var pads = [
-      { x: -8.4, z: -8.4, r: 1.25, power: 15.8, color: CYAN },
-      { x: -8.4, z: 8.4, r: 1.25, power: 15.8, color: GOLD },
-      { x: 8.4, z: -8.4, r: 1.25, power: 15.8, color: GOLD },
-      { x: 8.4, z: 8.4, r: 1.25, power: 15.8, color: CYAN }
+      { x: 14, z: 14, r: 1.3, power: 17.0, color: '#4fd8ff' }, { x: -14, z: -14, r: 1.3, power: 17.0, color: '#4fd8ff' },
+      { x: 14, z: -14, r: 1.3, power: 17.0, color: '#ffffff' }, { x: -14, z: 14, r: 1.3, power: 17.0, color: '#ffffff' }
     ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#2c3d52', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -20.2, z: 0, yaw: Math.PI / 2 }, { x: -20.2, z: -2.8, yaw: Math.PI / 2 }, { x: -20.2, z: 2.8, yaw: Math.PI / 2 }],
-      1: [{ x: 20.2, z: 0, yaw: -Math.PI / 2 }, { x: 20.2, z: -2.8, yaw: -Math.PI / 2 }, { x: 20.2, z: 2.8, yaw: -Math.PI / 2 }]
-    };
+    addPads(B, pads, '#2f7a3a');
     return {
-      id: 'orbital', name: '궤도 정거장', sub: 'ORBITAL', tag: '반응로 · 관측 데크',
-      desc: '별이 빛나는 궤도 위 정거장 갑판. 중앙 반응로와 1.1m 관측 데크, 낮은 격벽 사이로 사선이 교차한다.',
-      size: size, half: half, height: 5.8, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#050b1c', horizon: '#16305e', stars: 1, clouds: 0, sun: [0.5, 0.72], sunCol: '#bfe6ff', sunPow: 1.2 },
-      fog: { color: '#0b1a36', density: 0.0022 }, light: [0.42, 0.88, 0.3],
-      mini: { floor: '#dfe8f2', wall: '#5df2ff', pad: '#ffd34d', accent: '#ff4655' }
+      id: 'stadium', name: '스타디움', sub: 'STADIUM', tag: '잔디 구장 · 골대 · 80m', biome: '구장',
+      desc: '80m 천연잔디 축구장. 하얀 페인트 라인과 양쪽 골대, 4단 관중석·조명탑·전광판이 경기장을 둘러싼다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#1e8cff', horizon: '#e6f7ff', stars: 0, clouds: 0.8, sun: [0.5, 0.82], sunCol: '#fffae6', sunPow: 1.6 },
+      fog: { color: '#e6f7ff', density: 0.0015 }, light: [0.44, 0.88, 0.24],
+      mini: { floor: '#3fa84a', wall: '#f2f5f9', pad: '#4fd8ff', accent: '#ffd34d' }
+    };
+  }
+
+  /* ============================== 14. LIBRARY (도서관) ============================== */
+  function buildLibrary() {
+    var B = [], half = 36, H = 9;
+    var WOODF = '#8b5a2b', WOOD = '#6d4326', WOOD2 = '#4f2f1a', SHELF = '#7a4c2a', CARPET = '#a83232', CREAM = '#f4e8d0', GOLD = '#ffd34d';
+    var BOOKS = ['#ff5a4d', '#3f8bff', '#ffc93c', '#2ec9b5', '#b26bff', '#ff8a5c', '#4fd8ff', '#7dd87d'];
+    shell(B, half, H, { floor: WOODF, floorTile: 2, floorUv: 0.32, wall: '#e8d8bc', wallTile: 0, cap: WOOD2, wallUv: 0.45 });
+    // red carpet runners (cross)
+    bx(B, 0, 0, 6.0, 70, 0.05, CARPET, 11, 0, 0.3); bx(B, 0, 0, 70, 6.0, 0.05, CARPET, 11, 0.01, 0.3);
+    bx(B, 0, 0, 0.5, 70, 0.04, GOLD, 4, 0.05, 0.5); bx(B, 0, 0, 70, 0.5, 0.04, GOLD, 4, 0.05, 0.5);
+    // ===== tall bookshelf walls around the room (with book rows) =====
+    [-1, 1].forEach(function (s) {
+      for (var p = -28; p <= 28; p += 8) {
+        bx(B, p, s * 34.2, 7.0, 1.4, 7.4, SHELF, 2, 0, 0.5);
+        for (var row = 0; row < 4; row++) {
+          bx(B, p, s * 33.45, 6.0, 0.2, 1.0, BOOKS[(p + row * 3 + 100) % BOOKS.length], 4, 0.9 + row * 1.65, 0.5);
+          bx(B, p - 0.9, s * 33.42, 0.9, 0.16, 1.0, BOOKS[(p + row + 3 + 100) % BOOKS.length], 4, 0.9 + row * 1.65, 0.5);
+          bx(B, p + 1.4, s * 33.42, 0.9, 0.16, 1.0, BOOKS[(p + row + 5 + 100) % BOOKS.length], 4, 0.9 + row * 1.65, 0.5);
+        }
+      }
+      for (var q = -28; q <= 28; q += 8) {
+        bx(B, s * 34.2, q, 1.4, 7.0, 7.4, SHELF, 2, 0, 0.5);
+        for (var r2 = 0; r2 < 4; r2++) {
+          bx(B, s * 33.45, q, 0.2, 6.0, 1.0, BOOKS[(q + r2 * 2 + 100) % BOOKS.length], 4, 0.9 + r2 * 1.65, 0.5);
+          bx(B, s * 33.42, q - 1.2, 0.16, 1.0, 1.0, BOOKS[(q + r2 + 4 + 100) % BOOKS.length], 4, 0.9 + r2 * 1.65, 0.5);
+        }
+      }
+    });
+    // central atrium: 4 grand columns + dome skylight
+    [[-7, -7], [7, -7], [-7, 7], [7, 7]].forEach(function (p) {
+      bx(B, p[0], p[1], 1.8, 1.8, 8.2, CREAM, 12, 0, 0.5);
+      bx(B, p[0], p[1], 2.2, 2.2, 0.5, GOLD, 4, 8.2, 0.5, 1);
+      bx(B, p[0], p[1], 2.2, 2.2, 0.4, WOOD, 12, 0, 0.5);
+    });
+    bx(B, 0, 0, 15, 15, 0.35, '#d8e9f7', 4, 8.9, 0.5);
+    bx(B, 0, 0, 10, 10, 0.3, '#bfe4ff', 6, 9.25, 0.5, 1);
+    // spiral staircase around center-right column up to balcony (y=3.2)
+    for (var st = 0; st < 12; st++) {
+      var ang = st * 0.42;
+      bx(B, 7 + Math.cos(ang) * 3.4, 7 + Math.sin(ang) * 3.4, 1.8, 0.7, 0.25, WOOD, 2, 0.3 + st * 0.25, 0.6);
+    }
+    // balcony ring at y=3.2 (inner square walkway) with rail
+    [[0, -11.5, 26, 3.0], [0, 11.5, 26, 3.0], [-11.5, 0, 3.0, 23], [11.5, 0, 3.0, 23]].forEach(function (pl) {
+      bx(B, pl[0], pl[1], pl[2], pl[3], 0.35, WOOD2, 2, 3.2, 0.5);
+      bx(B, pl[0], pl[1], pl[2], pl[3], 0.14, '#c99a62', 2, 3.55, 0.5);
+    });
+    bx(B, 0, -10.1, 22, 0.2, 1.0, '#ffd34d', 4, 3.55, 0.5); bx(B, 0, 10.1, 22, 0.2, 1.0, '#ffd34d', 4, 3.55, 0.5);
+    bx(B, -10.1, 0, 0.2, 22, 1.0, '#ffd34d', 4, 3.55, 0.5); bx(B, 10.1, 0, 0.2, 22, 1.0, '#ffd34d', 4, 3.55, 0.5);
+    // bookshelf islands (double-sided rows) between carpet arms
+    [[-18, -18], [18, -18], [-18, 18], [18, 18]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 8.5, 1.4, 3.2, SHELF, 2, 0, 0.5);
+      bx(B, p[0], p[1] - 0.8, 7.6, 0.2, 0.9, BOOKS[i % BOOKS.length], 4, 0.9, 0.5);
+      bx(B, p[0], p[1] - 0.8, 7.6, 0.2, 0.9, BOOKS[(i + 3) % BOOKS.length], 4, 2.1, 0.5);
+      bx(B, p[0], p[1] + 0.8, 7.6, 0.2, 0.9, BOOKS[(i + 5) % BOOKS.length], 4, 0.9, 0.5);
+      bx(B, p[0], p[1] + 0.8, 7.6, 0.2, 0.9, BOOKS[(i + 1) % BOOKS.length], 4, 2.1, 0.5);
+    });
+    // reading tables + globe + rolling ladders
+    [[-15, 0], [15, 0], [0, -19], [0, 19]].forEach(function (p) {
+      bx(B, p[0], p[1], 4.6, 2.0, 0.85, '#a9743e', 2, 0, 0.6);
+      bx(B, p[0], p[1], 4.8, 2.2, 0.14, '#c99a62', 2, 0.85, 0.5);
+      bx(B, p[0] - 1.4, p[1], 0.8, 0.8, 0.7, '#e9f0f8', 4, 0.85, 0.5);
+      bx(B, p[0] + 1.2, p[1], 0.8, 0.8, 0.7, ['#ff5a4d', '#3f8bff', '#ffc93c', '#2ec9b5'][0], 4, 0.85, 0.5);
+    });
+    bx(B, 0, 0, 1.6, 1.6, 1.2, WOOD2, 2, 0, 0.6);
+    bx(B, 0, 0, 2.4, 2.4, 2.4, '#3f8bff', 4, 1.2, 0.5);
+    bx(B, 0, 0, 2.5, 2.5, 0.3, GOLD, 6, 3.3, 0.5, 1);
+    var pads = [
+      { x: 14, z: 14, r: 1.3, power: 16.5, color: '#4fd8ff' }, { x: -14, z: -14, r: 1.3, power: 16.5, color: '#4fd8ff' },
+      { x: 14, z: -14, r: 1.3, power: 16.5, color: '#ffc857' }, { x: -14, z: 14, r: 1.3, power: 16.5, color: '#ffc857' }
+    ];
+    addPads(B, pads, '#4f2f1a');
+    return {
+      id: 'library', name: '도서관', sub: 'LIBRARY', tag: '서가 · 중앙 아트리움 · 72m', biome: '도서관',
+      desc: '72m 고대 도서관. 4면 벽을 채운 7m 서가와 중앙 돔 천장, 2층 발코니와 회전계단, 책섬 사이 붉은 카펫이 이어진다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#6b4a2f', horizon: '#f6d9a8', stars: 0, clouds: 0, sun: [0.5, 0.75], sunCol: '#ffe9b8', sunPow: 1.6 },
+      fog: { color: '#f1dfc0', density: 0.0024 }, light: [0.42, 0.84, 0.3],
+      mini: { floor: '#8b5a2b', wall: '#f4e8d0', pad: '#4fd8ff', accent: '#a83232' }
+    };
+  }
+
+  /* ============================== 15. FACTORY (공장) ============================== */
+  function buildFactory() {
+    var B = [], half = 38, H = 9;
+    var STEEL = '#6d7a8a', STEEL2 = '#4f5b6b', FLOOR = '#7f8894', HAZ = '#ffe14a', ORG = '#ff8a3c', CY = '#39e6ff', RED = '#e04a4a', SMOKE = '#c8ccd2';
+    shell(B, half, H, { floor: FLOOR, floorTile: 1, floorUv: 0.38, wall: '#6d7a8a', wallTile: 3, cap: '#39424e', trim: ORG, wallUv: 0.4 });
+    // hazard floor borders around machine bays
+    bx(B, 0, -20, 64, 1.2, 0.06, HAZ, 5, 0.02, 0.5); bx(B, 0, 20, 64, 1.2, 0.06, HAZ, 5, 0.02, 0.5);
+    bx(B, -20, 0, 1.2, 64, 0.06, HAZ, 5, 0.02, 0.5); bx(B, 20, 0, 1.2, 64, 0.06, HAZ, 5, 0.02, 0.5);
+    bx(B, 0, 0, 1.4, 64, 0.06, HAZ, 5, 0.03, 0.5); bx(B, 0, 0, 64, 1.4, 0.06, HAZ, 5, 0.03, 0.5);
+    // ===== conveyor belts (long raised lines) with rollers + crates =====
+    [-9, 9].forEach(function (z) {
+      bx(B, 0, z, 54, 1.8, 0.8, '#2f3742', 10, 0, 0.5);
+      bx(B, 0, z, 54, 0.3, 0.12, ORG, 6, 0.8, 0.5, 1);
+      for (var rx = -24; rx <= 24; rx += 6) bx(B, rx, z, 0.5, 2.0, 0.9, '#8ea0b5', 1, 0, 0.6);
+      for (var cr = -18; cr <= 18; cr += 12) crate(B, cr, z, 1.4, 0.9, '#c9894a');
+    });
+    [-24, 24].forEach(function (x) {
+      bx(B, x, 0, 1.8, 40, 0.8, '#2f3742', 10, 0, 0.5);
+      bx(B, x, 0, 0.3, 40, 0.12, ORG, 6, 0.8, 0.5, 1);
+    });
+    // ===== big machine presses (4) with piston + glowing core =====
+    [[-14, -27], [14, 27], [-27, 14], [27, -14]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 6.5, 6.5, 4.6, STEEL2, 1, 0, 0.5);
+      bx(B, p[0], p[1], 5.6, 5.6, 0.5, STEEL, 1, 4.6, 0.5);
+      bx(B, p[0], p[1], 2.6, 2.6, 1.2, '#2b3440', 1, 5.1, 0.5);
+      bx(B, p[0], p[1], 1.4, 1.4, 0.35, i % 2 ? CY : ORG, 6, 6.3, 0.5, 1);
+      bx(B, p[0], p[1] - 3.33, 3.2, 0.2, 2.2, i % 2 ? ORG : RED, 4, 1.2, 0.5);
+      bx(B, p[0], p[1], 1.9, 1.9, 1.8, '#3a4553', 1, 0, 0.6);
+    });
+    // two tall smokestacks with red/white bands + smoke puffs
+    [[-30, -30], [30, 30]].forEach(function (p) {
+      bx(B, p[0], p[1], 4.0, 4.0, 4.0, '#c9d2dc', 12, 0, 0.5);
+      bx(B, p[0], p[1], 3.4, 3.4, 3.0, RED, 12, 4.0, 0.5);
+      bx(B, p[0], p[1], 3.0, 3.0, 3.0, '#f2f5f9', 12, 7.0, 0.5);
+      bx(B, p[0], p[1], 2.6, 2.6, 3.0, RED, 12, 10.0, 0.5);
+      bx(B, p[0], p[1], 3.2, 3.2, 0.5, '#2b3440', 1, 13.0, 0.5);
+      bx(B, p[0] + 0.6, p[1] + 0.4, 2.4, 2.4, 1.6, SMOKE, 11, 13.5, 0.5);
+      bx(B, p[0] + 1.6, p[1] + 1.0, 1.8, 1.8, 1.4, '#dfe3e8', 11, 15.1, 0.5);
+    });
+    // overhead catwalk along x at y=4.6 with yellow rail + stair
+    bx(B, 0, 0, 60, 3.0, 0.35, '#8ea0b5', 10, 4.6, 0.5);
+    bx(B, 0, -1.6, 60, 0.2, 1.0, HAZ, 5, 4.95, 0.5);
+    bx(B, 0, 1.6, 60, 0.2, 1.0, HAZ, 5, 4.95, 0.5);
+    [-28, -14, 14, 28].forEach(function (x) { bx(B, x, -1.4, 1.0, 1.0, 4.6, STEEL2, 1, 0, 0.5); bx(B, x, 1.4, 1.0, 1.0, 4.6, STEEL2, 1, 0, 0.5); });
+    steps(B, -30, 0, 2.6, 9, 0.52, 0.9, 'x', STEEL2, 1);
+    // pipes along walls
+    [-1, 1].forEach(function (s) {
+      bx(B, 0, s * 36.0, 70, 0.7, 0.7, ORG, 1, 5.2, 0.5);
+      bx(B, 0, s * 36.0, 70, 0.5, 0.5, '#9fb0c4', 1, 6.0, 0.5);
+      bx(B, s * 36.0, 0, 0.7, 70, 0.7, ORG, 1, 5.2, 0.5);
+    });
+    // central generator hub
+    bx(B, 0, 0, 5.2, 5.2, 3.2, STEEL2, 1, 0, 0.5);
+    bx(B, 0, 0, 4.2, 4.2, 1.4, CY, 6, 3.2, 0.5, 1);
+    [[-4, 0], [4, 0], [0, -4], [0, 4]].forEach(function (p) { crate(B, p[0], p[1], 1.5, 0, '#8b99aa'); });
+    var pads = [
+      { x: 15, z: 15, r: 1.3, power: 17.0, color: ORG }, { x: -15, z: -15, r: 1.3, power: 17.0, color: ORG },
+      { x: 15, z: -15, r: 1.3, power: 17.0, color: CY }, { x: -15, z: 15, r: 1.3, power: 17.0, color: CY }
+    ];
+    addPads(B, pads, '#2b3440');
+    return {
+      id: 'factory', name: '공장', sub: 'FACTORY', tag: '컨베이어 · 캣워크 · 76m', biome: '공장',
+      desc: '76m 공업 공장. 주황 컨베이어 벨트와 거대 프레스, 붉은 굴뚝 연기, 4.6m 상공 캣워크가 기계 소리를 낸다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#4a3c2f', horizon: '#e8a34b', stars: 0, clouds: 0.2, sun: [0.6, 0.6], sunCol: '#ffcf8a', sunPow: 1.6 },
+      fog: { color: '#c98f4a', density: 0.0026 }, light: [0.42, 0.84, 0.28],
+      mini: { floor: '#7f8894', wall: '#ff8a3c', pad: '#ff8a3c', accent: '#ffe14a' }
+    };
+  }
+
+  /* ============================== 16. TEMPLE (고대 신전) ============================== */
+  function buildTemple() {
+    var B = [], half = 38, H = 9;
+    var MOSS = '#9aa87a', MOSS2 = '#7d8b63', STONE = '#8e9a78', STONE2 = '#788563', GOLD = '#ffd34d', WATER = '#35b8b0', TORCH = '#ff9a3e', VINE = '#3f8a4a';
+    shell(B, half, H, { floor: MOSS, floorTile: 12, floorUv: 0.32, wall: '#7d8b63', wallTile: 12, cap: '#5d6849', trim: GOLD, wallUv: 0.4 });
+    // moss patches + sacred path
+    [[-16, -14, 12], [18, 16, 12], [14, -22, 10], [-22, 22, 10]].forEach(function (m) {
+      bx(B, m[0], m[1], m[2], m[2] * 0.7, 0.05, '#b7c28f', 11, 0.01, 0.3);
+    });
+    bx(B, 0, 0, 4.4, 70, 0.05, '#c9c29a', 12, 0.02, 0.4); bx(B, 0, 0, 70, 4.4, 0.05, '#c9c29a', 12, 0.02, 0.4);
+    // vine strips on walls
+    for (var v = -30; v <= 30; v += 12) {
+      [-1, 1].forEach(function (s) {
+        bx(B, v, s * (half - 1.0), 0.8, 0.2, 6.0, VINE, 11, 1.2, 0.5);
+        bx(B, s * (half - 1.0), v, 0.8, 0.2, 5.0, VINE, 11, 2.0, 0.5);
+      });
+    }
+    // ===== stepped pyramid center (base 18, 6 tiers) + shrine + orb =====
+    for (var i = 0; i < 6; i++) {
+      var s = 18 - i * 2.6;
+      bx(B, 0, 0, s, s, 0.95, i % 2 ? STONE : STONE2, 12, i * 0.95, 0.45);
+      bx(B, 0, 0, s + 0.14, s + 0.14, 0.12, GOLD, 6, i * 0.95 + 0.95, 0.5, 1);
+    }
+    bx(B, 0, 0, 4.4, 4.4, 1.8, STONE, 12, 5.7, 0.5);
+    bx(B, 0, 0, 2.6, 2.6, 2.0, '#fff3b0', 6, 7.5, 0.5, 1);
+    bx(B, 0, 0, 1.2, 1.2, 1.0, GOLD, 6, 9.5, 0.5, 1);
+    // stone stairs on 4 faces
+    [[0, -1, 'z'], [0, 1, '-z'], [-1, 0, 'x'], [1, 0, '-x']].forEach(function (d) {
+      for (var k = 0; k < 6; k++) {
+        var off = 10.6 + k * 0.92;
+        var hh = 0.3 + k * 0.9;
+        if (d[2] === 'z') bx(B, 0, d[1] * off, 3.0, 0.92, hh, '#b0a878', 12, 0, 0.5);
+        if (d[2] === '-z') bx(B, 0, d[1] * off, 3.0, 0.92, hh, '#b0a878', 12, 0, 0.5);
+        if (d[2] === 'x') bx(B, d[0] * off, 0, 0.92, 3.0, hh, '#b0a878', 12, 0, 0.5);
+        if (d[2] === '-x') bx(B, d[0] * off, 0, 0.92, 3.0, hh, '#b0a878', 12, 0, 0.5);
+      }
+    });
+    // sacred pond (front-left) with lily pads
+    bx(B, -22, 22, 14, 10, 0.12, '#8e9a78', 12, 0, 0.4);
+    bx(B, -22, 22, 12, 8, 0.1, WATER, 4, 0.12, 0.4);
+    bx(B, -22, 22, 5, 3, 0.03, '#6fe6e1', 4, 0.22, 0.4, 1);
+    [[-25, 20], [-19, 24], [-24, 24]].forEach(function (p) { bx(B, p[0], p[1], 1.4, 1.4, 0.08, '#3fae5a', 11, 0.25, 0.5); });
+    // ring of 8 tall columns around center r=13
+    ringOf(B, 0, 0, 13.5, 8, 1.8, 8.0, STONE, 12, GOLD, Math.PI / 8);
+    ringOf(B, 0, 0, 13.5, 8, 0.5, 0.45, '#fff3b0', 6, null, Math.PI / 8);
+    // 4 stone arch gates at the ends
+    arch(B, -31, 0, 'z', 9, 6.4, 1.8, MOSS2, 12, GOLD);
+    arch(B, 31, 0, 'z', 9, 6.4, 1.8, MOSS2, 12, GOLD);
+    arch(B, 0, -31, 'x', 9, 6.4, 1.8, MOSS2, 12, GOLD);
+    arch(B, 0, 31, 'x', 9, 6.4, 1.8, MOSS2, 12, GOLD);
+    // torches (emissive flames on pillars) + statue blocks
+    [[-8, -20], [8, 20], [-20, -8], [20, 8], [-8, 8], [8, -8]].forEach(function (p) {
+      bx(B, p[0], p[1], 0.9, 0.9, 2.4, '#6b6a52', 12, 0, 0.6);
+      bx(B, p[0], p[1], 0.8, 0.8, 0.8, TORCH, 6, 2.4, 0.5, 1);
+      bx(B, p[0], p[1], 0.4, 0.4, 0.5, '#fff3b0', 6, 3.2, 0.5, 1);
+    });
+    [[-16, 16, 2.4], [16, -16, 2.4], [-28, -20, 2.0], [28, 20, 2.0]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 2.4, 2.4, 3.4, STONE2, 12, 0, 0.5);
+      bx(B, p[0], p[1], 1.8, 1.8, 1.2, STONE, 12, 3.4, 0.5);
+      bx(B, p[0], p[1], 1.4, 1.4, 1.0, GOLD, 4, 4.6, 0.5);
+    });
+    var pads = [
+      { x: 13, z: 13, r: 1.3, power: 16.5, color: '#ffc857' }, { x: -13, z: -13, r: 1.3, power: 16.5, color: '#ffc857' },
+      { x: 13, z: -13, r: 1.3, power: 16.5, color: '#4fd8ff' }, { x: -13, z: 13, r: 1.3, power: 16.5, color: '#4fd8ff' }
+    ];
+    addPads(B, pads, '#5d6849');
+    return {
+      id: 'temple', name: '고대 신전', sub: 'ANCIENT TEMPLE', tag: '계단 피라미드 · 연못 · 76m', biome: '신전',
+      desc: '76m 밀림 속 고대 신전. 6층 계단 피라미드 정상의 황금 성물과 8기둥 원형 열주, 신성한 연못이 빛난다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#3fa0d8', horizon: '#ffe6a8', stars: 0, clouds: 0.5, sun: [0.55, 0.68], sunCol: '#fff0c8', sunPow: 1.8 },
+      fog: { color: '#e9f0c8', density: 0.0022 }, light: [0.44, 0.84, 0.24],
+      mini: { floor: '#8e9a78', wall: '#3f8a4a', pad: '#ffc857', accent: '#35b8b0' }
+    };
+  }
+
+  /* ============================== 17. ARCADE (오락실) ============================== */
+  function buildArcade() {
+    var B = [], half = 36, H = 8;
+    var CARPET = '#1a1233', CARPET2 = '#221845', CY = '#39e6ff', MG = '#ff5cf0', YEL = '#ffe14a', GRN = '#3ee67a', ORG = '#ff8a3c', CAB = '#2b1d4f', CAB2 = '#3a2868';
+    shell(B, half, H, { floor: CARPET, floorTile: 7, floorUv: 0.3, wall: '#241640', wallTile: 12, cap: '#140c28', trim: MG, wallUv: 0.4 });
+    // neon grid lines on the carpet
+    for (var g = -30; g <= 30; g += 10) {
+      bx(B, g, 0, 0.25, 70, 0.06, CY, 6, 0.02, 0.5, 1);
+      bx(B, 0, g, 70, 0.25, 0.06, MG, 6, 0.02, 0.5, 1);
+    }
+    // neon portal arch at the back (signature entrance)
+    arch(B, 0, -33, 'x', 16, 7.6, 1.8, CAB2, 1, CY);
+    arch(B, 0, -33, 'x', 11, 7.6, 0.8, CAB2, 1, MG);
+    bx(B, 0, -33.5, 12, 0.4, 4.6, '#3a1d78', 6, 2.2, 0.5, 1);
+    bx(B, 0, -33.4, 8, 0.3, 1.2, CY, 6, 5.6, 0.5, 1);
+    // ===== rows of glowing arcade cabinets (2 rows × 6) =====
+    var scr = [CY, MG, YEL, GRN, ORG, '#7d7dff'];
+    [-1, 1].forEach(function (row, ri) {
+      for (var i = 0; i < 6; i++) {
+        var cxp = -20 + i * 8, czp = row * 11.5;
+        bx(B, cxp, czp, 2.6, 2.0, 3.0, CAB, 1, 0, 0.55);
+        bx(B, cxp, czp - row * 1.05, 2.0, 0.2, 1.4, scr[i], 6, 1.4, 0.5, 1);
+        bx(B, cxp, czp - row * 1.05, 2.2, 0.2, 0.5, YEL, 6, 2.7, 0.5, 1);
+        bx(B, cxp, czp + row * 1.1, 2.4, 0.4, 0.35, '#120c26', 1, 1.1, 0.6);
+        bx(B, cxp - 0.5, czp + row * 1.3, 0.3, 0.3, 0.5, '#ff4d6d', 4, 1.5, 0.5);
+      }
+    });
+    // central prize stage + giant joystick sculpture + plush blocks
+    bx(B, 0, 0, 14, 14, 0.7, '#2f1c63', 12, 0, 0.5);
+    bx(B, 0, 0, 14.2, 14.2, 0.2, MG, 6, 0.7, 0.5, 1);
+    bx(B, 0, 0, 2.2, 2.2, 1.2, '#4b2f9a', 1, 0.7, 0.5);
+    bx(B, 0, 0, 0.9, 0.9, 4.4, '#5c3fb5', 1, 1.9, 0.5);
+    bx(B, 0, 0, 2.4, 2.4, 2.4, '#ff4d6d', 6, 6.3, 0.5, 1);
+    bx(B, 0, 0, 2.0, 2.0, 0.5, '#ffffff', 6, 8.0, 0.5, 1);
+    [[-5, -5], [5, -5], [-5, 5], [5, 5]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 1.8, 1.8, 1.8, [YEL, CY, GRN, MG][i], 11, 0.7, 0.5);
+      bx(B, p[0], p[1], 1.0, 1.0, 0.8, [CY, YEL, MG, GRN][i], 11, 2.5, 0.5);
+    });
+    // dance machine platform (neon arrow tiles)
+    bx(B, 24, 24, 8, 8, 0.35, '#1c1240', 12, 0, 0.5);
+    [[-1.8, 0, CY], [1.8, 0, MG], [0, -1.8, YEL], [0, 1.8, GRN]].forEach(function (p, i) {
+      bx(B, 24 + p[0], 24 + p[1], 2.2, 2.2, 0.1, p[2], 6, 0.35, 0.5, 1);
+    });
+    bx(B, 24, 28.4, 7, 0.8, 3.0, CAB, 1, 0, 0.5);
+    bx(B, 24, 28.0, 5.6, 0.2, 1.6, MG, 6, 1.4, 0.5, 1);
+    // air hockey table + prize counter + neon wall signs
+    bx(B, -24, 24, 6.0, 3.4, 1.0, '#3a2868', 1, 0, 0.55);
+    bx(B, -24, 24, 5.4, 2.8, 0.15, '#7df6ff', 6, 1.0, 0.5, 1);
+    bx(B, -24, 33.6, 10, 1.8, 2.8, CAB2, 1, 0.4, 0.5);
+    bx(B, -24, 32.7, 9.0, 0.2, 1.0, YEL, 6, 1.8, 0.5, 1);
+    [22, -22].forEach(function (x, i) {
+      bx(B, x, -34.0, 0.3, 0.3, 0.3, i ? CY : MG, 6, 6.5, 0.5, 1);
+    });
+    [[-34.0, 18, CY], [-34.0, -18, MG], [34.0, 18, YEL], [34.0, -18, GRN]].forEach(function (p) {
+      bx(B, p[0], p[1], 0.28, 7.0, 2.2, p[2], 6, 4.2, 0.5, 1);
+    });
+    // low neon barriers cover
+    [[-14, 0, 1.2, 5], [14, 0, 1.2, 5], [0, -20, 5, 1.2], [0, 20, 5, 1.2]].forEach(function (w) {
+      bx(B, w[0], w[1], w[2], w[3], 1.4, CAB2, 1, 0, 0.55);
+      bx(B, w[0], w[1], w[2] > w[3] ? w[2] : 0.24, w[2] > w[3] ? 0.24 : w[3], 0.14, CY, 6, 1.4, 0.5, 1);
+    });
+    var pads = [
+      { x: 16, z: 0, r: 1.3, power: 16.0, color: CY }, { x: -16, z: 0, r: 1.3, power: 16.0, color: MG },
+      { x: 0, z: 16, r: 1.3, power: 16.0, color: MG }, { x: 0, z: -16, r: 1.3, power: 16.0, color: CY }
+    ];
+    addPads(B, pads, '#140c28');
+    return {
+      id: 'arcade', name: '오락실', sub: 'ARCADE', tag: '네온 홀 · 상품 무대 · 72m', biome: '오락실',
+      desc: '72m 네온 오락실. 12대 발광 아케이드 캐비닛과 거대 조이스틱 조형물, 댄스 머신과 네온 포털이 번쩍인다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#140a33', horizon: '#7a2bd6', stars: 0.4, clouds: 0, sun: [0.5, 0.55], sunCol: '#ff8af5', sunPow: 1.8 },
+      fog: { color: '#2a1456', density: 0.0020 }, light: [0.42, 0.84, 0.3],
+      mini: { floor: '#1a1233', wall: '#ff5cf0', pad: '#39e6ff', accent: '#ffe14a' }
+    };
+  }
+
+  /* ============================== 18. CANYON (협곡) ============================== */
+  function buildCanyon() {
+    var B = [], half = 40, H = 11;
+    var ROCK = '#b85c3a', ROCK2 = '#9a4730', ROCK3 = '#d47a4d', SAND = '#e0a36a', WOOD = '#a9743e', CACTUS = '#3f8a4a', SKY_R = '#c4472f';
+    shell(B, half, H, { floor: SAND, floorTile: 11, floorUv: 0.26, wall: '#9a4730', wallTile: 12, cap: '#6e3020', wallUv: 0.35 });
+    // layered canyon strata bands on walls
+    for (var sb = 0; sb < 3; sb++) {
+      [-1, 1].forEach(function (s) {
+        bx(B, 0, s * (half - 1.0), 78, 0.25, 1.4, ['#c96a45', '#e08a5a', '#a8502f'][sb], 12, 1.4 + sb * 3.2, 0.4);
+        bx(B, s * (half - 1.0), 0, 0.25, 78, 1.4, ['#c96a45', '#e08a5a', '#a8502f'][sb], 12, 1.4 + sb * 3.2, 0.4);
+      });
+    }
+    // ===== 4 mesas (plateaus at different heights) =====
+    [[-23, -22, 12, 2.6, ROCK], [23, 22, 12, 3.2, ROCK2], [23, -22, 10, 2.0, ROCK3], [-23, 22, 10, 2.2, ROCK]].forEach(function (m, mi) {
+      bx(B, m[0], m[1], m[2], m[2], m[3], m[4], 12, 0, 0.45);
+      bx(B, m[0], m[1], m[2] + 0.4, m[2] + 0.4, 0.3, '#d9965c', 12, m[3], 0.5);
+      bx(B, m[0], m[1], m[2] * 0.8, m[2] * 0.8, 0.1, '#e8b478', 11, m[3] + 0.3, 0.4);
+      // ramp steps on inner side
+      var dirX = m[0] < 0 ? 1 : -1, dirZ = m[1] < 0 ? 1 : -1;
+      steps(B, m[0] + dirX * (m[2] / 2 + 0.9), m[1] + dirZ * m[2] * 0.25, 3.0, Math.round(m[3] / 0.42), 0.42, 0.92, dirX > 0 ? '-x' : 'x', '#a04c30', 12);
+    });
+    // ===== natural rock arch bridge across center at y=3.4 =====
+    bx(B, 0, 0, 18, 3.4, 0.7, ROCK2, 12, 3.4, 0.45);
+    bx(B, 0, 0, 18, 3.6, 0.16, '#d9965c', 12, 4.1, 0.5);
+    [[-8, -2.2], [-8, 2.2], [8, -2.2], [8, 2.2]].forEach(function (p) { bx(B, p[0], p[1], 2.2, 2.2, 3.4, ROCK, 12, 0, 0.45); });
+    [[-5, 0], [5, 0]].forEach(function (p) { bx(B, p[0], p[1], 0.8, 3.4, 0.6, ROCK3, 12, 4.26, 0.5); });
+    // wooden bridges connecting mesas to arch ends
+    bx(B, -14.5, 0, 7.0, 2.6, 0.3, WOOD, 2, 3.4, 0.5); bx(B, 14.5, 0, 7.0, 2.6, 0.3, WOOD, 2, 3.4, 0.5);
+    [[-17.6, -1.2], [-17.6, 1.2], [-11.4, -1.2], [-11.4, 1.2], [11.4, -1.2], [11.4, 1.2], [17.6, -1.2], [17.6, 1.2]].forEach(function (p) {
+      bx(B, p[0], p[1], 0.35, 0.35, 1.2, '#6b4a2a', 2, 3.7, 0.6);
+    });
+    // central low canyon rocks + camp tent + campfire
+    [[-9, -11, 4.4, 1.5], [9, 11, 4.4, 1.5], [-11, 9, 1.5, 4.4], [11, -9, 1.5, 4.4]].forEach(function (c) {
+      bx(B, c[0], c[1], c[2], c[3], 1.6, ROCK3, 12, 0, 0.5);
+      bx(B, c[0], c[1], c[2] + 0.1, c[3] + 0.1, 0.16, '#e8b478', 12, 1.6, 0.5);
+    });
+    bx(B, 0, 14, 4.6, 4.6, 0.35, '#d9c08a', 11, 0, 0.5);
+    bx(B, 0, 14, 3.4, 3.4, 2.0, '#c9a86a', 11, 0.35, 0.5);
+    bx(B, 0, 14, 1.2, 1.2, 1.2, '#8a6a3a', 11, 2.35, 0.5);
+    bx(B, 0, 9.5, 1.2, 1.2, 0.5, '#ff7a2e', 6, 0.05, 0.5, 1);
+    // cacti + boulders
+    [[-31, 4], [31, -4], [6, -30], [-6, 30], [12, -4], [-12, 4]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 0.9, 0.9, 2.6 + (i % 2) * 0.8, CACTUS, 11, 0, 0.6);
+      bx(B, p[0] + 0.7, p[1], 0.5, 0.5, 0.9, CACTUS, 11, 1.2, 0.6);
+      bx(B, p[0] - 0.7, p[1], 0.5, 0.5, 0.9, CACTUS, 11, 1.4, 0.6);
+    });
+    [[4, -14, 2.2], [-4, 18, 2.6], [16, 5, 2.0], [-17, -5, 2.2]].forEach(function (p) {
+      bx(B, p[0], p[1], p[2], p[2] * 0.8, p[2] * 0.7, ROCK3, 12, 0, 0.55);
+    });
+    var pads = [
+      { x: 16, z: 16, r: 1.3, power: 18.0, color: '#ffb347' }, { x: -16, z: -16, r: 1.3, power: 18.0, color: '#ffb347' },
+      { x: 16, z: -16, r: 1.3, power: 18.0, color: '#4fd8ff' }, { x: -16, z: 16, r: 1.3, power: 18.0, color: '#4fd8ff' }
+    ];
+    addPads(B, pads, '#7a3a24');
+    return {
+      id: 'canyon', name: '협곡', sub: 'CANYON', tag: '메사 고지 · 장거리 사선 · 80m', biome: '협곡',
+      desc: '80m 붉은 협곡. 높이가 다른 네 메사 고지대를 천연 암석 아치교와 나무다리가 연결하고, 캠프 텐트와 선인장이 보인다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#e07b39', horizon: '#ffe0b0', stars: 0, clouds: 0.25, sun: [0.55, 0.7], sunCol: '#fff0cf', sunPow: 1.8 },
+      fog: { color: '#f0b98a', density: 0.0020 }, light: [0.44, 0.86, 0.24],
+      mini: { floor: '#e0a36a', wall: '#9a4730', pad: '#ffb347', accent: '#b85c3a' }
+    };
+  }
+
+  /* ============================== 19. MALL (쇼핑몰) ============================== */
+  function buildMall() {
+    var B = [], half = 40, H = 9;
+    var MARBLE = '#f3f0ea', MARBLE2 = '#e3ddd4', WALL = '#d9e8f5', PINK = '#ff6fb5', CY = '#39e6ff', GOLD = '#ffd34d', GRN = '#42c96a', PUR = '#a56bff', GLASS = '#bfe6ff';
+    shell(B, half, H, { floor: MARBLE, floorTile: 0, floorUv: 0.4, wall: WALL, wallTile: 8, cap: '#9fb4c8', trim: PINK, wallUv: 0.45 });
+    // marble pattern + central hexagonal plaza + pink veining
+    bx(B, 0, 0, 20, 20, 0.05, '#ece7de', 14, 0, 0.35);
+    bx(B, 0, 0, 20.4, 20.4, 0.06, PINK, 6, 0.0, 0.5, 1);
+    bx(B, 0, 0, 19.2, 19.2, 0.05, '#f7f3ec', 14, 0.06, 0.35);
+    [-1, 1].forEach(function (s) {
+      bx(B, s * 22, 0, 0.5, 70, 0.05, '#d9d2c6', 0, 0.01, 0.5);
+      bx(B, 0, s * 22, 70, 0.5, 0.05, '#d9d2c6', 0, 0.01, 0.5);
+    });
+    // ===== 2F balcony ring (U-shape on 3 sides) at y=4.2 =====
+    [[0, -25, 64, 4.0], [-25, 0, 4.0, 54], [25, 0, 4.0, 54]].forEach(function (pl) {
+      bx(B, pl[0], pl[1], pl[2], pl[3], 0.45, '#e8e2d8', 0, 4.2, 0.5);
+      bx(B, pl[0], pl[1], pl[2], pl[3], 0.12, '#ffffff', 0, 4.65, 0.5);
+    });
+    bx(B, 0, -23.2, 60, 0.2, 1.1, GLASS, 6, 4.65, 0.5, 1);
+    bx(B, -23.2, 0, 0.2, 50, 1.1, GLASS, 6, 4.65, 0.5, 1);
+    bx(B, 23.2, 0, 0.2, 50, 1.1, GLASS, 6, 4.65, 0.5, 1);
+    // glass roof skylight
+    for (var gr = -20; gr <= 20; gr += 10) {
+      bx(B, gr, 0, 0.8, 50, 0.3, '#b7c6d6', 1, 8.7, 0.5);
+    }
+    bx(B, 0, 0, 44, 34, 0.2, '#cfe9ff', 6, 8.95, 0.5, 1);
+    // support columns around atrium
+    [[-14, -14], [14, -14], [-14, 14], [14, 14]].forEach(function (p) {
+      bx(B, p[0], p[1], 1.4, 1.4, 4.2, '#f5f1ea', 0, 0, 0.5);
+      bx(B, p[0], p[1], 1.7, 1.7, 0.35, PINK, 6, 4.2, 0.5, 1);
+    });
+    // escalators (two diagonal stepped ramps up to 2F balcony)
+    for (var e = 0; e < 10; e++) {
+      bx(B, -16 + e * 1.5, -19.5, 1.5, 2.2, 0.45, '#c9d4e0', 1, 0.1 + e * 0.44, 0.5);
+      bx(B, 16 - e * 1.5, -19.5, 1.5, 2.2, 0.45, '#c9d4e0', 1, 0.1 + e * 0.44, 0.5);
+    }
+    [[-8, -21], [-8, -18], [8, -21], [8, -18]].forEach(function (p) { bx(B, p[0], p[1], 0.25, 0.25, 1.0, '#8fa3bd', 1, 0, 0.6); });
+    // central fountain: basin + water + statue
+    ringOf(B, 0, 0, 4.2, 12, 1.1, 1.0, '#e3ddd4', 0, '#ffffff', 0.2);
+    bx(B, 0, 0, 7.4, 7.4, 0.35, '#39b6d6', 6, 0.05, 0.5, 1);
+    bx(B, 0, 0, 1.8, 1.8, 3.2, '#f5f1ea', 0, 0.05, 0.5);
+    bx(B, 0, 0, 2.4, 2.4, 1.2, GOLD, 6, 3.25, 0.5, 1);
+    bx(B, 0, 0, 1.0, 1.0, 1.0, '#fff3b0', 6, 4.45, 0.5, 1);
+    // shop fronts along walls with signage
+    [[-30, -38.6, PINK], [-10, -38.6, CY], [12, -38.6, GOLD], [32, -38.6, GRN], [-38.6, -16, PUR], [-38.6, 16, PINK], [38.6, -16, CY], [38.6, 16, GOLD]].forEach(function (sh, i) {
+      if (Math.abs(sh[0]) > 35) bx(B, sh[0], sh[1], 1.6, 12, 3.4, '#ffffff', 8, 0, 0.5);
+      else bx(B, sh[0], sh[1], 12, 1.6, 3.4, '#ffffff', 8, 0, 0.5);
+      if (Math.abs(sh[0]) > 35) bx(B, sh[0] + (sh[0] < 0 ? 0.9 : -0.9), sh[1], 0.2, 8.0, 1.2, sh[2], 6, 3.5, 0.5, 1);
+      else bx(B, sh[0], sh[1] + (sh[1] < 0 ? 0.9 : -0.9), 8.0, 0.2, 1.2, sh[2], 6, 3.5, 0.5, 1);
+      bx(B, sh[0] + (Math.abs(sh[0]) > 35 ? (sh[0] < 0 ? 1.0 : -1.0) : 0), sh[1] + (Math.abs(sh[0]) > 35 ? 0 : (sh[1] < 0 ? 1.0 : -1.0)), Math.abs(sh[0]) > 35 ? 0.3 : 5.2, Math.abs(sh[0]) > 35 ? 5.2 : 0.3, 2.0, '#7fc4ff', 4, 1.4, 0.5);
+    });
+    // kiosks / planters / benches / low cover
+    [[-20, 24], [20, -24], [24, 24], [-24, -24]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 4.4, 2.2, 1.6, '#f7f3ec', 0, 0, 0.5);
+      bx(B, p[0], p[1], 4.6, 2.4, 0.2, [PINK, CY, GOLD, GRN][i], 6, 1.6, 0.5, 1);
+      bx(B, p[0] + 1.8, p[1], 1.4, 1.4, 1.4, '#42c96a', 11, 0, 0.5);
+    });
+    [[-10, 28], [10, -28], [28, 10], [-28, -10]].forEach(function (p) {
+      bx(B, p[0], p[1], 4.6, 1.6, 1.4, '#ffffff', 0, 0, 0.55);
+      bx(B, p[0], p[1], 4.7, 1.7, 0.16, '#e3ddd4', 0, 1.4, 0.5);
+    });
+    var pads = [
+      { x: 16, z: 0, r: 1.3, power: 17.0, color: PINK }, { x: -16, z: 0, r: 1.3, power: 17.0, color: PINK },
+      { x: 0, z: 16, r: 1.3, power: 17.0, color: CY }, { x: 0, z: -16, r: 1.3, power: 17.0, color: CY }
+    ];
+    addPads(B, pads, '#b9a9a0');
+    return {
+      id: 'mall', name: '쇼핑몰', sub: 'MALL', tag: '2층 발코니 · 에스컬레이터 · 80m', biome: '쇼핑몰',
+      desc: '80m 대형 쇼핑몰 아트리움. 2층 발코니와 두 대의 에스컬레이터, 중앙 분수대와 8개 상점·유리 천장이 반짝인다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#7fc4ff', horizon: '#fff1f6', stars: 0, clouds: 0.4, sun: [0.5, 0.8], sunCol: '#fff6e8', sunPow: 1.6 },
+      fog: { color: '#fbf0f4', density: 0.0017 }, light: [0.44, 0.86, 0.3],
+      mini: { floor: '#f3f0ea', wall: '#ff6fb5', pad: '#ff6fb5', accent: '#39e6ff' }
+    };
+  }
+
+  /* ============================== 20. DOJO (도장) ============================== */
+  function buildDojo() {
+    var B = [], half = 36, H = 8;
+    var TATAMI = '#d9c589', TATAMI2 = '#c9b274', BORDER = '#3f7a5a', SHOJI = '#f5efe0', WOOD = '#6d4a2a', WOOD2 = '#8a5f37', RED = '#d43c32', BLACK = '#2a2320', LANTERN = '#ffe9b0', BELL = '#b58b3a';
+    shell(B, half, H, { floor: TATAMI, floorTile: 11, floorUv: 0.3, wall: SHOJI, wallTile: 0, cap: WOOD, wallUv: 0.45 });
+    // tatami grid lines + green border
+    for (var t = -27; t <= 27; t += 9) {
+      bx(B, t, 0, 0.25, 66, 0.04, TATAMI2, 11, 0.01, 0.4);
+      bx(B, 0, t, 66, 0.25, 0.04, TATAMI2, 11, 0.01, 0.4);
+    }
+    bx(B, 0, -30, 64, 1.4, 0.05, BORDER, 11, 0.02, 0.4); bx(B, 0, 30, 64, 1.4, 0.05, BORDER, 11, 0.02, 0.4);
+    bx(B, -30, 0, 1.4, 64, 0.05, BORDER, 11, 0.02, 0.4); bx(B, 30, 0, 1.4, 64, 0.05, BORDER, 11, 0.02, 0.4);
+    // shoji lattice strips on all walls
+    for (var s = -32; s <= 32; s += 8) {
+      [-1, 1].forEach(function (si) {
+        bx(B, s, si * (half - 1.0), 0.35, 0.2, 6.2, WOOD2, 2, 0, 0.6);
+        bx(B, si * (half - 1.0), s, 0.2, 0.35, 6.2, WOOD2, 2, 0, 0.6);
+      });
+    }
+    [-1, 1].forEach(function (si) {
+      bx(B, 0, si * (half - 0.95), 66, 0.16, 0.35, WOOD2, 2, 2.8, 0.6);
+      bx(B, 0, si * (half - 0.95), 66, 0.16, 0.35, WOOD2, 2, 5.4, 0.6);
+      bx(B, si * (half - 0.95), 0, 0.16, 66, 0.35, WOOD2, 2, 2.8, 0.6);
+    });
+    // ===== giant torii gate at the front (north) =====
+    [[-7, 0], [7, 0]].forEach(function (p) {
+      bx(B, p[0], -27, 2.2, 2.2, 8.4, RED, 0, 0, 0.5);
+      bx(B, p[0], -27, 1.0, 1.0, 1.8, BLACK, 1, 0, 0.5);
+    });
+    bx(B, 0, -27, 19, 1.8, 1.0, RED, 0, 7.0, 0.5);
+    bx(B, 0, -27, 21, 2.0, 0.6, BLACK, 1, 8.0, 0.5);
+    bx(B, 0, -27, 15, 1.2, 0.8, RED, 0, 5.8, 0.5);
+    bx(B, 0, -27, 2.0, 1.0, 1.1, BLACK, 1, 6.6, 0.5);
+    // ===== raised sumo dohyo ring at center =====
+    bx(B, 0, 0, 14, 14, 0.55, '#c9a06a', 11, 0, 0.4);
+    bx(B, 0, 0, 14.2, 14.2, 0.16, '#e3c48f', 11, 0.55, 0.4);
+    ringOf(B, 0, 0, 5.2, 18, 0.5, 0.08, '#ffffff', 4, null, 0.1);
+    [[-4.6, -4.6], [4.6, -4.6], [-4.6, 4.6], [4.6, 4.6]].forEach(function (p) { bx(B, p[0], p[1], 1.2, 1.2, 0.4, WOOD2, 2, 0.3, 0.6); });
+    // wooden pillars
+    [[-16, -16], [16, -16], [-16, 16], [16, 16]].forEach(function (p) {
+      bx(B, p[0], p[1], 1.8, 1.8, 7.2, WOOD, 2, 0, 0.5);
+      bx(B, p[0], p[1], 2.1, 2.1, 0.4, GOLD_(), 6, 7.2, 0.5, 1);
+      bx(B, p[0], p[1], 2.1, 2.1, 0.3, WOOD2, 2, 0, 0.5);
+    });
+    function GOLD_() { return BELL; }
+    // weapon racks + low wooden cover
+    [[-24, 4, 1.2, 6], [24, -4, 1.2, 6], [4, -22, 6, 1.2], [-4, 22, 6, 1.2], [-10, -10, 4, 1.2], [10, 10, 4, 1.2]].forEach(function (w) {
+      bx(B, w[0], w[1], w[2], w[3], 1.3, WOOD, 2, 0, 0.6);
+      bx(B, w[0], w[1], w[2] + 0.1, w[3] + 0.1, 0.16, WOOD2, 2, 1.3, 0.5);
+    });
+    // paper lanterns (emissive) hanging around
+    [[-12, -24], [12, -24], [-24, 12], [24, -12], [-24, -12], [24, 12], [0, 24]].forEach(function (p) {
+      bx(B, p[0], p[1], 0.25, 0.25, 1.4, WOOD, 2, 6.4, 0.6);
+      bx(B, p[0], p[1], 1.5, 1.5, 1.7, LANTERN, 6, 4.8, 0.5, 1);
+      bx(B, p[0], p[1], 1.7, 1.7, 0.2, RED, 4, 6.5, 0.5);
+    });
+    // bonsai trees + temple bell + stone lanterns
+    [[-28, 26], [28, -26]].forEach(function (p) {
+      bx(B, p[0], p[1], 2.2, 2.2, 0.8, WOOD2, 2, 0, 0.6);
+      bx(B, p[0], p[1], 0.8, 0.8, 2.0, WOOD, 2, 0.8, 0.6);
+      bx(B, p[0], p[1], 3.4, 3.4, 1.0, '#3f8a4a', 11, 2.6, 0.5);
+      bx(B, p[0], p[1], 2.2, 2.2, 0.8, '#4fa35a', 11, 3.6, 0.5);
+    });
+    bx(B, 26, 28, 2.6, 2.6, 0.5, WOOD2, 2, 0, 0.6);
+    bx(B, 26, 28, 1.4, 1.4, 2.6, BELL, 4, 0.5, 0.5);
+    bx(B, 26, 28, 1.8, 1.8, 0.3, BLACK, 1, 3.1, 0.5);
+    var pads = [
+      { x: 13, z: 13, r: 1.3, power: 16.0, color: '#ffc857' }, { x: -13, z: -13, r: 1.3, power: 16.0, color: '#ffc857' },
+      { x: 13, z: -13, r: 1.3, power: 16.0, color: '#4fd8ff' }, { x: -13, z: 13, r: 1.3, power: 16.0, color: '#4fd8ff' }
+    ];
+    addPads(B, pads, '#5d4a2a');
+    return {
+      id: 'dojo', name: '도장', sub: 'DOJO', tag: '다다미 · 낮은 엄폐물 · 72m', biome: '도장',
+      desc: '72m 일본 도장. 거대 붉은 도리이 문과 14m 스모 링, 쇼지 격자 벽·종이 등불·분재·범종이 고즈넉하다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#f2a2b8', horizon: '#ffe6d0', stars: 0, clouds: 0.4, sun: [0.5, 0.8], sunCol: '#fff6e8', sunPow: 1.6 },
+      fog: { color: '#ffe9dd', density: 0.0020 }, light: [0.44, 0.86, 0.3],
+      mini: { floor: '#d9c589', wall: '#d43c32', pad: '#ffc857', accent: '#3f7a5a' }
+    };
+  }
+
+  /* ============================== 21. ORBITAL (궤도 정거장) ============================== */
+  function buildOrbital() {
+    var B = [], half = 40, H = 9;
+    var WHITE = '#e8f1fb', WHITE2 = '#d3e2f4', CY = '#39e6ff', PUR = '#b26bff', DARK = '#16264a', GLASS = '#2a4f8f', GOLD = '#ffd34d';
+    shell(B, half, H, { floor: WHITE, floorTile: 14, floorUv: 0.4, wall: '#dbe8f7', wallTile: 8, cap: '#5c7398', trim: CY, wallUv: 0.5 });
+    // glowing grid corridors
+    bx(B, 0, 0, 76, 3.0, 0.05, '#cfe6ff', 14, 0, 0.35);
+    bx(B, 0, 0, 3.0, 76, 0.05, '#cfe6ff', 14, 0.01, 0.35);
+    [-1, 1].forEach(function (s) {
+      bx(B, 0, s * 1.5, 76, 0.22, 0.07, CY, 6, 0.06, 0.5, 1);
+      bx(B, s * 1.5, 0, 0.22, 76, 0.07, CY, 6, 0.06, 0.5, 1);
+    });
+    // ===== central reactor column with glowing rings + 4 arms =====
+    bx(B, 0, 0, 14, 14, 0.4, WHITE2, 14, 0, 0.4);
+    bx(B, 0, 0, 4.6, 4.6, 8.6, '#c7d8ef', 8, 0.4, 0.5);
+    bx(B, 0, 0, 5.2, 5.2, 0.5, CY, 6, 2.0, 0.5, 1);
+    bx(B, 0, 0, 5.2, 5.2, 0.5, PUR, 6, 4.0, 0.5, 1);
+    bx(B, 0, 0, 5.2, 5.2, 0.5, CY, 6, 6.0, 0.5, 1);
+    bx(B, 0, 0, 3.2, 3.2, 1.6, '#ffffff', 6, 9.0, 0.5, 1);
+    [[-4.5, 0], [4.5, 0], [0, -4.5], [0, 4.5]].forEach(function (p) {
+      bx(B, p[0], p[1], 1.6, 1.6, 0.5, CY, 6, 1.6, 0.5, 1);
+      bx(B, p[0], p[1], 1.0, 1.0, 3.6, '#b7cbe6', 8, 0.4, 0.5);
+    });
+    // ===== observation dome (north end) with telescope =====
+    ringOf(B, 0, -32, 6.2, 12, 1.6, 4.2, WHITE2, 8, CY, 0.26);
+    bx(B, 0, -32, 9.0, 9.0, 0.5, '#8fd2ff', 6, 4.6, 0.5, 1);
+    bx(B, 0, -32, 1.4, 1.4, 2.6, WHITE2, 8, 0.4, 0.5);
+    bx(B, 0, -32, 0.9, 6.2, 0.9, '#5c7398', 1, 2.6, 0.5);
+    bx(B, 0, -35.0, 1.4, 1.4, 1.4, CY, 6, 3.0, 0.5, 1);
+    // viewport windows on walls (dark space glass) + cyan frames
+    for (var w = -30; w <= 30; w += 12) {
+      [-1, 1].forEach(function (s) {
+        bx(B, w, s * (half - 1.06), 7.6, 0.22, 3.0, GLASS, 4, 3.8, 0.5);
+        bx(B, w, s * (half - 1.2), 7.6, 0.1, 0.16, CY, 6, 3.5, 0.5, 1);
+        bx(B, s * (half - 1.06), w, 0.22, 7.6, 3.0, GLASS, 4, 3.8, 0.5);
+      });
+    }
+    // 4 lab modules (white pods) + solar panel arrays
+    [[-25, 14], [25, -14], [-25, -14], [25, 14]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 5.6, 5.6, 3.2, WHITE, 8, 0, 0.5);
+      bx(B, p[0], p[1], 5.8, 5.8, 0.35, i % 2 ? CY : PUR, 6, 3.2, 0.5, 1);
+      bx(B, p[0], p[1], 2.0, 2.0, 0.8, '#e8f1fb', 8, 3.55, 0.5);
+    });
+    [[-18, -25], [18, 25]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 0.8, 0.8, 4.4, '#8fa3bd', 1, 0, 0.6);
+      bx(B, p[0], p[1], 9.0, 5.4, 0.25, '#2f6fd6', 8, 4.4, 0.5);
+      for (var sl = -3; sl <= 3; sl += 3) bx(B, p[0] + sl, p[1], 0.25, 5.4, 0.2, CY, 6, 4.65, 0.5, 1);
+    });
+    // cargo pods + holo tables + low cover
+    [[-10, 20], [10, -20], [-20, 0], [20, 0], [0, 20], [0, -20]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 3.4, 2.2, 1.6, '#e3ecf8', 8, 0, 0.55);
+      bx(B, p[0], p[1], 2.2, 1.0, 0.2, i % 2 ? CY : PUR, 6, 1.6, 0.5, 1);
+    });
+    var pads = [
+      { x: 15, z: 15, r: 1.3, power: 17.5, color: CY }, { x: -15, z: -15, r: 1.3, power: 17.5, color: CY },
+      { x: 15, z: -15, r: 1.3, power: 17.5, color: PUR }, { x: -15, z: 15, r: 1.3, power: 17.5, color: PUR }
+    ];
+    addPads(B, pads, '#5c7398');
+    return {
+      id: 'orbital', name: '궤도 정거장', sub: 'ORBITAL STATION', tag: '반응로 · 관측 데크 · 80m', biome: '궤도',
+      desc: '80m 궤도 정거장. 중앙 청록·보라 반응로 기둥과 북쪽 관측 돔·망원경, 태양광 패널과 실험 모듈이 떠 있다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#040a1e', horizon: '#122b5c', stars: 1.0, clouds: 0, sun: [0.5, 0.62], sunCol: '#bfe6ff', sunPow: 1.5 },
+      fog: { color: '#0a1738', density: 0.0012 }, light: [0.42, 0.88, 0.3],
+      mini: { floor: '#dce9f8', wall: '#39e6ff', pad: '#39e6ff', accent: '#b26bff' }
     };
   }
 
@@ -2206,195 +1738,6 @@ window.RA = window.RA || {};
     };
   }
 
-  /* ============================== CROSSROADS (v5.1 — 80×80 LARGE) ============================== */
-  function buildCrossroads() {
-    var B = [];
-    var size = 80, half = 40;
-    var BLUE = '#2f8bff', RED = '#ff4655', YEL = '#ffd34d';
-    var ROAD = '#465364', ROAD_EDGE = '#e8f0f8', PLAZA = '#d7e4f1', PLAZA_LT = '#eaf3fb';
-    var STONE = '#cbd8e7', STONE_LT = '#f1f6fb', WALL = '#f8fafc', WALLTOP = '#dbe4ee';
-    // ground + boundary walls
-    B.push(b(0, 0, size, size, 0.2, '#eef3f8', 7, -0.2, 0.30));
-    B.push(b(0, -half, size + 2, 1.4, 6.5, WALL, 0, 0, 0.5));
-    B.push(b(0, half, size + 2, 1.4, 6.5, WALL, 0, 0, 0.5));
-    B.push(b(-half, 0, 1.4, size + 2, 6.5, WALL, 0, 0, 0.5));
-    B.push(b(half, 0, 1.4, size + 2, 6.5, WALL, 0, 0, 0.5));
-    B.push(b(0, -half, size + 2, 1.5, 0.36, WALLTOP, 0, 6.5, 0.5));
-    B.push(b(0, half, size + 2, 1.5, 0.36, WALLTOP, 0, 6.5, 0.5));
-    B.push(b(-half, 0, 1.5, size + 2, 0.36, WALLTOP, 0, 6.5, 0.5));
-    B.push(b(half, 0, 1.5, size + 2, 0.36, WALLTOP, 0, 6.5, 0.5));
-    // team glow strips along the walls
-    B.push(b(-39.24, 0, 0.2, 62, 0.34, BLUE, 6, 4.6, 0.5, 1));
-    B.push(b(39.24, 0, 0.2, 62, 0.34, RED, 6, 4.6, 0.5, 1));
-    B.push(b(0, -39.24, 62, 0.2, 0.3, '#9fdcff', 6, 4.7, 0.5, 1));
-    B.push(b(0, 39.24, 62, 0.2, 0.3, '#ffb8c4', 6, 4.7, 0.5, 1));
-
-    // ---- 4 intersecting wide roads (E-W + N-S) meeting at the central plaza ----
-    [-1, 1].forEach(function (sx) {
-      B.push(b(sx * 27.15, 0, 24.3, 14, 0.04, ROAD, 12, 0.001, 0.4));
-      B.push(b(sx * 27.15, 6.65, 24.3, 0.28, 0.05, ROAD_EDGE, 6, 0.04, 0.5));
-      B.push(b(sx * 27.15, -6.65, 24.3, 0.28, 0.05, ROAD_EDGE, 6, 0.04, 0.5));
-      for (var i = 0; i < 6; i++) {
-        B.push(b(sx * (16.6 + i * 4.1), 0, 2.2, 0.34, 0.06, YEL, 6, 0.04, 0.5, 1));
-      }
-      for (var cw = -2; cw <= 2; cw++) {
-        B.push(b(sx * 15.9, cw * 2.4, 1.7, 0.9, 0.05, ROAD_EDGE, 0, 0.045, 0.5));
-      }
-    });
-    [-1, 1].forEach(function (sz) {
-      B.push(b(0, sz * 27.15, 14, 24.3, 0.04, ROAD, 12, 0.001, 0.4));
-      B.push(b(6.65, sz * 27.15, 0.28, 24.3, 0.05, ROAD_EDGE, 6, 0.04, 0.5));
-      B.push(b(-6.65, sz * 27.15, 0.28, 24.3, 0.05, ROAD_EDGE, 6, 0.04, 0.5));
-      for (var j = 0; j < 6; j++) {
-        B.push(b(0, sz * (16.6 + j * 4.1), 0.34, 2.2, 0.06, YEL, 6, 0.04, 0.5, 1));
-      }
-      for (var cw2 = -2; cw2 <= 2; cw2++) {
-        B.push(b(cw2 * 2.4, sz * 15.9, 0.9, 1.7, 0.05, ROAD_EDGE, 0, 0.045, 0.5));
-      }
-    });
-    // ---- central plaza (30 × 30 open square) ----
-    B.push(b(0, 0, 30, 30, 0.05, PLAZA, 7, 0, 0.36));
-    B.push(b(0, 0, 24, 24, 0.03, PLAZA_LT, 12, 0.05, 0.36));
-    B.push(b(-12.05, 0, 0.3, 24, 0.06, BLUE, 6, 0.08, 0.5, 1));
-    B.push(b(12.05, 0, 0.3, 24, 0.06, RED, 6, 0.08, 0.5, 1));
-    B.push(b(0, -12.05, 24, 0.3, 0.06, '#9fdcff', 6, 0.08, 0.5, 1));
-    B.push(b(0, 12.05, 24, 0.3, 0.06, '#ffb8c4', 6, 0.08, 0.5, 1));
-    // plaza corner L-shaped cover walls
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var col = sx < 0 ? BLUE : RED;
-        B.push(b(sx * 9.4, sz * 10.0, 4.4, 1.0, 1.3, STONE_LT, 0, 0, 0.55));
-        B.push(b(sx * 9.4, sz * 10.0, 4.45, 1.05, 0.14, col, 6, 1.3, 0.5, 1));
-        B.push(b(sx * 10.3, sz * 8.2, 1.0, 3.4, 1.3, STONE_LT, 0, 0, 0.55));
-        B.push(b(sx * 10.3, sz * 8.2, 1.05, 3.45, 0.14, col, 6, 1.3, 0.5, 1));
-      });
-    });
-
-    // ---- central monument: 4-pillar archway tower with sightline cutouts ----
-    B.push(b(0, 0, 10, 10, 0.42, STONE, 12, 0, 0.45));
-    B.push(b(0, 0, 10.2, 10.2, 0.12, STONE_LT, 0, 0.42, 0.5));
-    B.push(b(0, 0, 10.1, 10.1, 0.04, '#dce7f3', 7, 0.54, 0.32));
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var col = sx < 0 ? BLUE : RED;
-        B.push(b(sx * 3.3, sz * 3.3, 1.35, 1.35, 5.16, '#b7c6d8', 1, 0.54, 0.5));
-        B.push(b(sx * 3.3, sz * 3.3, 1.45, 1.45, 0.24, col, 6, 2.7, 0.5, 1));
-        B.push(b(sx * 3.3, sz * 3.3, 1.45, 1.45, 0.2, '#ffffff', 6, 5.3, 0.5, 1));
-      });
-    });
-    B.push(b(0, -3.3, 7.95, 1.25, 0.55, '#9fb1c6', 1, 5.7, 0.5));
-    B.push(b(0, 3.3, 7.95, 1.25, 0.55, '#9fb1c6', 1, 5.7, 0.5));
-    B.push(b(-3.3, 0, 1.25, 7.95, 0.55, '#9fb1c6', 1, 5.7, 0.5));
-    B.push(b(3.3, 0, 1.25, 7.95, 0.55, '#9fb1c6', 1, 5.7, 0.5));
-    B.push(b(0, 0, 8.6, 8.6, 0.5, '#879bb2', 1, 6.25, 0.5));
-    B.push(b(0, 0, 8.75, 8.75, 0.14, '#f4f8fc', 0, 6.25, 0.5));
-    B.push(b(0, 0, 1.3, 1.3, 1.1, '#9fb1c6', 1, 6.75, 0.5));
-    B.push(b(0, 0, 1.45, 1.45, 0.3, YEL, 6, 7.5, 0.5, 1));
-    B.push(b(0, 0, 0.6, 0.6, 0.6, '#ffffff', 6, 7.85, 0.5, 1));
-    // central low cover on the base
-    B.push(b(0, 0, 2.4, 2.4, 1.35, '#8fa3ba', 1, 0.54, 0.5));
-    B.push(b(0, 0, 2.5, 2.5, 0.16, BLUE, 6, 1.45, 0.5, 1));
-    B.push(b(0, 0, 2.5, 1.25, 0.16, RED, 6, 1.45, 0.5, 1));
-    // 4 archway entrance markers around the plaza
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        B.push(b(sx * 13.6, sz * 8.2, 1.2, 1.2, 3.4, '#c3d1e1', 0, 0, 0.5));
-        B.push(b(sx * 13.6, sz * 8.2, 1.3, 1.3, 0.22, sx < 0 ? BLUE : RED, 6, 3.4, 0.5, 1));
-        B.push(b(sx * 8.2, sz * 13.6, 1.2, 1.2, 3.4, '#c3d1e1', 0, 0, 0.5));
-        B.push(b(sx * 8.2, sz * 13.6, 1.3, 1.3, 0.22, sz < 0 ? '#63c5ff' : '#ff7f8f', 6, 3.4, 0.5, 1));
-      });
-    });
-
-    // ---- 4 corner high-ground platforms with stairs (ramp access from the inner sides) ----
-    [-1, 1].forEach(function (sx) {
-      [-1, 1].forEach(function (sz) {
-        var cx = sx * 27, cz = sz * 27;
-        var col = sx < 0 ? BLUE : RED;
-        B.push(b(cx, cz, 13, 13, 2.4, STONE, 12, 0, 0.45));
-        B.push(b(cx, cz, 13.2, 13.2, 0.14, STONE_LT, 0, 2.4, 0.5));
-        B.push(b(cx - sx * 6.35, cz, 0.26, 12.4, 0.1, col, 6, 2.54, 0.5, 1));
-        B.push(b(cx, cz - sz * 6.35, 12.4, 0.26, 0.1, col, 6, 2.54, 0.5, 1));
-        B.push(b(cx, cz, 3.0, 1.0, 1.05, STONE_LT, 0, 2.54, 0.55));
-        B.push(b(cx, cz, 3.05, 1.05, 0.12, col, 6, 3.59, 0.5, 1));
-        B.push(b(cx + sx * 3.6, cz + sz * 3.6, 1.8, 1.8, 1.2, '#dfe9f4', 0, 2.54, 0.55));
-        B.push(b(cx + sx * 3.6, cz + sz * 3.6, 1.9, 1.9, 0.12, col, 6, 3.74, 0.5, 1));
-        for (var k = 0; k < 5; k++) {
-          var hx = 19.9 - k * 1.2;
-          var hh = 2.0 - k * 0.4;
-          B.push(b(sx * hx, cz, 1.22, 4.6, hh, STONE, 0, 0, 0.55));
-          if (k === 4) B.push(b(sx * hx, cz, 1.26, 4.66, 0.1, col, 6, hh, 0.5, 1));
-        }
-        for (var k2 = 0; k2 < 5; k2++) {
-          var hz = 19.9 - k2 * 1.2;
-          var hh2 = 2.0 - k2 * 0.4;
-          B.push(b(cx, sz * hz, 4.6, 1.22, hh2, STONE, 0, 0, 0.55));
-          if (k2 === 4) B.push(b(cx, sz * hz, 4.66, 1.26, 0.1, col, 6, hh2, 0.5, 1));
-        }
-      });
-    });
-
-    // ---- lane cover: barriers, crate stacks and pillars along the roads ----
-    function crate(x, z, s, y, col) { B.push(b(x, z, s, s, s, col || '#d9b27a', 2, y || 0, 0.85)); }
-    [-1, 1].forEach(function (sx) {
-      var col = sx < 0 ? BLUE : RED;
-      B.push(b(sx * 22, 4.9, 3.6, 1.1, 1.2, '#d5e1ee', 0, 0, 0.6));
-      B.push(b(sx * 22, 4.9, 3.65, 1.15, 0.14, col, 6, 1.2, 0.5, 1));
-      B.push(b(sx * 22, -4.9, 3.6, 1.1, 1.2, '#d5e1ee', 0, 0, 0.6));
-      B.push(b(sx * 22, -4.9, 3.65, 1.15, 0.14, col, 6, 1.2, 0.5, 1));
-      crate(sx * 28.5, 3.0, 1.6, 0, '#d9b27a');
-      crate(sx * 28.5, 3.0, 1.6, 1.6, '#e3bd86');
-      crate(sx * 30.6, -3.2, 1.5, 0, '#d9b27a');
-      crate(sx * 26.4, -3.4, 1.5, 0, '#d0aa76');
-      B.push(b(sx * 31.5, 0, 0.7, 3.2, 1.15, '#cfdbe8', 0, 0, 0.6));
-      B.push(b(sx * 31.5, 0, 0.75, 3.25, 0.1, col, 6, 1.15, 0.5, 1));
-    });
-    [-1, 1].forEach(function (sz) {
-      var col = sz < 0 ? '#63c5ff' : '#ff7f8f';
-      B.push(b(4.9, sz * 22, 1.1, 3.6, 1.2, '#d5e1ee', 0, 0, 0.6));
-      B.push(b(4.9, sz * 22, 1.15, 3.65, 0.14, col, 6, 1.2, 0.5, 1));
-      B.push(b(-4.9, sz * 22, 1.1, 3.6, 1.2, '#d5e1ee', 0, 0, 0.6));
-      B.push(b(-4.9, sz * 22, 1.15, 3.65, 0.14, col, 6, 1.2, 0.5, 1));
-      crate(3.0, sz * 28.5, 1.6, 0, '#d9b27a');
-      crate(3.0, sz * 28.5, 1.6, 1.6, '#e3bd86');
-      crate(-3.2, sz * 30.6, 1.5, 0, '#d9b27a');
-      crate(-3.4, sz * 26.4, 1.5, 0, '#d0aa76');
-      B.push(b(0, sz * 31.5, 3.2, 0.7, 1.15, '#cfdbe8', 0, 0, 0.6));
-      B.push(b(0, sz * 31.5, 3.25, 0.75, 0.1, col, 6, 1.15, 0.5, 1));
-    });
-
-    // ---- wide, safe spawn zones (3 per team for 1v1 / 2v2 / 3v3) ----
-    [-1, 1].forEach(function (sx) {
-      var col = sx < 0 ? BLUE : RED;
-      [0, -3.6, 3.6].forEach(function (zz) {
-        B.push(b(sx * 36, zz, 3.0, 2.6, 0.05, sx < 0 ? '#cfe4fb' : '#ffd6db', 0, 0.04, 0.5));
-        B.push(b(sx * 37.3, zz, 0.22, 2.6, 0.09, col, 6, 0.09, 0.5, 1));
-      });
-    });
-
-    var pads = [
-      { x: -24, z: 0, r: 1.25, power: 16.5, color: BLUE },
-      { x: 24, z: 0, r: 1.25, power: 16.5, color: RED },
-      { x: 0, z: -24, r: 1.25, power: 16.5, color: '#4fc8ff' },
-      { x: 0, z: 24, r: 1.25, power: 16.5, color: '#ff8a8a' }
-    ];
-    pads.forEach(function (p) {
-      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#46587a', 1, 0, 0.7));
-      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
-    });
-    var spawns = {
-      0: [{ x: -36, z: 0, yaw: Math.PI / 2 }, { x: -36, z: -3.6, yaw: Math.PI / 2 }, { x: -36, z: 3.6, yaw: Math.PI / 2 }],
-      1: [{ x: 36, z: 0, yaw: -Math.PI / 2 }, { x: 36, z: -3.6, yaw: -Math.PI / 2 }, { x: 36, z: 3.6, yaw: -Math.PI / 2 }]
-    };
-    return {
-      id: 'crossroads', name: '크로스로드', sub: 'CROSSROADS', tag: '대형 · 사통팔달 교차로',
-      desc: '아레나보다 약 1.7배 넓은 80m 교차로. 중앙 4기둥 아치 타워와 네 모퉁이 고지대가 사선 거리를 만든다.',
-      size: size, half: half, height: 6.5, boxes: B, pads: pads, spawns: spawns,
-      sky: { top: '#2f8ff5', horizon: '#e2f4ff', stars: 0, clouds: 1.0, sun: [0.46, 0.88], sunCol: '#fff8e2', sunPow: 1.35 },
-      fog: { color: '#e2f4ff', density: 0.0014 }, light: [0.42, 0.9, 0.2],
-      mini: { floor: '#cfe3f5', wall: '#2f8bff', pad: '#2f8bff', accent: '#ff4655' }
-    };
-  }
-
   RA.MAPS = {
     arena: buildArena(),
     starship: buildStarship(),
@@ -2420,6 +1763,29 @@ window.RA = window.RA || {};
     training: buildTraining()
   };
   RA.MAP_ORDER = ['arena', 'crossroads', 'starship', 'warehouse', 'rooftop', 'desert', 'snow', 'lava', 'playground', 'castle', 'station', 'dock', 'stadium', 'library', 'factory', 'temple', 'arcade', 'canyon', 'mall', 'dojo', 'orbital'];
+
+  /* v6.0 — map party-size eligibility (1 = 1v1 · 2 = 2v2 · 3 = 3v3) */
+  RA.MAP_SIZES = {
+    arena: [1, 2, 3], crossroads: [2, 3], starship: [1, 2, 3], warehouse: [2, 3], rooftop: [1, 2],
+    desert: [2, 3], snow: [1, 2, 3], lava: [1, 2], playground: [1, 2], castle: [2, 3],
+    station: [1, 2], dock: [2, 3], stadium: [2, 3], library: [1, 2], factory: [2, 3],
+    temple: [1, 2, 3], arcade: [1, 2], canyon: [2, 3], mall: [2, 3], dojo: [1, 2], orbital: [2, 3]
+  };
+  RA.mapSizes = function (id) { return (RA.MAP_SIZES && RA.MAP_SIZES[id]) ? RA.MAP_SIZES[id] : [1, 2, 3]; };
+  RA.mapSizeLabel = function (id) {
+    var s = RA.mapSizes(id);
+    return s.map(function (n) { return n + 'v' + n; }).join(' · ');
+  };
+  RA.mapEligible = function (id, teamSize) {
+    if (!RA.MAPS[id]) return false;
+    var n = Math.max(1, Math.min(3, Math.round(Number(teamSize) || 1)));
+    return RA.mapSizes(id).indexOf(n) >= 0;
+  };
+  RA.eligibleMaps = function (teamSize) {
+    return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
+  };
+  RA.VERSION = '6.0';
+
 
   /* ============================== WEAPONS (48) ============================== */
   RA.WCATS = [
@@ -2604,7 +1970,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '5.0';
+  RA.VERSION = '6.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {
@@ -2687,7 +2053,7 @@ window.RA = window.RA || {};
     });
   })();
   RA.isOpWeapon = function (wid) { return RA.OP_WEAPON_ORDER.indexOf(wid) >= 0; };
-  RA.opWeaponsAllowed = function () { return !!(RA.Core && RA.Core.canCheat && RA.Core.canCheat()); };
+  RA.opWeaponsAllowed = function () { return !!(RA.Core && RA.Core.opAllowed && RA.Core.opAllowed()); };
 
   /* ============================== 4-SLOT LOADOUT (v3.6) ============================== */
   // Every one of the 40 weapons belongs to exactly one match slot (like Rivals):

@@ -307,8 +307,69 @@ window.RA = window.RA || {};
     matchCtx: null,
     posRecvCount: 0, lastPosRecvAt: 0,
     hitsSent: 0, hitsReceived: 0, lastHitSent: null, lastHitRecv: null,
-    killsLog: []
+    killsLog: [],
+    votes: {}, mapPicked: null
   };
+
+  /* v6.0 — role badges (👑 OWNER / 🛡️ sub) & map voting helpers */
+  function myRole() {
+    try {
+      if (RA.Core && RA.Core.isOwner && RA.Core.isOwner()) return 'owner';
+      if (RA.Supa && RA.Supa.isAdminSession && RA.Supa.isAdminSession()) return 'sub';
+    } catch (e) {}
+    return '';
+  }
+  function eligibleFor(teamSize) {
+    if (RA.eligibleMaps) return RA.eligibleMaps(teamSize);
+    return (RA.MAP_ORDER || []).slice();
+  }
+  function voteTally(cfg) {
+    var elig = eligibleFor(cfg.teamSize);
+    var counts = {}, total = 0;
+    Object.keys(S.votes || {}).forEach(function (cid) {
+      var mid = S.votes[cid];
+      if (elig.indexOf(mid) < 0) return;
+      counts[mid] = (counts[mid] || 0) + 1; total++;
+    });
+    var pct = {};
+    elig.forEach(function (id) { pct[id] = total ? Math.round((counts[id] || 0) / total * 100) : 0; });
+    return { elig: elig, counts: counts, pct: pct, total: total };
+  }
+  // weighted random pick matching the exact vote % shares; 0 votes → uniform among eligible maps
+  function resolveMapVote(cfg) {
+    var t = voteTally(cfg);
+    var elig = t.elig;
+    if (!elig.length) return { mapId: 'arena', odds: {} };
+    var pickId = null;
+    if (t.total > 0) {
+      var r = Math.random(), acc = 0;
+      for (var i = 0; i < elig.length; i++) {
+        var id = elig[i], w = (t.counts[id] || 0) / t.total;
+        if (w <= 0) continue;
+        acc += w;
+        if (r <= acc) { pickId = id; break; }
+      }
+      if (!pickId) pickId = elig.filter(function (id) { return (t.counts[id] || 0) > 0; }).pop();
+    } else {
+      pickId = elig[Math.floor(Math.random() * elig.length)];
+    }
+    return { mapId: pickId, odds: t.pct, counts: t.counts, total: t.total };
+  }
+  function onMapVoteMsg(m) {
+    var r = S.room; if (!r || !m || !m.cid || !m.mapId) return;
+    var cfg = roomCfg();
+    if (eligibleFor(cfg.teamSize).indexOf(m.mapId) < 0) return;
+    S.votes[m.cid] = m.mapId;
+    renderIfVisible();
+  }
+  function onMapPickedMsg(m) {
+    var r = S.room; if (!r || !m || !m.mapId) return;
+    var cfg = roomCfg();
+    if (eligibleFor(cfg.teamSize).indexOf(m.mapId) < 0) return;
+    S.mapPicked = { mapId: m.mapId, odds: m.odds || {}, pct: m.pct || 0 };
+    if (r.cfg) r.cfg.mapId = m.mapId;
+    renderIfVisible();
+  }
 
   function byJoin(a, b) { return (a.joinedAt || 0) - (b.joinedAt || 0) || (String(a.id) < String(b.id) ? -1 : 1); }
 
@@ -352,7 +413,7 @@ window.RA = window.RA || {};
     return {
       kind: 'r', id: myCid(), pid: myPid(), name: myName(),
       team: r.myTeam, creator: !!r.isCreator, cfg: hostCid === myCid() ? r.cfg : null,
-      joinedAt: r.joinedAt
+      joinedAt: r.joinedAt, badge: myRole()
     };
   }
   function teamHumans(roster) {
@@ -393,10 +454,14 @@ window.RA = window.RA || {};
     ch.on('b:round_end', onRoundEndMsg);
     ch.on('b:match_end', onMatchEndMsg);
     ch.on('b:pvp_leave', onPvpLeaveMsg);
+    ch.on('b:map_vote', onMapVoteMsg);
+    ch.on('b:map_picked', onMapPickedMsg);
     ch.on('b:room_cfg', function (m) {
       if (!S.room || S.room.isCreator) return;
       if (m && m.cfg) { S.room.cfg = normalizeCfg(m.cfg); renderIfVisible(); }
     });
+    S.votes = {}; S.mapPicked = null;
+    try { if (RA.Chat && RA.Chat.roomChanged) RA.Chat.roomChanged(code); } catch (eCh) {}
     ch.subscribe();
     if (!isCreator) {
       r.joinTimer = setTimeout(function () {
@@ -491,7 +556,10 @@ window.RA = window.RA || {};
     if (S.room || S.busy) return;
     S.notice = '';
     var code = randCode();
-    var cfg = { mapId: S.createMap || 'arena', teamSize: S.createTeamSize || 1, quick: false };
+    var ts0 = S.createTeamSize || 1;
+    var elig0 = eligibleFor(ts0);
+    if (elig0.indexOf(S.createMap) < 0) S.createMap = elig0[0] || 'arena';
+    var cfg = { mapId: S.createMap || 'arena', teamSize: ts0, quick: false };
     openRoomChannel(code, true, cfg, 0);
     sfx('buy');
     toast('방이 만들어졌습니다! 코드 ' + code);
@@ -544,6 +612,8 @@ window.RA = window.RA || {};
     }
     S.room = null;
     S.matchCtx = null;
+    S.votes = {}; S.mapPicked = null;
+    try { if (RA.Chat && RA.Chat.roomChanged) RA.Chat.roomChanged(null); } catch (eCh2) {}
     G = G || RA.G;
     if (G) { G.pvp = null; G.online = null; }
     cleanupMatchUi();
@@ -711,6 +781,14 @@ window.RA = window.RA || {};
     var r = S.room;
     if (!r || r.hostCid !== myCid() || r.matchStarted || S.matchCtx) return;
     var cfg = r.cfg = roomCfg();
+    if (!cfg.quick) {
+      // v6.0 — weighted % map roulette: pick the next map from the live votes before the match starts
+      var res = resolveMapVote(cfg);
+      cfg.mapId = res.mapId;
+      S.mapPicked = { mapId: res.mapId, odds: res.odds, pct: res.odds[res.mapId] || 0, counts: res.counts, total: res.total };
+      try { r.channel.broadcast('map_picked', { t: 'map_picked', mapId: res.mapId, odds: res.odds, pct: res.odds[res.mapId] || 0 }); } catch (eMP) {}
+      try { r.channel.syncPresence(roomPayload()); } catch (eMP2) {}
+    }
     var cap = cfg.teamSize;
     var roster = roomRoster();
     var th = teamHumans(roster);
@@ -724,7 +802,7 @@ window.RA = window.RA || {};
       for (var i = 0; i < cap; i++) {
         var m = th[t][i];
         if (m) {
-          slots.push({ key: 'h:' + m.id, cid: m.id, pid: m.pid || '', name: m.name || '플레이어', team: t, isAI: false, idx: i });
+          slots.push({ key: 'h:' + m.id, cid: m.id, pid: m.pid || '', name: m.name || '플레이어', team: t, isAI: false, idx: i, badge: m.badge || '' });
         } else if (fillAI) {
           slots.push({ key: 'ai:' + t + ':' + i, cid: null, pid: '', name: 'AI ' + names[bi % names.length], team: t, isAI: true, idx: i, botWeapon: weapons[bi % weapons.length] });
           bi++;
@@ -760,6 +838,7 @@ window.RA = window.RA || {};
   function beginPvpMatch(msg) {
     var r = S.room;
     if (!r) return;
+    S.votes = {}; // next intermission starts with fresh votes
     var myKey = 'h:' + myCid();
     var mySlot = null;
     (msg.slots || []).forEach(function (s) { if (s.key === myKey) mySlot = s; });
@@ -796,6 +875,7 @@ window.RA = window.RA || {};
     var map = G.map;
     var p = G.ents[0];
     p.isPlayer = true; p.team = 0; p.name = myName(); p.pvpTeam = ctx.myTeam; p.pvpSlotKey = ctx.mySlot.key;
+    p.badge = myRole(); p.owner = (p.badge === 'owner');
     var sp0 = RA.Core.spawnPoint(map, ctx.myTeam, ctx.mySlot.idx);
     p.spawn = { x: sp0.x, z: sp0.z, yaw: sp0.yaw };
     p.pos.x = sp0.x; p.pos.z = sp0.z; p.pos.y = 0; p.yaw = sp0.yaw; p.pitch = 0;
@@ -811,6 +891,7 @@ window.RA = window.RA || {};
       var e = {
         id: 0, isPlayer: false, team: localTeam, pvpTeam: slot.team, pvpSlotKey: slot.key,
         name: slot.name || (slot.isAI ? 'AI' : 'PLAYER'), botWeapon: slot.botWeapon || 'ar',
+        badge: slot.badge || '', owner: (slot.badge === 'owner'),
         pos: { x: sp.x, y: 0, z: sp.z }, vel: { x: 0, y: 0, z: 0 }, spawn: { x: sp.x, z: sp.z, yaw: sp.yaw },
         spawnYaw: sp.yaw, yaw: sp.yaw, pitch: 0, hp: 150, maxHp: 150, alive: true,
         kills: 0, deaths: 0, headshots: 0, damage: 0, onGround: true, ai: null, hitFlash: 0, revealT: 0, padCd: 0
@@ -871,6 +952,7 @@ window.RA = window.RA || {};
     e.pvpTarget.x = Number(m.x) || 0; e.pvpTarget.y = Number(m.y) || 0; e.pvpTarget.z = Number(m.z) || 0;
     e.pvpTarget.yaw = Number(m.yaw) || 0; e.pvpTarget.pitch = Number(m.pitch) || 0;
     e.pvpMoving = m.mv ? 1 : 0;
+    if (typeof m.w === 'string' && RA.WEAPONS && RA.WEAPONS[m.w]) e.weapon = m.w; // v6.0 — remote sees the new gun right away
     var hp = clamp(Number(m.hp == null ? 150 : m.hp) || 0, 0, 150);
     e.hp = hp;
     if (m.a === 0 && e.alive) { e.alive = false; e.hp = 0; }
@@ -976,7 +1058,7 @@ window.RA = window.RA || {};
     G.match.score = [myScore, theirScore];
     G.match.over = !!m.over;
     G.state = 'roundend';
-    G.stateTimer = 1.3;
+    G.stateTimer = 5.2; // v6.0 — 5.2s intermission (weapon swap between rounds)
     var iWon = (m.wTeam === myTeam);
     try {
       RA.Core.showBanner(iWon ? 'ROUND WIN' : 'ROUND LOST',
@@ -1093,7 +1175,11 @@ window.RA = window.RA || {};
     if (chip._k === key) return;
     chip._k = key;
     var mode = ctx.teamSize === 1 ? '1v1' : (ctx.teamSize + 'v' + ctx.teamSize);
-    chip.innerHTML = '<span class="ohc-tag">⚔️ PVP ' + mode + ' · R' + (G.match.round || 1) + '</span>' +
+    var anyOwner = false;
+    (ctx.slots || []).forEach(function (sl) { if (sl.badge === 'owner') anyOwner = true; });
+    if (anyOwner) key += '|ow';
+    var ownTag = anyOwner ? '<span class="ohc-owner">👑 OWNER</span>' : '';
+    chip.innerHTML = '<span class="ohc-tag">⚔️ PVP ' + mode + ' · R' + (G.match.round || 1) + '</span>' + ownTag +
       '<b class="ohc-main"><span class="pvp-hud-b">🔵 ' + sB + '</span> : <span class="pvp-hud-r">🔴 ' + sR + '</span></b>' +
       '<span class="ohc-me">🔵' + aliveB + ' · 🔴' + aliveR + ' · ' + ctx.myKills + '킬</span>';
   }
@@ -1281,8 +1367,13 @@ window.RA = window.RA || {};
     h += '<div class="panel on-panel pvp-home">';
     h += '<div class="sec-head"><span>🎮 방 코드 대결</span><em>REALTIME PVP · 1v1 · 2v2 · 3v3</em></div>';
     h += '<p class="on-note">' + esc('친구와 같은 방에 들어가 실시간 3D 배틀! BLUE vs RED · 5선승 · 승리 시 +1 🔑') + '</p>';
+    var tsSel = S.createTeamSize || 1;
+    if (eligibleFor(tsSel).indexOf(S.createMap) < 0) S.createMap = eligibleFor(tsSel)[0] || 'arena';
+    var mNow = RA.MAPS[S.createMap] || RA.MAPS.arena;
     h += '<div class="on-form-grid">';
-    h += '<label class="on-field"><span>맵</span><select id="pvpMap" class="on-select">' + mapOptions(S.createMap) + '</select></label>';
+    h += '<button type="button" class="pvp-map-pick" data-pvp-act="pickmap">' +
+      '<span class="pmp-ic">🗺️</span><span class="pmp-tx"><small>맵 · ' + teamLabel(tsSel) + ' 전용 ' + eligibleFor(tsSel).length + '곳 중 선택</small>' +
+      '<b>' + esc(mNow.name) + '</b><em>' + esc((mNow.biome || '') + ' · ' + RA.mapSizeLabel(S.createMap)) + '</em></span><i>변경 ▸</i></button>';
     h += '</div>';
     h += '<div class="pvp-tsize" role="group" aria-label="팀 인원">';
     [[1, '1v1', '2명'], [2, '2v2', '4명'], [3, '3v3', '6명']].forEach(function (it) {
@@ -1331,6 +1422,7 @@ window.RA = window.RA || {};
             '<span class="pvp-slot-av">' + esc(String(m.name || '?').slice(0, 1)) + '</span>' +
             '<b>' + esc(m.name || '플레이어') + '</b>' +
             (m.id === hostCid ? '<i class="pvp-tag host">👑</i>' : '') +
+            (m.badge === 'owner' ? '<i class="pvp-tag owner">👑 OWNER</i>' : (m.badge === 'sub' ? '<i class="pvp-tag sub">🛡️</i>' : '')) +
             (mine ? '<i class="pvp-tag me">나</i>' : '') +
             '</div>';
         } else {
@@ -1342,6 +1434,31 @@ window.RA = window.RA || {};
     h += '</div>';
     if (cfg.quick) {
       h += '<div class="pvp-quick-note"><span class="live-dot"></span>' + esc('빠른 매칭 성공! 곧 경기가 자동으로 시작됩니다...') + '</div>';
+    } else {
+      // v6.0 — 🗳️ MAP VOTE: every map eligible for this room's party size + live vote % bars
+      var vt = voteTally(cfg);
+      var myVote = S.votes[myCid()] || null;
+      h += '<div class="pvp-vote" id="pvpVote">';
+      h += '<div class="pv-head"><b>🗳️ 맵 투표</b><span>' + esc('다음 판 맵을 고르세요') + ' · ' + esc(teamLabel(cap)) + ' · ' + vt.elig.length + '개 맵</span></div>';
+      h += '<div class="pv-grid">';
+      vt.elig.forEach(function (id) {
+        var mp = RA.MAPS[id] || {}; var n = vt.counts[id] || 0; var pc = vt.pct[id] || 0;
+        var mine = myVote === id, cur = cfg.mapId === id;
+        h += '<button type="button" class="pv-map' + (mine ? ' mine' : '') + (cur ? ' current' : '') + '" data-pvp-act="vote" data-map="' + id + '" aria-pressed="' + (mine ? 'true' : 'false') + '">' +
+          '<span class="pv-fill" style="width:' + pc + '%"></span>' +
+          '<span class="pv-body"><b>' + esc(mp.name || id) + '</b><em>' + esc((mp.biome || '') + ' · ' + RA.mapSizeLabel(id)) + '</em></span>' +
+          '<span class="pv-count"><b>' + pc + '%</b><small>' + n + '표</small></span></button>';
+      });
+      h += '</div>';
+      if (S.mapPicked && S.mapPicked.mapId) {
+        var pm = RA.MAPS[S.mapPicked.mapId] || {};
+        h += '<div class="pv-note picked">🎲 ' + esc('당첨') + ': <b>' + esc(pm.name || S.mapPicked.mapId) + '</b> · ' + (S.mapPicked.pct || 0) + '% ' + esc('확률로 뽑힘!') + '</div>';
+      } else if (myVote) {
+        h += '<div class="pv-note done">✅ ' + esc('투표 완료') + ': <b>' + esc((RA.MAPS[myVote] || {}).name || myVote) + '</b> · ' + esc('다른 맵을 누르면 변경') + '</div>';
+      } else {
+        h += '<div class="pv-note">' + esc('맵을 눌러 투표하세요 · 표 수만큼 % 확률로 추첨!') + '</div>';
+      }
+      h += '</div>';
     }
     h += '<div class="on-room-actions">';
     if (isHost && !cfg.quick) {
@@ -1410,6 +1527,24 @@ window.RA = window.RA || {};
   PvP.onClick = function (el, ev) {
     var act = el.getAttribute('data-pvp-act');
     if (act === 'copycode') { copyText(S.room && S.room.code); return; }
+    if (act === 'pickmap') {
+      var tsP = S.createTeamSize || 1;
+      if (RA.Core && RA.Core.openMapPicker) {
+        RA.Core.openMapPicker({ teamSize: tsP, current: S.createMap, title: teamLabel(tsP) + ' 방 맵 선택', onPick: function (id) { S.createMap = id; sfx('ui'); renderIfVisible(); } });
+      }
+      return;
+    }
+    if (act === 'vote') {
+      var r = S.room; if (!r || !r.channel || r.matchStarted) return;
+      var cfgV = roomCfg(); var mid = el.getAttribute('data-map');
+      if (!mid || eligibleFor(cfgV.teamSize).indexOf(mid) < 0) { toast('이 인원에게는 열리지 않은 맵입니다'); return; }
+      S.votes[myCid()] = mid;
+      if (S.mapPicked) S.mapPicked = null;
+      r.channel.broadcast('map_vote', { t: 'map_vote', cid: myCid(), mapId: mid });
+      sfx('ui'); toast('🗳️ ' + ((RA.MAPS[mid] || {}).name || mid) + ' 투표!');
+      renderIfVisible();
+      return;
+    }
     if (act === 'tsize') { S.createTeamSize = clamp(parseInt(el.getAttribute('data-size'), 10) || 1, 1, 3); sfx('ui'); renderIfVisible(); return; }
     if (act === 'create') { createRoom(); return; }
     if (act === 'join') { joinRoomByCodeFromInput(); return; }
@@ -1496,6 +1631,9 @@ window.RA = window.RA || {};
     S.room.teamAuto = !!isCreator;
     return S.room.code;
   };
+  PvP.roomCode = function () { return S.room ? S.room.code : null; };
+  // v6.0 — re-publish this player's room presence (e.g. right after a 👑 owner login so the 👑 OWNER badge shows)
+  PvP.refreshPresence = function () { try { if (S.room && S.room.channel && S.room.channel.joined) S.room.channel.syncPresence(roomPayload()); } catch (e) {} };
   PvP.debugState = function () {
     G = G || RA.G;
     var ctx = S.matchCtx;

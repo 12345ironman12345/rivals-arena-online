@@ -652,7 +652,7 @@ window.RA = window.RA || {};
     this.time = time || 0;
     var aspect = this.w / this.h;
     var fov = fovDeg * Math.PI / 180;
-    M4.perspective(this.proj, fov, aspect, 0.06, 230);
+    M4.perspective(this.proj, fov, aspect, 0.06, 440); // v6.0 — 1.5~2× bigger maps (Crossroads 104m): far plane 440 avoids clipping
     var cp = Math.cos(pitch), sp = Math.sin(pitch);
     var fx = Math.sin(yaw) * cp, fy = sp, fz = -Math.cos(yaw) * cp;
     M4.lookAt(this.view, ex, ey, ez, ex + fx, ey + fy, ez + fz, 0, 1, 0);

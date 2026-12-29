@@ -180,7 +180,7 @@ window.RA = window.RA || {};
   FPS.unlockedList = function () {
     var C = RA.Core;
     var ids = RA.WEAPON_ORDER.slice();
-    if (C && C.canCheat && C.canCheat() && RA.OP_WEAPON_ORDER) ids = ids.concat(RA.OP_WEAPON_ORDER);
+    if (C && C.opAllowed && C.opAllowed() && RA.OP_WEAPON_ORDER) ids = ids.concat(RA.OP_WEAPON_ORDER);
     var all = ids.filter(function (wid) { return !C || !C.isWeaponUnlocked || C.isWeaponUnlocked(wid); });
     if (!all.length) all = RA.STARTER_WEAPONS.slice();
     return all;
@@ -640,6 +640,7 @@ window.RA = window.RA || {};
     p.grenades = (G.match && G.match.training) ? 99 : ((uw0 && uw0.grenadeCount) ? uw0.grenadeCount : 1);
     p.weapon = (lw && loList.indexOf(lw) >= 0) ? lw : (loList[0] || 'ar');
     if (G.match && G.match.training) p.weapon = loList[0] || 'ar';
+    if (G.save && G.save.loadout && G.save.loadout.primary && loList[0] === G.save.loadout.primary && G.match && G.match.round > 1 && p.weapon !== loList[0]) p.weapon = loList[0]; // v6.0 — intermission swap: new primary opens the next round
     p.pendingBurst = 0; p.dualSide = 0; p.slowT = 0; p.slowMul = 1; p.burn = null;
     RA.Core.questEvent('weapon', p.weapon);
     IN.adsHeld = false;
@@ -2182,6 +2183,10 @@ window.RA = window.RA || {};
     var dark = '#161b24';
     var gunDark = '#202733';
     var gunLt = '#3d4654';
+    // v6.0 — remote gun picks up the live weapon (PvP pos packet w:) — OP weapons glow in their own skin
+    var gunDef = (RA.WEAPONS && RA.WEAPONS[e.weapon || e.botWeapon]) || null;
+    if (gunDef && gunDef.opSkin) { gunDark = gunDef.opSkin.dark || gunDark; gunLt = gunDef.opSkin.glow || gunDef.opSkin.accent || gunLt; }
+    else if (gunDef && (gunDef.beam || gunDef.projectile || gunDef.fxColor)) { gunLt = gunDef.fxColor || gunLt; }
     var S = e.boss ? 2.4 : 1; // v5.0 — MEGA BOSS is 2.4x taller
     if (e.boss) { team = '#6d28d9'; teamLt = '#ffb347'; charcoal = '#1b1424'; charcoalLt = '#33264a'; skin = '#b48cff'; gunDark = '#2a2036'; gunLt = '#ffb347'; }
     var flash = e.hitFlash > 0.35;
@@ -3293,7 +3298,7 @@ window.RA = window.RA || {};
       ctx.font = '700 ' + (H < 500 ? 10 : 11) + 'px "Barlow Condensed", sans-serif';
       ctx.fillStyle = ally ? 'rgba(140,246,255,' + alpha + ')' : 'rgba(255,150,168,' + alpha + ')';
       ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 3;
-      ctx.fillText(e.name, tmpP.x, tmpP.y - 8);
+      ctx.fillText((e.owner ? '👑 OWNER · ' : '') + e.name, tmpP.x, tmpP.y - 8);
       ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(4,8,14,' + (0.65 * alpha) + ')';
       ctx.fillRect(tmpP.x - bw / 2 - 1, tmpP.y - 4, bw + 2, bh + 2);

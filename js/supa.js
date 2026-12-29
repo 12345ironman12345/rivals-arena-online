@@ -349,11 +349,25 @@ window.RA = window.RA || {};
     saveAdminSession(Supa.adminSession);
     syncCheatGate();
     refreshAdminChrome();
+    // v6.0 — owner (👑 최고관리자): re-apply stored OP weapons right away (reload/sync never strips them
+    // while owner); sub-admin/logout drops every OP weapon from the loadout.
+    adminSessionSideEffects();
   }
+  // v6.0 — after any admin session change (login / 30-day restore / logout): put the owner's OP weapons
+  // back into the loadout, refresh cheat/weapon UI, re-publish room presence (👑 OWNER) and chat badges.
+  function adminSessionSideEffects() {
+    try { if (RA.Core && RA.Core.restoreOwnerLoadout) RA.Core.restoreOwnerLoadout(); } catch (e0) {}
+    try { if (RA.Core && RA.Core.authChanged) RA.Core.authChanged(); } catch (e1) {}
+    try { if (RA.Core && !CoreIsOwner() && RA.Core.sanitizeOpAccess) RA.Core.sanitizeOpAccess(); } catch (e1a) {}
+    try { if (RA.PVP && RA.PVP.refreshPresence) RA.PVP.refreshPresence(); } catch (e1b) {}
+    try { if (RA.Chat && RA.Chat.render) RA.Chat.render(); } catch (e1c) {}
+  }
+  function CoreIsOwner() { try { return !!(RA.Core && RA.Core.isOwner && RA.Core.isOwner()); } catch (e) { return false; } }
 
   function clearAdminSession() {
     setAdminSession(null);
     try { if (RA.Core && RA.Core.resetAdminCheats) RA.Core.resetAdminCheats(true); } catch (e) { resetCheatFlags(); }
+    try { if (RA.Core && RA.Core.sanitizeOpAccess) RA.Core.sanitizeOpAccess(); } catch (e2) {}
   }
 
   /* ------------------------------------------------------- admin RPC calls */
@@ -644,6 +658,7 @@ window.RA = window.RA || {};
       for (var i = 0; i < pl.length; i++) h += playerCardHtml(pl[i], owner);
       h += '</div>';
     }
+    h += '<div class="sac-note dim">🔓 전체 무기 해금 — 내 계정은 이 기기에서 57종(일반 48 + 👑 OP 9) 즉시 해금, 다른 플레이어는 무기 해금이 기기 저장이라 전체 무기 값만큼 열쇠(🔑)로 대신 지급됩니다.</div>';
     h += '<button type="button" class="sac-mini wide" id="supaRefreshPlayers">🔄 플레이어 새로고침</button>';
     h += '</div>';
     return h;
@@ -691,6 +706,7 @@ window.RA = window.RA || {};
           '<button type="button" class="sac-pbtn2' + (p.is_banned ? ' green' : '') + '" data-pact="ban" data-id="' + pid + '" data-banned="' + (p.is_banned ? '1' : '0') + '">' + (p.is_banned ? '✅ 차단해제' : '🚫 차단') + '</button>' +
           '<button type="button" class="sac-pbtn2 danger" data-pact="delete" data-id="' + pid + '">🗑️ 삭제</button>' +
           '<button type="button" class="sac-pbtn2 subbtn' + (p.is_subadmin ? ' on' : '') + '" data-pact="sub" data-id="' + pid + '" data-sub="' + (p.is_subadmin ? '1' : '0') + '">' + (p.is_subadmin ? '🛡️ 부관리자 해제' : '🛡️ 부관리자 임명') + '</button>' +
+          '<button type="button" class="sac-pbtn2 unlockall" data-pact="unlockall" data-id="' + pid + '">🔓 전체 무기 해금</button>' +
           '</div>';
       } else {
         h += '<div class="sac-pbtns2">' +
@@ -737,7 +753,8 @@ window.RA = window.RA || {};
       '<input type="range" id="sacSpeed" min="1" max="2.5" step="0.1" value="' + sp + '" aria-label="이동속도 배율"></div>';
     h += '<div class="sac-slider"><div class="sac-sl-top"><span>🦘 점프력 배율</span><b id="sacJumpVal">' + jp.toFixed(1) + '×</b></div>' +
       '<input type="range" id="sacJump" min="1" max="2.5" step="0.1" value="' + jp + '" aria-label="점프력 배율"></div>';
-    h += '<button type="button" class="auth-submit green" id="supaUnlockAll">🔓 내 전체 무기 즉시 해금 (48종)</button>';
+    h += '<button type="button" class="auth-submit green" id="supaUnlockAll">🔓 내 전체 무기 즉시 해금 (57종: 기본 48 + OP 9)</button>';
+    h += '<div class="sac-note dim">👑 OP 무기 9종은 최고관리자 세션에서 항상 자동 해금 · 일반 48종은 이 기기에 즉시 저장됩니다.</div>';
     h += '<div class="sac-self">' +
       '<button type="button" class="sac-pbtn keybtn" id="supaSelfKeys">🔑 나에게 열쇠 +100</button>' +
       '<button type="button" class="sac-pbtn rivabtn" id="supaSelfRiva">💠 나에게 리바 +1000</button>' +
@@ -912,6 +929,36 @@ window.RA = window.RA || {};
           selfSync();
           Supa.rerender();
         } else fail(r, '지급/차감에 실패했습니다');
+      });
+      return;
+    }
+    if (act === 'unlockall') {
+      if (!Supa.isOwner()) { toast('최고관리자만 전체 무기를 해금해 줄 수 있습니다'); sfx('deny'); return; }
+      if (id === Supa.playerId()) {
+        var nu = 0;
+        try { nu = (RA.Core && RA.Core.unlockAllWeapons) ? RA.Core.unlockAllWeapons() : 0; } catch (eU) { nu = 0; }
+        try { if (RA.Core && RA.Core.restoreOwnerLoadout) RA.Core.restoreOwnerLoadout(); } catch (eU2) {}
+        sfx('unlock');
+        toast(nu > 0 ? '🔓 내 전체 무기 ' + nu + '종 해금 완료! (일반 48 + 👑 OP 9 = 57종)' : '🔓 모든 무기가 이미 해금되어 있습니다 (일반 48 + 👑 OP 9 = 57종)');
+        Supa.rerender();
+        return;
+      }
+      // other players: weapon unlocks are device-local, so grant the full catalog key value via the existing RPC
+      var totalKeys = 0;
+      (RA.WEAPON_ORDER || []).forEach(function (wid) {
+        var w = RA.WEAPONS[wid]; if (!w) return;
+        if ((RA.STARTER_WEAPONS || []).indexOf(wid) >= 0) return;
+        if ((w.keyCost || 0) > 0) totalKeys += (RA.Core && RA.Core.priceOf) ? RA.Core.priceOf(w.keyCost) : w.keyCost;
+      });
+      if (totalKeys <= 0) { toast('지급할 열쇠가 없습니다'); return; }
+      btn.disabled = true;
+      Supa.adminAdjust(id, totalKeys, 0).then(function (r) {
+        if (r && r.ok) {
+          patchPlayerRow(id, r);
+          toast('🔓 전체 무기 해금용 🔑 ' + totalKeys + '개를 ' + (r.nickname || '') + '에게 지급했습니다 (무기 해금은 기기 저장)');
+          sfx('unlock');
+          Supa.rerender();
+        } else fail(r, '지급에 실패했습니다');
       });
       return;
     }
@@ -1188,7 +1235,8 @@ window.RA = window.RA || {};
       var n = 0;
       try { n = (RA.Core && RA.Core.unlockAllWeapons) ? RA.Core.unlockAllWeapons() : 0; } catch (e) { n = 0; }
       RA.Sfx.play('unlock');
-      toast(n > 0 ? '🔓 전체 무기 ' + n + '종 즉시 해금 완료! (무기고에서 바로 장착)' : '🔓 모든 무기가 이미 해금되어 있습니다');
+      try { if (RA.Core && RA.Core.restoreOwnerLoadout) RA.Core.restoreOwnerLoadout(); } catch (eU3) {}
+      toast(n > 0 ? '🔓 전체 무기 ' + n + '종 즉시 해금 완료! (기본 48 + 👑 OP 9 = 57종 · 무기고에서 바로 장착)' : '🔓 모든 무기가 이미 해금되어 있습니다 (기본 48 + 👑 OP 9 = 57종)');
     });
 
     var sk = $('supaSelfKeys'); if (sk) sk.addEventListener('click', function () { sfx('ui'); selfGrant(100, 0); });
@@ -1218,6 +1266,7 @@ window.RA = window.RA || {};
         Supa.adminSession = { token: saved.token, role: r.role || saved.role, label: r.label || saved.label || '' };
         syncCheatGate();
         refreshAdminChrome();
+        adminSessionSideEffects(); // v6.0 — 30-day session restore re-applies owner OP loadout & badges
         return Supa.adminSession;
       }
       if (r && r.offline) return null; // offline: keep the saved token for the next load

@@ -294,7 +294,7 @@ window.RA = window.RA || {};
       // or subadmin/admin account), keep any valid OP weapon already equipped in memory.
       // When Auth.canCheat() is false (regular user / guest / logout / demoted) nothing is
       // preserved and every OP weapon is sanitized away as before.
-      if (Auth.canCheat() && s.loadout && typeof s.loadout === 'object') {
+      if (RA.Core && RA.Core.opAllowed && RA.Core.opAllowed() && s.loadout && typeof s.loadout === 'object') {
         ['primary', 'secondary', 'melee', 'utility'].forEach(function (slot) {
           var cur = s.loadout[slot];
           if (typeof cur === 'string' && RA.WEAPONS && RA.WEAPONS[cur] && RA.slotOf(cur) === slot && RA.isOpWeapon && RA.isOpWeapon(cur)) {

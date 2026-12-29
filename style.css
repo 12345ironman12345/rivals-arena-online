@@ -2974,3 +2974,172 @@ body.in-hub #emoteCallout { top: calc(92px + var(--safe-t)); }
 }
 
 .stk-claim em { font-style: normal; margin-left: 4px; font-family: 'Barlow Condensed', 'Pretendard', sans-serif; font-weight: 800; letter-spacing: .3px; }
+
+/* =====================================================================
+   v9.0 — 3D HUB DOCK · SHEETS · MATCH SHEET · EMOTE TOGGLE · SETTINGS
+   ===================================================================== */
+.hub-brand {
+  position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px;
+  border-radius: 12px; background: rgba(255, 255, 255, .92); border: 2.5px solid var(--ink); box-shadow: 0 3px 0 rgba(27, 43, 69, .28);
+  font-family: 'Black Han Sans', 'Do Hyeon', sans-serif; font-size: 14.5px; color: var(--ink); white-space: nowrap;
+}
+.hub-brand em { font-style: normal; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 11px; color: #ffe066; background: var(--ink); padding: 1px 5px; border-radius: 6px; letter-spacing: .6px; }
+
+/* bottom dock — 5 touch-friendly buttons */
+.hub-dock {
+  position: absolute; left: 50%; bottom: calc(8px + var(--safe-b)); transform: translateX(-50%);
+  display: flex; gap: 6px; padding: 5px 6px; border-radius: 18px; pointer-events: auto; z-index: 30;
+  background: rgba(10, 22, 44, .62); border: 2px solid rgba(255, 255, 255, .72);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 4px 16px rgba(0, 0, 0, .35);
+}
+.dock-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-width: 62px; height: 48px; padding: 0 9px; border-radius: 13px;
+  background: linear-gradient(180deg, #ffffff, #e6f3ff); border: 2.5px solid var(--ink); color: var(--ink);
+  font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 11.5px; letter-spacing: .2px;
+  box-shadow: 0 2px 0 rgba(27, 43, 69, .4); touch-action: manipulation;
+}
+.dock-btn:active { transform: translateY(2px); box-shadow: 0 0 0 rgba(0, 0, 0, 0); }
+.dock-btn .dk-ic { font-size: 17px; line-height: 1.05; }
+.dock-btn .dk-tx { line-height: 1.05; white-space: nowrap; }
+
+/* emote toggle + small popup above it */
+.hub-emote-toggle {
+  position: absolute; right: calc(84px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); height: 42px; padding: 0 11px 0 8px;
+  display: inline-flex; align-items: center; gap: 5px; border-radius: 14px; border: 2.5px solid var(--ink);
+  background: linear-gradient(180deg, #ffffff, #e8f4ff); font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 12.5px; color: var(--ink);
+  box-shadow: 0 3px 0 rgba(27, 43, 69, .35); pointer-events: auto; z-index: 31; touch-action: manipulation;
+}
+.hub-emote-toggle .het-ic { font-size: 17px; line-height: 1; }
+.hub-emote-toggle.open { background: linear-gradient(180deg, #ffe866, #ffc72c); box-shadow: 0 3px 0 var(--sun-d); }
+.emote-bar.hub {
+  top: auto; left: auto; right: calc(84px + var(--safe-r)); bottom: calc(62px + var(--safe-b));
+  display: flex; gap: 4px; padding: 4px; border-radius: 14px; z-index: 31; pointer-events: auto;
+  background: rgba(10, 22, 44, .58); border: 2px solid rgba(255, 255, 255, .65);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.emote-bar.hub.hidden { display: none !important; }
+.emote-bar.hub .em-btn { height: 34px; padding: 0 7px; font-size: 11px; border-width: 2px; border-radius: 9px; background: rgba(255, 255, 255, .95); box-shadow: 0 2px 0 rgba(27, 43, 69, .3); }
+.emote-bar.hub .em-btn .em-ic { font-size: 14px; }
+
+/* keep portal prompt & duel button clear of the dock (and above the look/stick zones so they stay tappable) */
+.hub-prompt { bottom: calc(76px + var(--safe-b)); z-index: 29; }
+.hub-duel-btn { bottom: calc(128px + var(--safe-b)); z-index: 29; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .hub-brand { height: 32px; padding: 0 10px; font-size: 12.5px; border-width: 2px; border-radius: 10px; }
+  .hub-brand em { font-size: 9px; }
+  .hub-dock { gap: 5px; padding: 4px 5px; border-radius: 16px; bottom: calc(6px + var(--safe-b)); }
+  .dock-btn { min-width: 57px; height: 44px; padding: 0 7px; font-size: 10.5px; border-width: 2px; border-radius: 11px; }
+  .dock-btn .dk-ic { font-size: 15px; }
+  .hub-emote-toggle { height: 38px; padding: 0 9px 0 7px; font-size: 11.5px; border-width: 2px; border-radius: 12px; right: calc(80px + var(--safe-r)); bottom: calc(10px + var(--safe-b)); }
+  .hub-emote-toggle .het-ic { font-size: 15px; }
+  .emote-bar.hub { bottom: calc(54px + var(--safe-b)); right: calc(80px + var(--safe-r)); }
+  .emote-bar.hub .em-btn { height: 30px; padding: 0 6px; font-size: 10.5px; }
+  .hub-prompt { bottom: calc(70px + var(--safe-b)); }
+  .hub-duel-btn { bottom: calc(122px + var(--safe-b)); }
+}
+
+/* ---- v9.0 sheet host: 2D screens open as modals above the 3D hub ---- */
+.sheet-backdrop {
+  position: fixed; inset: 0; z-index: 39; background: rgba(6, 16, 34, .55);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: fadeIn .16s ease;
+}
+.sheet-host {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 40;
+  width: min(1080px, 96vw); height: min(94vh, 760px); display: flex; flex-direction: column; overflow: hidden;
+  background: linear-gradient(180deg, #4fbaff 0%, #8fd6ff 26%, #d9f3ff 58%, #fff3d4 100%);
+  border: 3px solid var(--ink); border-radius: 22px;
+  box-shadow: 0 12px 0 rgba(27, 43, 69, .35), 0 26px 60px rgba(0, 0, 0, .45); animation: cardIn .2s cubic-bezier(.2, 1.4, .4, 1);
+}
+.sheet-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 10px 6px 14px; background: rgba(255, 255, 255, .95); border-bottom: 3px solid var(--ink);
+}
+.sheet-head-tx { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.sheet-kicker { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 11px; letter-spacing: 2px; color: var(--blue-d); }
+.sheet-head-tx b { font-family: 'Black Han Sans', 'Do Hyeon', sans-serif; font-weight: 400; font-size: 20px; color: var(--ink); white-space: nowrap; }
+.sheet-head-act { display: flex; gap: 6px; align-items: center; }
+.sheet-pill {
+  height: 34px; padding: 0 12px; border-radius: 11px; border: 2.5px solid var(--ink);
+  background: linear-gradient(180deg, #ffffff, #e8f4ff); font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 13px; color: var(--ink);
+  box-shadow: 0 2px 0 rgba(27, 43, 69, .3); white-space: nowrap;
+}
+.sheet-pill.hidden { display: none !important; }
+.sheet-close {
+  width: 38px; height: 34px; border-radius: 11px; border: 2.5px solid var(--ink);
+  background: linear-gradient(180deg, #ffd3d8, #ff8b97); font-size: 15px; font-weight: 800; color: var(--ink);
+  box-shadow: 0 2px 0 rgba(27, 43, 69, .3);
+}
+.sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; position: relative; }
+#sheetBody .screen { position: static; inset: auto; overflow: visible; background: transparent; min-height: 0; z-index: auto; }
+#sheetBody .screen::before { display: none; }
+#sheetBody .screen .lobby-wrap { max-width: none; padding: 10px 14px 22px; }
+#sheetBody #tabbar { display: none !important; }
+body.sheet-open #chatFab { display: none !important; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .sheet-host { width: 96vw; height: 94vh; border-radius: 16px; }
+  .sheet-head { padding: 4px 8px 4px 10px; border-bottom-width: 2.5px; }
+  .sheet-head-tx b { font-size: 16px; }
+  .sheet-kicker { font-size: 9px; letter-spacing: 1.4px; }
+  .sheet-pill { height: 30px; padding: 0 9px; font-size: 11.5px; border-width: 2px; border-radius: 9px; }
+  .sheet-close { width: 34px; height: 30px; font-size: 13px; border-width: 2px; border-radius: 9px; }
+  #sheetBody .screen .lobby-wrap { padding: 6px 10px 16px; }
+}
+
+/* ---- v9.0 match sheet (⚔️ 매치) ---- */
+.match-sheet { z-index: 58; }
+.match-sheet .ms-card {
+  width: 100%; max-width: 620px; max-height: 94%; overflow-y: auto; border-radius: 22px; padding: 14px 14px 14px;
+  background: linear-gradient(180deg, #ffffff, #eef7ff); border: 3px solid var(--ink);
+  box-shadow: 0 10px 0 rgba(27, 43, 69, .35), 0 26px 54px rgba(0, 0, 0, .4); animation: cardIn .22s cubic-bezier(.2, 1.4, .4, 1);
+}
+.match-sheet .ms-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.match-sheet .ms-head h2 { font-family: 'Black Han Sans', 'Do Hyeon', sans-serif; font-weight: 400; font-size: 30px; line-height: 1.05; color: var(--ink); }
+.match-sheet .ms-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ms-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 74px; padding: 6px 4px;
+  border-radius: 15px; border: 2.5px solid var(--ink); background: #fff; color: var(--ink); text-align: center;
+  box-shadow: 0 3px 0 rgba(27, 43, 69, .3); touch-action: manipulation;
+}
+.ms-btn:active { transform: translateY(2px); box-shadow: 0 0 0 rgba(0, 0, 0, 0); }
+.ms-btn .ms-ic { font-size: 21px; line-height: 1.05; }
+.ms-btn b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-weight: 400; font-size: 14px; line-height: 1.15; white-space: nowrap; }
+.ms-btn em { font-style: normal; font-size: 9.5px; font-weight: 700; color: var(--muted); line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ms-btn.ms-quick { background: linear-gradient(180deg, #fff3b0, #ffd84d); }
+.ms-btn.ms-duel { background: linear-gradient(180deg, #ffe1e4, #ffb3ba); }
+.ms-btn.ms-team { background: linear-gradient(180deg, #e0f2ff, #b6dcff); }
+.ms-btn.ms-ffa { background: linear-gradient(180deg, #e6fff0, #b9f2d2); }
+.ms-btn.ms-rooms { background: linear-gradient(180deg, #f1e6ff, #d8c0ff); }
+.ms-btn.ms-train { background: linear-gradient(180deg, #e2fffb, #b6f3ea); }
+.ms-btn.ms-classic { background: linear-gradient(180deg, #ffffff, #e8f1fb); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .match-sheet .ms-card { max-width: 560px; padding: 10px 12px 10px; border-radius: 18px; }
+  .match-sheet .ms-head { margin-bottom: 6px; }
+  .match-sheet .ms-head h2 { font-size: 22px; }
+  .match-sheet .ms-grid { gap: 6px; }
+  .ms-btn { min-height: 58px; padding: 4px 3px; border-width: 2px; border-radius: 12px; }
+  .ms-btn .ms-ic { font-size: 17px; }
+  .ms-btn b { font-size: 12px; }
+  .ms-btn em { font-size: 8.5px; }
+}
+@media (max-width: 560px) {
+  .match-sheet .ms-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---- v9.0 settings: language row + classic menu button ---- */
+.set-langs { display: flex; gap: 6px; flex-wrap: wrap; }
+.set-lang-btn {
+  display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 10px; border-radius: 11px;
+  border: 2.5px solid var(--ink); background: #fff; font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 12.5px; color: var(--ink);
+  box-shadow: 0 2px 0 rgba(27, 43, 69, .28);
+}
+.set-lang-btn.on { background: linear-gradient(180deg, #fff3b0, #ffd84d); }
+.set-lang-btn:active { transform: translateY(2px); box-shadow: none; }
+
+/* ---- v9.0 armory avatar 3D preview ---- */
+#avCanvas { cursor: grab; touch-action: none; }
+.av-stage-hint {
+  position: absolute; right: 8px; bottom: 6px; padding: 2px 7px; border-radius: 8px; background: rgba(10, 22, 44, .62);
+  color: #fff; font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 10px; letter-spacing: .2px; pointer-events: none;
+}

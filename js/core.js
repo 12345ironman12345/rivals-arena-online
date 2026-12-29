@@ -2587,9 +2587,9 @@ window.RA = window.RA || {};
     avPrev.raf = requestAnimationFrame(avPrevLoop);
     var rr = avPrev.r; if (!rr || !rr.isGL()) return;
     var t = (ts || 0) / 1000;
-    if (avPrev.auto && !avPrev.drag && (Date.now() - avPrev.lastDrag > 1400)) avPrev.yaw += 0.011;
+    if (avPrev.auto && !avPrev.drag && (Date.now() - avPrev.lastDrag > 1400)) avPrev.yaw += 0.0065;
     if (!rr.resize()) return;
-    var Y = Math.PI + avPrev.yaw, pitch = -0.08, dist = 3.55, ty = 1.12;
+    var Y = Math.PI + avPrev.yaw, pitch = -0.08, dist = 3.2, ty = 1.06;
     var cp = Math.cos(pitch), sp = Math.sin(pitch);
     var ex = -Math.sin(Y) * cp * dist, ey = ty - sp * dist, ez = Math.cos(Y) * cp * dist;
     try {
@@ -2655,6 +2655,12 @@ window.RA = window.RA || {};
   }
   Core.startAvatarPreview3D = startAvatar3DPreview;
   Core.stopAvatarPreview3D = stopAvatar3DPreview;
+  /* test / helper: aim the turntable (yaw 0 = front, π = back) and optionally pause auto-rotation */
+  Core.setAvatarPreviewYaw = function (yaw, pauseAuto) {
+    avPrev.yaw = +yaw || 0;
+    if (pauseAuto) avPrev.auto = false; else avPrev.auto = true;
+    avPrev.lastDrag = Date.now();
+  };
 
   function renderAvatarShop() {
     var s = G.save;

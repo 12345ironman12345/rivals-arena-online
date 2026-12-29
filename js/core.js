@@ -1095,7 +1095,7 @@ window.RA = window.RA || {};
   // ---- navigation grid & A* ----
   function buildNav(map) {
     if (map._nav) return map._nav;
-    var half = Math.min(map.half, 44); // v5.1 — large maps (crossroads 80×80) keep full bot pathfinding
+    var half = Math.min(map.half, 56); // v6.0 — 1.5~2× bigger maps (Crossroads 104×104, half 52) keep full bot pathfinding
     var N = Math.floor(half * 2);
     var grid = new Uint8Array(N * N);
     var boxes = map.boxes;
@@ -1154,7 +1154,7 @@ window.RA = window.RA || {};
     var gx = g % N, gz = Math.floor(g / N);
     var closed = new Uint8Array(N * N);
     var found = false, guard = 0;
-    while (open.length && guard++ < 4500) {
+    while (open.length && guard++ < 9000) { // v6.0 — raised for 104×104 Crossroads nav grid
       var bi = 0, bf = 1e9;
       for (var oi = 0; oi < open.length; oi++) { var fo = fScore[open[oi]]; if (fo < bf) { bf = fo; bi = oi; } }
       var cur = open.splice(bi, 1)[0];

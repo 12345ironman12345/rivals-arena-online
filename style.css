@@ -2375,3 +2375,64 @@ body.pc-input.in-game.fps-cursor-hide:not(.paused):not(.topdown) label { cursor:
 .np-card.np-urgent { background: linear-gradient(180deg, #ffe4e7, #ff6a76); }
 .np-card.np-urgent .np-kicker { background: #5b0b14; color: #ffd0d6; }
 .np-card.np-urgent .np-text { color: #3d0509; }
+
+/* =====================================================================
+   RIVALS ARENA v5.1 — REAL-TIME PVP (room code · quick match · 1v1/2v2/3v3)
+   ===================================================================== */
+.pvp-notice { margin: 0 0 10px; padding: 10px 12px; border-radius: 14px; border: 2.5px solid #e2574c; background: #fff0f1; color: #8b1f1a; font-size: 12.5px; font-weight: 800; line-height: 1.4; }
+.pvp-tsize { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 2px; }
+.pvp-tsize-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 54px; border-radius: 13px; border: 2.5px solid var(--ink); background: #fff; color: var(--ink); box-shadow: 0 3px 0 rgba(27, 43, 69, .22); cursor: pointer; }
+.pvp-tsize-btn b { font-family: 'Barlow Condensed', 'Do Hyeon', sans-serif; font-size: 20px; letter-spacing: .5px; line-height: 1; }
+.pvp-tsize-btn small { font-size: 10.5px; font-weight: 800; color: var(--muted); }
+.pvp-tsize-btn.on { background: linear-gradient(180deg, #ffe866, #ffc72c); box-shadow: 0 3px 0 var(--sun-d); }
+.pvp-big { min-height: 56px; font-size: 17px; }
+.pvp-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.pvp-team { border-radius: 14px; padding: 7px 6px 6px; border: 2.5px solid rgba(27, 43, 69, .25); min-width: 0; }
+.pvp-team.blue { background: linear-gradient(180deg, #eaf4ff, #d6e8ff); border-color: #2f8bff; }
+.pvp-team.red { background: linear-gradient(180deg, #fff0f2, #ffe0e4); border-color: #ff4655; }
+.pvp-team-head { display: flex; align-items: center; gap: 5px; padding: 0 2px 5px; }
+.pvp-team-head b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-weight: 400; font-size: 14px; color: var(--ink); }
+.pvp-team-head em { margin-left: auto; font-style: normal; font-size: 11px; font-weight: 800; color: var(--muted); }
+.pvp-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.pvp-team.blue .pvp-dot { background: #2f8bff; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px rgba(47, 139, 255, .35); }
+.pvp-team.red .pvp-dot { background: #ff4655; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px rgba(255, 70, 85, .35); }
+.pvp-slot { display: flex; align-items: center; gap: 5px; min-height: 40px; padding: 4px 5px; border-radius: 10px; margin-top: 4px; min-width: 0; }
+.pvp-slot.filled { background: #fff; border: 2px solid rgba(27, 43, 69, .22); }
+.pvp-slot.filled b { font-size: 12.5px; font-weight: 800; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
+.pvp-slot.filled.is-me { cursor: pointer; box-shadow: 0 0 0 2px #ffc72c; }
+.pvp-slot.filled.is-host { border-color: var(--ink); }
+.pvp-slot.empty { border: 2px dashed rgba(27, 43, 69, .28); background: rgba(255, 255, 255, .55); }
+.pvp-slot.empty b { font-size: 11.5px; font-weight: 700; color: var(--dim); }
+.pvp-slot-av { width: 26px; height: 26px; flex: none; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #e9f2fb; border: 2px solid var(--ink); font-family: 'Black Han Sans', 'Do Hyeon', sans-serif; font-size: 12px; color: var(--ink); }
+.pvp-team.blue .pvp-slot.filled .pvp-slot-av { background: linear-gradient(180deg, #8cc8ff, #2f8bff); color: #fff; }
+.pvp-team.red .pvp-slot.filled .pvp-slot-av { background: linear-gradient(180deg, #ff9aa6, #ff4655); color: #fff; }
+.pvp-tag { font-style: normal; font-size: 10px; font-weight: 800; padding: 1px 4px; border-radius: 6px; flex: none; }
+.pvp-tag.me { background: #ffe066; color: var(--ink); }
+.pvp-tag.host { background: #fff; color: #b07a00; }
+.pvp-quick-note { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 9px 10px; border-radius: 12px; background: #fff7cd; border: 2px solid var(--ink); font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.pvp-search { display: flex; align-items: center; gap: 7px; padding: 12px 12px; border-radius: 14px; background: #eef7ff; border: 2.5px solid var(--ink); font-weight: 800; color: var(--ink); }
+.pvp-search b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-weight: 400; font-size: 16px; }
+.pvp-search-t { margin-left: auto; font-style: normal; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 18px; color: var(--blue-d); }
+.pvp-queue-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pvp-q-chip { padding: 5px 9px; border-radius: 10px; background: #fff; border: 2px solid rgba(27, 43, 69, .22); font-size: 12px; font-weight: 800; color: var(--ink); }
+.pvp-q-chip.is-me { background: linear-gradient(180deg, #fff3b0, #ffd84d); border-color: var(--ink); }
+.pvp-q-chip em { font-style: normal; font-size: 10px; background: var(--ink); color: #ffe066; border-radius: 5px; padding: 0 4px; margin-left: 3px; }
+.pvp-practice { margin-top: 10px; padding-top: 8px; border-top: 2px dashed rgba(27, 43, 69, .18); }
+.on-btn[disabled] { opacity: .45; pointer-events: none; }
+.pvp-hud-b { color: #6ce0ff; }
+.pvp-hud-r { color: #ff8a96; }
+
+/* 4 online tabs: 2×2 grid on phones (zero horizontal overflow in all 4 languages) */
+@media (max-width: 759px) {
+  .online-seg { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .online-seg button { font-size: 12.5px; height: 42px; }
+}
+@media (min-width: 760px) and (max-width: 920px) { .online-seg button { font-size: 12px; } }
+
+/* Japanese polish — keep 「1対1 デュエル」 clear of the top-right corner fold on the mode card */
+html[data-lang="ja"] .mode-card { padding-right: 28px; }
+html[data-lang="ja"] .mode-card b { font-size: 14px; letter-spacing: -.3px; line-height: 1.15; }
+@media (max-width: 759px) {
+  html[data-lang="ja"] .mode-card { padding: 6px 26px 6px 36px; }
+  html[data-lang="ja"] .mode-card b { font-size: 12.5px; }
+}

@@ -7,6 +7,7 @@
 <meta name="description" content="RIVALS ARENA — 3D Online: 브라우저에서 바로 즐기는 무료 3D 아케이드 슈터. 48종 무기 · 20개 아레나 · 6가지 모드(1대1 듀얼, 3대3 팀전, 개인전 FFA, 메가 보스전, 탑뷰, 훈련장) · 전 세계 실시간 랭킹. 한국어·English·日本語·中文 지원. Free browser 3D arcade shooter with 48 weapons, 20 arenas and a global leaderboard.">
 <meta name="keywords" content="RIVALS ARENA, 3D Online, 3D 슈터, 브라우저 게임, 무료 FPS, 아케이드 슈터, 온라인 랭킹, 1대1 듀얼, 팀전, free browser shooter, 3D shooter, online leaderboard, ブラウザゲーム, オンライン対戦, 3D射击游戏">
 <meta name="robots" content="index, follow">
+<meta name="google-site-verification" content="1CEQTUhaSyp2SE51tV-OSHeLmGr-6vYHDEB87BY6s3o" />
 <meta name="author" content="RIVALS ARENA">
 <link rel="canonical" href="https://12345ironman12345.github.io/rivals-arena-online/">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -172,6 +173,7 @@
     <symbol id="tm-mall" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 10h16M12 5v16M8 15h2M14 15h2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7.5" r="1.2"/></symbol>
     <symbol id="tm-dojo" viewBox="0 0 24 24"><path d="M3 5c6 2 12 2 18 0v3.4c-6 2-12 2-18 0z"/><rect x="5" y="10" width="2.6" height="11"/><rect x="16.4" y="10" width="2.6" height="11"/><rect x="4.4" y="12.5" width="15.2" height="2"/></symbol>
     <symbol id="tm-orbital" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.2"/><ellipse cx="12" cy="12" rx="10" ry="3.4" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(-20 12 12)"/><circle cx="12" cy="12" r="1.8"/></symbol>
+    <symbol id="tm-crossroads" viewBox="0 0 24 24"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" fill="none" stroke="currentColor" stroke-width="2"/><rect x="10.4" y="10.4" width="3.2" height="3.2" fill="currentColor"/></symbol>
   </defs>
 </svg>
 
@@ -527,6 +529,7 @@
         <button type="button" data-on-tab="ranking" class="active">🏆 랭킹</button>
         <button type="button" data-on-tab="challenges">⚔️ 1대1 도전장</button>
         <button type="button" data-on-tab="rooms">🎮 방 코드 대결</button>
+        <button type="button" data-on-tab="quick">⚡ 빠른 매칭</button>
       </div>
       <div id="onlineBody"></div>
       <footer class="lobby-foot">🌐 Supabase 온라인 연결됨 · 실시간 전 세계 랭킹 · 닉네임만 정하면 자동 동기화 · 보상은 열쇠(🔑)만 지급</footer>
@@ -597,6 +600,7 @@
 <script src="js/auth.js"></script>
 <script src="js/core.js"></script>
 <script src="js/online.js"></script>
+<script src="js/pvp.js"></script>
 <script src="js/i18n.js"></script>
 </body>
 </html>

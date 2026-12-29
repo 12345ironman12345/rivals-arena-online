@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, maximum-scale=1">
+<meta name="theme-color" content="#69c9ff">
+<meta name="description" content="RIVALS ARENA — 3D 아케이드 슈터. 1대1 듀얼, 3대3 팀전, 개인전 FFA, 메가 보스전, 탑뷰 아레나, 사격 훈련장을 갖춘 20개 아레나 · 48종 무기 · 스킨 상자 언박싱.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="RIVALS ARENA 3D Online">
+<meta property="og:title" content="RIVALS ARENA — 3D Online">
+<meta property="og:description" content="20개 아레나, 48종 무기, 블록 아바타와 스킨 상자 언박싱 — 브라이트 아케이드 3D 슈터.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<title>RIVALS ARENA — 3D Online</title>
+<script>window.__ONLINE_MODE__='static';</script>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%231b2b45'/%3E%3Cpath d='M20 4l13.8 8v16L20 36 6.2 28V12z' fill='none' stroke='%23ffd23f' stroke-width='2.6'/%3E%3Ccircle cx='20' cy='20' r='6' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3Ccircle cx='20' cy='20' r='2.2' fill='%23ff4655'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- ===================== SVG SPRITE ===================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-ar" viewBox="0 0 64 24"><path d="M1 9h12l3-2h9v2h13v-2h8v2h5v-2h4v5h-4v2h-7l-2 7h-7l2-7H27l-2 4h-9l2-4H1z"/><rect x="32" y="4" width="9" height="2"/></symbol>
+    <symbol id="i-sniper" viewBox="0 0 64 24"><path d="M1 10h11l4-2h15V6h13v2h6V7h9v2h4v3h-13v2H36l-3 7h-6l3-7H17l-3 3h-8l3-3H1z"/><rect x="31" y="3" width="14" height="2"/><rect x="39" y="5" width="2" height="1"/></symbol>
+    <symbol id="i-shotgun" viewBox="0 0 64 24"><path d="M1 9h12l4-2h26v2h19v4h-9v1H40l-2 7h-8l2-7H21l-3 4h-9l3-4H1z"/><rect x="42" y="12" width="12" height="3"/></symbol>
+    <symbol id="i-katana" viewBox="0 0 64 24"><path d="M6 17C20 16 38 11 61 3l-1 4C39 15 22 20 10 21z"/><rect x="1" y="17" width="11" height="4" rx="1"/><rect x="12" y="13" width="3" height="9" rx="1"/></symbol>
+    <symbol id="i-grenade" viewBox="0 0 64 24"><rect x="24" y="7" width="16" height="14" rx="5"/><rect x="28" y="3" width="8" height="4" rx="1"/><path d="M36 4h11v2h-4v4h-3V6h-4z"/></symbol>
+    <symbol id="i-knife" viewBox="0 0 64 24"><rect x="1" y="9" width="22" height="6" rx="2"/><rect x="23" y="6" width="3" height="12" rx="1"/><path d="M26 8h18l0-2 18 6-18 6 0-2H26z"/></symbol>
+    <symbol id="i-smg" viewBox="0 0 64 24"><path d="M2 8h10l2-2h20v2h18v3h-6v2h-8l-2 8h-7l2-8h-7l-2 5h-6l2-5H2z"/><rect x="14" y="3" width="8" height="2"/><rect x="30" y="12" width="12" height="2"/></symbol>
+    <symbol id="i-revolver" viewBox="0 0 64 24"><path d="M2 9h14l4-3h14l8 3h22v4H48l-2 2h-5l-4 8h-9l2-8H15l-2 4H7l2-4H2z"/><rect x="20" y="4" width="4" height="3"/><rect x="58" y="8" width="3" height="2"/></symbol>
+    <symbol id="i-minigun" viewBox="0 0 64 24"><rect x="2" y="7" width="24" height="10" rx="2"/><rect x="26" y="4" width="6" height="16" rx="1"/><rect x="32" y="6" width="30" height="2.4"/><rect x="32" y="10.8" width="30" height="2.4"/><rect x="32" y="15.6" width="30" height="2.4"/><rect x="6" y="17" width="14" height="5" rx="2"/><rect x="10" y="3" width="10" height="3" rx="1"/></symbol>
+    <symbol id="i-bow" viewBox="0 0 64 24"><path d="M18 2c14 4 14 16 0 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M18 2v20" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 12h42" fill="none" stroke="currentColor" stroke-width="2"/><path d="M48 7l9 5-9 5v-3h-6v-4h6z"/><path d="M8 9l4 3-4 3z"/></symbol>
+    <symbol id="i-rpg" viewBox="0 0 64 24"><rect x="8" y="8" width="40" height="7" rx="2"/><path d="M48 6l14 6-14 6z"/><rect x="4" y="7" width="5" height="9" rx="1"/><rect x="20" y="4" width="8" height="4" rx="1"/><rect x="24" y="15" width="5" height="7" rx="1"/></symbol>
+    <symbol id="i-railgun" viewBox="0 0 64 24"><path d="M2 8h20l4-2h10v2h24v3H36v2h24v3H36v2H26l-4-2H2z"/><rect x="30" y="3" width="3" height="18" rx="1"/><rect x="42" y="5" width="2" height="14"/><rect x="52" y="5" width="2" height="14"/><rect x="58" y="10" width="5" height="4" rx="1"/></symbol>
+    <symbol id="i-pistol" viewBox="0 0 64 24"><path d="M8 6h30l4 3h14v6H40l-3 2h-6l-3 7h-9l2-7H8z"/><rect x="12" y="4" width="22" height="2" rx="1"/></symbol>
+    <symbol id="i-burst" viewBox="0 0 64 24"><path d="M2 9h10l3-2h14v2h16v4H45v2H33l-2 7h-7l2-7H18l-2 4h-8l2-4H2z"/><circle cx="20" cy="4" r="1.8"/><circle cx="27" cy="4" r="1.8"/><circle cx="34" cy="4" r="1.8"/></symbol>
+    <symbol id="i-deagle" viewBox="0 0 64 24"><path d="M4 6h36l6 3h16v7H40l-3 2h-7l-3 7h-10l2-7H4z"/><rect x="8" y="4" width="26" height="2" rx="1"/><rect x="46" y="9" width="10" height="2"/></symbol>
+    <symbol id="i-crossbow" viewBox="0 0 64 24"><path d="M4 11h50v3H4z"/><path d="M24 2c10 3 18 7 26 10-8 3-16 7-26 10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M24 2v20" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M12 7l8 5-8 5z"/></symbol>
+    <symbol id="i-flare" viewBox="0 0 64 24"><rect x="8" y="8" width="34" height="8" rx="2"/><path d="M42 6h10l6 6-6 6H42z"/><circle cx="57" cy="12" r="3.2"/><circle cx="63" cy="6" r="1.4"/><circle cx="63" cy="18" r="1.4"/></symbol>
+    <symbol id="i-freeze" viewBox="0 0 64 24"><path d="M4 9h24l4-2h18v4H32v2H18l-2 6h-8l2-6H4z"/><path d="M52 2v20M44 6l16 12M60 6L44 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 64 24"><rect x="2" y="10" width="30" height="4" rx="1.5"/><rect x="30" y="3" width="16" height="18" rx="2"/><rect x="46" y="6" width="7" height="12" rx="1.5"/></symbol>
+    <symbol id="i-plasma" viewBox="0 0 64 24"><path d="M2 9h16l4-2h20v2h18v6H42v2H22l-4-2H2z"/><circle cx="26" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="37" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="12" y="4" width="10" height="2" rx="1"/></symbol>
+    <symbol id="i-dual" viewBox="0 0 64 24"><path d="M2 7h15l3 2h9v4h-8l-2 2h-4l-2 5h-6l1-5H2z"/><path d="M62 7H47l-3 2h-9v4h8l2 2h4l2 5h6l-1-5h9z"/></symbol>
+    <symbol id="i-db" viewBox="0 0 64 24"><rect x="4" y="5" width="42" height="5" rx="2"/><rect x="4" y="12" width="42" height="5" rx="2"/><rect x="46" y="5" width="14" height="5" rx="1"/><rect x="46" y="12" width="14" height="5" rx="1"/><path d="M6 18l14 4h8l-4-6z"/></symbol>
+    <symbol id="i-auto_shot" viewBox="0 0 64 24"><path d="M3 8h12l3-2h16v2h24v4H46v2H33l-2 7h-8l2-7H14l-2 4H4z"/><circle cx="25" cy="15" r="6" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
+    <symbol id="i-lmg" viewBox="0 0 64 24"><path d="M2 8h14l3-2h22v2h20v5H41v2H25l-2 6h-8l2-6H2z"/><path d="M52 17l6 7M46 17l-4 8" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/><rect x="18" y="4" width="12" height="2" rx="1"/></symbol>
+    <symbol id="i-sniper_auto" viewBox="0 0 64 24"><path d="M2 9h12l4-2h20v2h22v4H40v2H24l-2 7h-7l2-7H2z"/><rect x="22" y="2" width="22" height="4" rx="1.5"/><rect x="31" y="0.5" width="4" height="2"/></symbol>
+    <symbol id="i-axe" viewBox="0 0 64 24"><rect x="2" y="10" width="36" height="4" rx="1.5"/><path d="M34 3h14l10 6v6l-10 6H34z"/><path d="M50 3l4 3v12l-4 3z" opacity=".6"/></symbol>
+    <symbol id="i-flamethrower" viewBox="0 0 64 24"><rect x="4" y="8" width="18" height="10" rx="4"/><path d="M22 11h22v4H22z"/><path d="M44 12c5-7 12-5 16 0-4 5-11 7-16 0z"/><path d="M52 9c2-3 5-3 7 0" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-laser" viewBox="0 0 64 24"><path d="M4 8h22l4-2h12v4H30v4H4z"/><rect x="42" y="10" width="22" height="3" rx="1.5"/><rect x="46" y="7" width="4" height="9" rx="1"/></symbol>
+    <symbol id="i-silenced" viewBox="0 0 64 24"><path d="M2 8h10l3-2h12v2h28v5H27v2h-6l-3 7h-8l2-7H2z"/><rect x="30" y="7" width="20" height="2" rx="1"/></symbol>
+    <symbol id="i-tac_ar" viewBox="0 0 64 24"><path d="M2 9h10l3-2h16v2h18v4H47v2H32l-2 7h-7l2-7H17l-3 4H6l3-4H2z"/><rect x="14" y="3" width="26" height="2" rx="1"/><rect x="40" y="14" width="12" height="2.4" rx="1"/></symbol>
+    <symbol id="i-ak" viewBox="0 0 64 24"><path d="M2 8h12l3-2h18v2h22v4H39v2H28l-3 8H16l4-8H2z"/><path d="M22 15c0 6 2 9 6 9" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-p90" viewBox="0 0 64 24"><path d="M2 8h46l6 2h8v5H44l-4 5H30l2-5H16l-2 5H6l2-5H2z"/><rect x="14" y="4" width="24" height="2" rx="1"/></symbol>
+    <symbol id="i-ump" viewBox="0 0 64 24"><path d="M4 9h12l3-2h16v2h16v4H44l-2 2h-6l-3 8h-8l2-8H10z"/><rect x="26" y="13" width="8" height="9" rx="1"/></symbol>
+    <symbol id="i-pump" viewBox="0 0 64 24"><path d="M2 9h14l3-2h14v2h29v4H46v2H29l-2 7h-7l2-7H2z"/><rect x="22" y="14" width="18" height="4" rx="1"/></symbol>
+    <symbol id="i-sawed" viewBox="0 0 64 24"><path d="M8 8h14l4-2h14v2h22v5H44v2H28l-2 7h-9l2-7H8z"/><path d="M8 17l12 4h8l-3-6z"/></symbol>
+    <symbol id="i-rail_pistol" viewBox="0 0 64 24"><path d="M6 8h30l4-2h14v2h4v4H44v4H28l-3 6h-9l2-6H6z"/><rect x="26" y="3" width="3" height="18" rx="1"/><rect x="36" y="4" width="2" height="16"/></symbol>
+    <symbol id="i-ice_staff" viewBox="0 0 64 24"><rect x="2" y="10" width="42" height="4" rx="2"/><path d="M46 12l6-8 6 8-6 8z"/><path d="M42 12l4-4M42 12l4 4M58 12l-4-4M58 12l-4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-plasma_rpg" viewBox="0 0 64 24"><rect x="4" y="9" width="38" height="8" rx="3"/><path d="M42 5l16 7-16 7z"/><circle cx="55" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-shuriken" viewBox="0 0 64 24"><path d="M32 1l4.5 7.5L46 12l-9.5 3.5L32 23l-4.5-7.5L18 12l9.5-3.5z"/><circle cx="32" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-baseball" viewBox="0 0 64 24"><path d="M3 20L42 4l5 4L9 23z"/><rect x="38" y="3" width="8" height="5" rx="2"/><circle cx="54" cy="12" r="6"/><path d="M50 8c2 2 2 6 0 8" fill="none" stroke="currentColor" stroke-width="1.2"/></symbol>
+    <symbol id="i-carbine" viewBox="0 0 64 24"><rect x="4" y="9" width="26" height="6" rx="2"/><path d="M30 9h13v3H30z"/><path d="M43 10h17v3H43z"/><path d="M14 15l-2 8h5l3-8z"/><rect x="20" y="5" width="10" height="2.4" rx="1"/><rect x="12" y="10" width="3" height="4" rx="1"/></symbol>
+    <symbol id="i-scout" viewBox="0 0 64 24"><rect x="2" y="10.5" width="34" height="4" rx="1.5"/><rect x="36" y="11" width="25" height="2.6" rx="1"/><rect x="14" y="5.6" width="20" height="3.2" rx="1.4"/><path d="M22 15l-3 8h5l3-8z"/><rect x="52" y="9.4" width="3" height="5.6" rx="1"/></symbol>
+    <symbol id="i-vector" viewBox="0 0 64 24"><rect x="8" y="7" width="28" height="9" rx="2"/><rect x="36" y="10" width="22" height="3" rx="1"/><rect x="16" y="16" width="5" height="7" rx="1"/><rect x="26" y="16" width="4" height="9" rx="1"/><rect x="12" y="4.4" width="16" height="2.4" rx="1"/></symbol>
+    <symbol id="i-striker" viewBox="0 0 64 24"><rect x="2" y="8" width="30" height="7" rx="2"/><circle cx="22" cy="17" r="5"/><rect x="32" y="9.5" width="29" height="3.6" rx="1.5"/><path d="M12 15l-2 8h5l2-8z"/></symbol>
+    <symbol id="i-hunting" viewBox="0 0 64 24"><path d="M2 11h38l2-2h20v2H44v2H14l-4 8H4l4-8H2z"/><rect x="20" y="5" width="16" height="3" rx="1"/><circle cx="36" cy="6.5" r="2.4"/><rect x="44" y="8.6" width="3" height="6.8" rx="1"/></symbol>
+    <symbol id="i-machete" viewBox="0 0 64 24"><rect x="3" y="14" width="13" height="6" rx="2"/><path d="M15 12c14-8 30-10 46-8l-2 5c-14-1-28 1-43 8z"/><rect x="14" y="9" width="3" height="14" rx="1"/></symbol>
+    <symbol id="i-tesla" viewBox="0 0 64 24"><rect x="3" y="12" width="18" height="8" rx="2"/><rect x="10" y="6" width="5" height="7" rx="1"/><circle cx="12.5" cy="5" r="3.2"/><path d="M22 15l9-4-3 6 9-4-5 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="47" cy="13" r="4.6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="47" cy="13" r="1.6"/></symbol>
+    <symbol id="i-gl" viewBox="0 0 64 24"><rect x="4" y="8" width="30" height="10" rx="4"/><rect x="34" y="9" width="20" height="8" rx="3"/><rect x="14" y="17" width="6" height="6" rx="2"/><circle cx="58" cy="13" r="5"/></symbol>
+    <symbol id="i-op_railgun" viewBox="0 0 64 24"><path d="M2 9h16l4-2h8v2h30v2H30v4H16l-4 2H2z"/><rect x="26" y="4" width="3" height="16" rx="1"/><rect x="40" y="5" width="2" height="14"/><path d="M50 12h12l-2-5 5 5-5 5 2-5z"/></symbol>
+    <symbol id="i-op_mega_launcher" viewBox="0 0 64 24"><rect x="6" y="7" width="38" height="10" rx="4"/><path d="M44 4l18 8-18 8z"/><circle cx="53" cy="12" r="4"/><rect x="12" y="17" width="8" height="6" rx="2"/><path d="M26 3l6 3-4 3z"/></symbol>
+    <symbol id="i-op_gold_minigun" viewBox="0 0 64 24"><rect x="2" y="6" width="22" height="12" rx="3"/><rect x="24" y="3" width="5" height="18" rx="1"/><rect x="30" y="5.5" width="32" height="3"/><rect x="30" y="10.5" width="32" height="3"/><rect x="30" y="15.5" width="32" height="3"/><circle cx="13" cy="12" r="3"/><path d="M8 21h12l-2 3H10z"/></symbol>
+    <symbol id="i-op_lightsaber" viewBox="0 0 64 24"><rect x="1" y="9" width="14" height="6" rx="2"/><rect x="15" y="7" width="4" height="10" rx="1"/><rect x="19" y="10.4" width="44" height="3.2" rx="1.6"/><path d="M19 12h44" stroke="#fff" stroke-width="1" opacity=".7"/></symbol>
+    <symbol id="i-op_blackhole_grenade" viewBox="0 0 64 24"><circle cx="32" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="32" cy="12" r="2.2"/><path d="M13 12c5-7 13-8 19-7M51 12c-5 7-13 8-19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="32" cy="3.5" r="1.6"/><rect x="29" y="0.5" width="6" height="3" rx="1"/></symbol>
+    <symbol id="i-op_plasma_pistol" viewBox="0 0 64 24"><path d="M8 6h30l4 3h14v6H42l-3 2h-6l-3 7h-10l2-7H8z"/><circle cx="40" cy="12" r="3" fill="none" stroke="#fff" stroke-width="1.2"/><rect x="12" y="3.5" width="22" height="2" rx="1"/><path d="M52 7l6 5-6 5z"/></symbol>
+    <symbol id="i-op_annihilator" viewBox="0 0 64 24"><circle cx="32" cy="12" r="3"/><path d="M32 3.5a8.5 8.5 0 016.9 13.5M25.1 17A8.5 8.5 0 0132 3.5M32 20.5a8.5 8.5 0 01-6.9-13.5M38.9 7A8.5 8.5 0 0132 20.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="14" cy="12" r="2"/><circle cx="50" cy="12" r="2"/><circle cx="32" cy="1.5" r="1.5"/><circle cx="32" cy="22.5" r="1.5"/></symbol>
+    <symbol id="i-op_orbital_laser" viewBox="0 0 64 24"><circle cx="14" cy="13" r="6"/><rect x="5" y="3" width="18" height="3" rx="1"/><rect x="5" y="20" width="18" height="3" rx="1"/><path d="M22 10l40-6-2 7-38 3z"/><circle cx="52" cy="4" r="1.6"/><circle cx="58" cy="19" r="1.4"/></symbol>
+    <symbol id="i-op_star_blaster" viewBox="0 0 64 24"><path d="M4 8h24l4 3h8v6H32l-3 2h-6l-4 7h-9l3-7H4z"/><path d="M46 2l2.4 5 5.6.6-4.2 3.8 1.2 5.6-5-3-5 3 1.2-5.6-4.2-3.8 5.6-.6z"/></symbol>
+    <symbol id="i-pickles" viewBox="0 0 24 24"><path d="M12 1.8l8.2 4.7v11L12 22.2l-8.2-4.7v-11z" fill="currentColor" opacity=".22"/><path d="M12 1.8l8.2 4.7v11L12 22.2l-8.2-4.7v-11z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 6.4l3.9 2.2v4.8L12 15.6l-3.9-2.2V8.6z" fill="currentColor"/><path d="M12 1.8v4.6M20.2 6.5l-4.3 2.4M3.8 6.5l4.3 2.4M12 15.6v6.6M8.1 13.4l-4.2 2.5M15.9 13.4l4.2 2.5" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".55"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path d="M14.5 3a6.5 6.5 0 1 0 6 9h1.5v3h-2.2v2.6h-3V15h-2.3A6.5 6.5 0 0 0 14.5 3zm0 3.1a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8z"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M2.6 7.2l5 4.4L12 4.4l4.4 7.2 5-4.4-2.1 11.2H4.7z"/><path d="M5.2 20.2h13.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-quest" viewBox="0 0 24 24"><path d="M6 2.5h12a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 19V5A2.5 2.5 0 0 1 6 2.5zm2 4h8v2H8zm0 4h8v2H8zm0 4h5v2H8z"/></symbol>
+    <symbol id="t-fire" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1" fill="currentColor"/><path d="M12 1.6v5.4M12 17v5.4M1.6 12h5.4M17 12h5.4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M4.7 4.7 7.9 7.9M19.3 4.7 16.1 7.9M4.7 19.3 7.9 16.1M19.3 19.3 16.1 16.1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="t-ads" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.2v5.6M12 16.2v5.6M2.2 12h5.6M16.2 12h5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+    <symbol id="t-jump" viewBox="0 0 24 24"><path d="M5 12.2 12 5.2l7 7M5 18.8 12 11.8l7 7" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="t-dash" viewBox="0 0 24 24"><path d="M8 5.4 14.8 12 8 18.6M14.6 5.4 21.4 12l-6.8 6.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.8 9h4.2M1.2 15h4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".8"/></symbol>
+    <symbol id="t-slide" viewBox="0 0 24 24"><path d="M5.4 5.4 17 17M17 17h-7.4M17 17V9.6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.4 21h17.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="t-reload" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="t-evade" viewBox="0 0 24 24"><path d="M8 6 3 12l5 6M16 6l5 6-5 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="t-eye" viewBox="0 0 24 24"><path d="M2 12c3.2-5.2 8-7.4 10-7.4S18.8 6.8 22 12c-3.2 5.2-8 7.4-10 7.4S5.2 17.2 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm9 4l-2.1-.6-.5-1.3 1.2-1.8-1.4-1.4-1.8 1.2-1.3-.5L14.5 5h-5l-.6 2.6-1.3.5-1.8-1.2-1.4 1.4 1.2 1.8-.5 1.3L3 12l.6 2.1 1.3.5-1.2 1.8 1.4 1.4 1.8-1.2 1.3.5.6 2.9h5l.6-2.9 1.3-.5 1.8 1.2 1.4-1.4-1.2-1.8.5-1.3L21 13z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5L12 4l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 8l2-4h12l2 4v2a3 3 0 01-2 2.8V20H6v-7.2A3 3 0 014 10z"/><path d="M4 8h16" stroke="#2a3b55" stroke-width="1.5"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.6"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 018 0v3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 11h12l-4.5-4.5L13 5l7 7-7 7-1.5-1.5L16 13H4z"/></symbol>
+    <symbol id="m-duel" viewBox="0 0 28 28"><circle cx="14" cy="14" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="14" cy="14" r="2.2"/><path d="M14 2v6M14 20v6M2 14h6M20 14h6" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="m-team" viewBox="0 0 28 28"><circle cx="14" cy="7" r="3.2"/><circle cx="5.5" cy="10" r="2.6"/><circle cx="22.5" cy="10" r="2.6"/><path d="M8.5 24v-6.5c0-2.5 2-4.5 5.5-4.5s5.5 2 5.5 4.5V24z"/><path d="M1 23v-5c0-1.8 1.4-3.2 4-3.4v3.2A3 3 0 004 20v3zM27 23v-5c0-1.8-1.4-3.2-4-3.4v3.2A3 3 0 0124 20v3z"/></symbol>
+    <symbol id="m-top" viewBox="0 0 28 28"><rect x="3" y="3" width="9" height="9" rx="1.5"/><rect x="16" y="3" width="9" height="9" rx="1.5" opacity=".55"/><rect x="3" y="16" width="9" height="9" rx="1.5" opacity=".55"/><path d="M20.5 15l4 4.5h-3v5h-2v-5h-3z"/></symbol>
+    <symbol id="m-train" viewBox="0 0 28 28"><circle cx="13" cy="15" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="15" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="15" r="1.6"/><path d="M23 3l2 2-4.5 4.5" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+    <symbol id="m-one10" viewBox="0 0 28 28"><circle cx="14" cy="8" r="3.4"/><path d="M8 25v-6c0-2.8 2.4-5 6-5s6 2.2 6 5v6z"/><circle cx="4.5" cy="13" r="2"/><circle cx="8" cy="19" r="2"/><circle cx="23.5" cy="13" r="2"/><circle cx="20" cy="19" r="2"/><circle cx="14" cy="21" r="1.8" opacity=".6"/></symbol>
+    <symbol id="m-ffa" viewBox="0 0 28 28"><circle cx="14" cy="14" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="14" cy="6.5" r="2.6"/><circle cx="21.5" cy="18.5" r="2.6"/><circle cx="6.5" cy="18.5" r="2.6"/><path d="M14 14v-4M14 14l5 3M14 14l-5 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="m-boss" viewBox="0 0 28 28"><path d="M14 3l4 5 6-4-1.5 11h-17L4 4l6 4z"/><circle cx="10.5" cy="13" r="1.8" fill="#fff"/><circle cx="17.5" cy="13" r="1.8" fill="#fff"/><path d="M10 20.5h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M7 9h10M7 13h7M7 17h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="17" cy="15" r="1.6"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20v-4.2c0-2.3 2.3-4 6.5-4s6.5 1.7 6.5 4V20z"/><circle cx="17.5" cy="9.5" r="2.4"/><path d="M16 14.4c3.2.1 5.5 1.5 5.5 3.6V20h-4.2v-3.4c0-.8-.5-1.6-1.3-2.2z"/></symbol>
+    <symbol id="i-online" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><ellipse cx="12" cy="12" rx="4.2" ry="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 9h17M3.5 15h17" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.2l3 6.2 6.8.9-5 4.8 1.2 6.8L12 17.6 6 20.9l1.2-6.8-5-4.8 6.8-.9z"/></symbol>
+    <symbol id="i-dagger" viewBox="0 0 24 24"><path d="M19.5 2.5l2 2-8.2 8.2 2.6 2.6-2.2 2.2-2.6-2.6-4.4 4.4-1.4-1.4 4.4-4.4-2.6-2.6 2.2-2.2 2.6 2.6z"/></symbol>
+    <symbol id="i-crate" viewBox="0 0 24 24"><path d="M3 8l9-4.6L21 8v8.4L12 21l-9-4.6z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 8l9 4.6L21 8M12 12.6V21" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="tm-arena" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="tm-starship" viewBox="0 0 24 24"><path d="M12 2c3 2.6 4.4 6 4.4 10.2L18.6 16h-3.7l-.8 3.4h-4.2L9.1 16H5.4l2.2-3.8C7.6 8 9 4.6 12 2z"/><circle cx="12" cy="9.4" r="1.7" fill="#fff"/></symbol>
+    <symbol id="tm-warehouse" viewBox="0 0 24 24"><path d="M3 10.5L12 4l9 6.5V21H3z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><rect x="7" y="13" width="10" height="5" fill="currentColor"/></symbol>
+    <symbol id="tm-rooftop" viewBox="0 0 24 24"><path d="M3 21V9h6v4h4V5h7v16z"/><path d="M5 12h2M5 15h2M15 8h2M15 11h2M15 14h2" stroke="#fff" stroke-width="1.4"/></symbol>
+    <symbol id="tm-desert" viewBox="0 0 24 24"><path d="M12 4l9 15H3z"/><circle cx="19" cy="6" r="2.4"/><path d="M9 19l3-8 3 8z" fill="#fff" opacity=".55"/></symbol>
+    <symbol id="tm-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 4l3 2 3-2M9 20l3-2 3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="tm-lava" viewBox="0 0 24 24"><path d="M12 2c1 4 5 5.4 5 10.2A5 5 0 017 12.2c0-2 1-3.2 2.2-4.5.2 1.6.9 2.4 1.6 2.6C10.6 7.3 10.8 4.4 12 2z"/><path d="M12 21c-3 0-5-1.8-5-4.2 0 2 1.6 3 3 2.6-.6-1.4.2-2.9 1.4-3.6 1 1.6 4.6 1.8 4.6 4.6 0 1.4-1.6 2.6-4 2.6z" opacity=".6"/></symbol>
+    <symbol id="tm-playground" viewBox="0 0 24 24"><path d="M4 20L15 5h4l-11 15z"/><circle cx="6" cy="9" r="2.2"/><path d="M6 11v9M16 11v9" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="tm-castle" viewBox="0 0 24 24"><path d="M4 21V7h4v2h2V7h4v2h2V7h4v14z"/><path d="M10 21v-6h4v6z" fill="#fff" opacity=".7"/></symbol>
+    <symbol id="tm-station" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 7h8v5H8zM8 21l2-4M16 21l-2-4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="tm-dock" viewBox="0 0 24 24"><rect x="3" y="13" width="12" height="8" rx="1"/><path d="M17 3v8m0 0l-3-2m3 2l3-2M8 13V8h6v2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="tm-stadium" viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="9" ry="5" fill="none" stroke="currentColor" stroke-width="2.2"/><ellipse cx="12" cy="16" rx="4.4" ry="2.2"/><path d="M12 11V3l5 1.6L12 6.4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="tm-library" viewBox="0 0 24 24"><path d="M4 5h6.5v15H4zM13.5 5H20v15h-6.5z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 9h1.5M7 12h1.5M16 9h1.5M16 12h1.5" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="tm-factory" viewBox="0 0 24 24"><path d="M3 21V10l6 4V10l6 4V4h6v17z"/><path d="M6 17h2M11 17h2M16 17h2" stroke="#fff" stroke-width="1.6"/></symbol>
+    <symbol id="tm-temple" viewBox="0 0 24 24"><path d="M12 3l9 5H3z"/><path d="M5 10h2v8H5zM11 10h2v8h-2zM17 10h2v8h-2zM3 19h18v2H3z"/></symbol>
+    <symbol id="tm-arcade" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="9" rx="2"/><circle cx="14" cy="7" r="3.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M14 10.2V12M7 15.5h4M9 13.5v4" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="tm-canyon" viewBox="0 0 24 24"><path d="M2 21L7 9h5l2 4h5l2-6h4l3 14z"/><path d="M9 21l3-7 3 7z" fill="#fff" opacity=".55"/><circle cx="19" cy="4" r="2"/></symbol>
+    <symbol id="tm-mall" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 10h16M12 5v16M8 15h2M14 15h2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="7.5" r="1.2"/></symbol>
+    <symbol id="tm-dojo" viewBox="0 0 24 24"><path d="M3 5c6 2 12 2 18 0v3.4c-6 2-12 2-18 0z"/><rect x="5" y="10" width="2.6" height="11"/><rect x="16.4" y="10" width="2.6" height="11"/><rect x="4.4" y="12.5" width="15.2" height="2"/></symbol>
+    <symbol id="tm-orbital" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.2"/><ellipse cx="12" cy="12" rx="10" ry="3.4" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(-20 12 12)"/><circle cx="12" cy="12" r="1.8"/></symbol>
+  </defs>
+</svg>
+
+<div id="app">
+  <!-- ===================== GAME LAYERS ===================== -->
+  <canvas id="gl" class="layer"></canvas>
+  <canvas id="gl2d" class="layer hidden"></canvas>
+  <canvas id="td" class="layer hidden"></canvas>
+  <canvas id="fx" class="layer hidden"></canvas>
+  <div id="vignette" class="layer"></div>
+  <div id="killFlash" class="layer"></div>
+  <div id="hitFlash" class="layer"></div>
+  <div id="muzzleFlash" class="layer"></div>
+  <div id="matchCountdown" class="hidden" aria-live="assertive"><b id="matchCountdownNum">3</b><span id="matchCountdownSub">ROUND 1</span></div>
+  <div id="hurtArc" class="layer"></div>
+  <div id="scope" class="layer hidden">
+    <div class="scope-h"></div>
+    <div class="scope-v"></div>
+    <div class="scope-dot"></div>
+    <div class="scope-ring"></div>
+    <div class="scope-info tl">RIVALS OPTICS</div>
+    <div class="scope-info tr" id="scopeZoom">4.4x</div>
+    <div class="scope-info bl">RANGE <span id="scopeRange">--</span>M</div>
+    <div class="scope-info br">ZERO 100M</div>
+  </div>
+
+  <!-- ===================== HUD ===================== -->
+  <div id="hud" class="hidden">
+    <div id="hudTop">
+      <div class="rb">
+        <div class="rb-side rb-a">
+          <span id="tagA" class="rb-tag">YOU</span>
+          <span id="scoreA" class="rb-score">0</span>
+          <div class="rb-pips" id="pipsA"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="rb-mid"><b id="hudRound">ROUND 1</b><span id="hudMode">SOLO DUEL</span></div>
+        <div class="rb-side rb-b">
+          <div class="rb-pips" id="pipsB"><i></i><i></i><i></i><i></i><i></i></div>
+          <span id="scoreB" class="rb-score">0</span>
+          <span id="tagB" class="rb-tag">ENEMY</span>
+        </div>
+      </div>
+    </div>
+    <div id="bossBar" class="hidden" aria-label="보스 체력">
+      <span class="bb-name" id="bossName">MEGA TITAN</span>
+      <div class="bb-track"><i id="bossFill"></i></div>
+      <b id="bossHp">0</b>
+    </div>
+    <button id="btnPause" class="icon-btn glass" aria-label="일시정지"><svg class="ic"><use href="#i-pause"></use></svg></button>
+    <button id="btnBoard" class="icon-btn glass" aria-label="전적표"><svg class="ic"><use href="#i-board"></use></svg></button>
+    <button id="btnDance" class="dance-btn glass" type="button" aria-label="댄스" aria-pressed="false" title="댄스 (T)"><span class="dance-em">🕺</span><span class="dance-tx">댄스</span><kbd class="dance-key">T</kbd></button>
+    <div id="scoreboard" class="hidden" aria-label="전적표"></div>
+    <div id="killfeed"></div>
+    <div id="spectateBar" class="hidden" aria-live="polite">
+      <span class="sp-eye"><svg class="ic"><use href="#t-eye"></use></svg></span>
+      <span class="sp-label">관전 중</span>
+      <span class="sp-sep">·</span>
+      <span class="sp-all">아군 <b id="spectateIdx">1</b><span id="spectateTotal"></span></span>
+      <span class="sp-name" id="spectateName">NOVA</span>
+      <button id="btnSpectateNext" class="sp-next" type="button" aria-label="다음 아군 보기"><span>다음 아군</span><kbd>Q</kbd><svg class="ic"><use href="#i-arrow"></use></svg></button>
+    </div>
+    <div id="crosshair"><i class="ch-t"></i><i class="ch-b"></i><i class="ch-l"></i><i class="ch-r"></i><i class="ch-dot"></i></div>
+    <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+    <div id="reloadRing" class="hidden" aria-hidden="true"><svg viewBox="0 0 48 48"><circle class="rr-bg" cx="24" cy="24" r="18"></circle><circle class="rr-fg" id="reloadRingArc" cx="24" cy="24" r="18"></circle></svg></div>
+    <div id="reloadBar" class="hidden"><span>재장전</span><div><i id="reloadFill"></i></div></div>
+    <div id="callout"><b id="calloutMain"></b><span id="calloutSub"></span></div>
+    <div id="danceCallout" aria-live="polite"><b>🕺 티배깅!</b><span>DANCE TIME</span></div>
+    <div id="killstreak" aria-live="polite"><b id="killstreakTxt"></b><em id="killstreakSub"></em></div>
+    <div id="banner"><b id="bannerMain"></b><span id="bannerSub"></span></div>
+    <div id="trainHud" class="hidden">
+      <div class="tr-item"><span>TIME</span><b id="trainTime">60.0</b></div>
+      <div class="tr-item"><span>SCORE</span><b id="trainScore">0</b></div>
+      <div class="tr-item"><span>ACC</span><b id="trainAcc">100%</b></div>
+    </div>
+    <button id="btnInfinite" class="hud-chip hidden">∞ 무한 탄약 <b>ON</b></button>
+    <button id="adminCheatBtn" class="admin-cheat-btn hidden" type="button" aria-label="관리자 치트" aria-expanded="false">👑</button>
+    <div id="adminCheatDrawer" class="admin-cheat-drawer hidden" role="dialog" aria-label="관리자 치트">
+      <div class="acd-head">
+        <b>👑 관리자 치트</b>
+        <span class="acd-sub" id="acdStatus">모두 OFF</span>
+        <button id="adminCheatClose" class="acd-close" type="button" aria-label="치트 닫기">✕</button>
+      </div>
+      <div class="acd-toggles">
+        <button type="button" class="acd-toggle" id="cheatGod" data-cheat-toggle="godMode" aria-pressed="false"><span>🛡️ 무적</span><i>OFF</i></button>
+        <button type="button" class="acd-toggle" id="cheatOneShot" data-cheat-toggle="oneShot" aria-pressed="false"><span>💥 원샷 원킬</span><i>OFF</i></button>
+        <button type="button" class="acd-toggle" id="cheatInfiniteAmmo" data-cheat-toggle="infiniteAmmo" aria-pressed="false"><span>♾️ 무한탄약</span><i>OFF</i></button>
+      </div>
+      <div class="acd-sliders">
+        <label class="acd-slider" for="cheatSpeed"><span>⚡ 이동속도 <b id="cheatSpeedVal">1.0×</b></span><input type="range" id="cheatSpeed" min="1" max="2.5" step="0.1" value="1"></label>
+        <label class="acd-slider" for="cheatJump"><span>🦘 점프력 <b id="cheatJumpVal">1.0×</b></span><input type="range" id="cheatJump" min="1" max="2.2" step="0.1" value="1"></label>
+      </div>
+      <div class="acd-actions">
+        <button type="button" class="acd-act red" id="cheatKillAll">적 전원 처치</button>
+        <button type="button" class="acd-act green" id="cheatHeal">HP 150 회복</button>
+      </div>
+      <div class="acd-note">관리자가 직접 켤 때만 작동 · 로그아웃·매치 시작 시 모두 OFF</div>
+    </div>
+    <div id="onlineHudChip" class="online-hud-chip hidden" aria-live="polite"></div>
+    <div id="hint"></div>
+    <div id="deathNote"><b>YOU ARE DOWN</b><span id="deathSub">아군을 지원 중...</span></div>
+    <div id="bottomHud">
+      <div id="abilityBar">
+        <div class="ab" id="abDash"><svg class="ab-ic" viewBox="0 0 24 24"><use href="#t-dash"></use></svg><div><i></i></div></div>
+        <div class="ab" id="abSlide"><svg class="ab-ic" viewBox="0 0 24 24"><use href="#t-slide"></use></svg><div><i></i></div></div>
+      </div>
+      <div id="ammoReadout"><span id="ammoWeapon">돌격소총</span><b id="ammoNow">30</b><em>/</em><span id="ammoMax">30</span></div>
+      <div id="hpWrap" class="hp-wrap ok"><span class="hp-tag">HP</span><span class="hp-shield hidden" id="hpShield" aria-label="무적">🛡️</span><div class="hp-track"><i id="hpFill"></i></div><b class="hp-num" id="hpNum">150</b><span class="hp-max" id="hpMaxNum">/ 150</span></div>
+      <div id="weaponToast" class="hidden" aria-live="polite"><b id="weaponToastKey">1</b><span id="weaponToastName">돌격소총</span></div>
+      <div id="hotbar"></div>
+    </div>
+  </div>
+
+  <!-- ===================== TOUCH CONTROLS ===================== -->
+  <div id="touch">
+    <div id="stickZone"></div>
+    <div id="lookZone"></div>
+    <div id="stickBase"><div id="stickKnob"></div></div>
+    <div id="aimBase"><div id="aimKnob"></div></div>
+    <div id="touchBtns">
+      <button class="tbtn fire" id="btnFire" aria-label="사격"><svg class="ti" viewBox="0 0 24 24"><use href="#t-fire"></use></svg></button>
+      <button class="tbtn" id="btnAds" aria-label="조준"><svg class="ti" viewBox="0 0 24 24"><use href="#t-ads"></use></svg></button>
+      <button class="tbtn" id="btnReload" aria-label="재장전"><svg class="ti" viewBox="0 0 24 24"><use href="#t-reload"></use></svg></button>
+      <button class="tbtn" id="btnJump" aria-label="점프"><svg class="ti" viewBox="0 0 24 24"><use href="#t-jump"></use></svg></button>
+      <button class="tbtn" id="btnDash" aria-label="대시"><svg class="ti" viewBox="0 0 24 24"><use href="#t-dash"></use></svg></button>
+      <button class="tbtn" id="btnSlide" aria-label="슬라이드"><svg class="ti" viewBox="0 0 24 24"><use href="#t-slide"></use></svg></button>
+    </div>
+  </div>
+
+  <!-- ===================== LOBBY ===================== -->
+  <div id="lobby" class="screen">
+    <div class="lobby-wrap">
+      <div class="ann-banner hidden" data-ann></div>
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo-mark"><svg viewBox="0 0 40 40"><path d="M20 2l15.6 9v18L20 38 4.4 29V11z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M20 9l9.5 5.5v11L20 31l-9.5-5.5v-11z" fill="currentColor" opacity=".16"/><circle cx="20" cy="20" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="2" fill="currentColor"/><path d="M20 6v5M20 29v5M6 20h5M29 20h5" stroke="currentColor" stroke-width="2"/></svg></div>
+          <div class="brand-txt"><b>RIVALS ARENA</b><span>SEASON 5.0 · v5.0</span></div>
+        </div>
+        <div class="top-right">
+          <div class="wallet" id="wallet"><svg class="ic coin"><use href="#i-pickles"></use></svg><span id="coinCount">0</span><b class="adm-tag"><svg class="ic"><use href="#i-crown"></use></svg>ADMIN</b></div>
+          <div class="wallet keys" id="walletKeys"><svg class="ic key"><use href="#i-key"></use></svg><span id="keyCount">0</span></div>
+          <button class="acct-btn" id="btnAccount" aria-label="계정"><svg class="ic acct-ic"><use href="#i-users"></use></svg><span class="acct-label" id="acctLabel">게스트</span><i class="acct-net" aria-hidden="true"></i></button>
+          <button class="quick-logout hidden" id="btnQuickLogout" aria-label="로그아웃">로그아웃</button>
+          <button class="icon-btn glass" id="btnSettings" aria-label="설정"><svg class="ic"><use href="#i-gear"></use></svg></button>
+        </div>
+      </header>
+
+      <section class="hero">
+        <div class="hero-left">
+          <div class="hero-kicker"><span class="live-dot"></span>BRIGHT ARCADE SHOOTER<span class="ver">v5.0</span></div>
+          <h1 class="logo-title">RIVALS <span>ARENA</span></h1>
+          <p class="tagline">1대1 듀얼부터 3대3 팀전, 개인전 FFA와 메가 보스전까지 — 48종 무기로 20개 아레나를 지배하라!</p>
+          <div class="hero-art hero-showcase" id="heroShowcase">
+            <canvas id="showcaseCanvas" width="840" height="300"></canvas>
+            <div class="showcase-chip" id="showcaseChip">MY OPERATOR</div>
+            <div class="showcase-info" id="showcaseInfo"></div>
+          </div>
+        </div>
+        <div class="rank-card" id="rankCard"></div>
+      </section>
+
+      <div class="lobby-grid">
+        <div class="col">
+          <section class="panel">
+            <div class="sec-head"><span>모드 선택</span><em>MODE SELECT</em></div>
+            <div id="modeGrid" class="mode-grid"></div>
+            <div id="teamSizeRow" class="sub-toggle hidden">
+              <span>팀 인원</span>
+              <div class="seg small" id="teamSizeSeg">
+                <button data-size="2">2대2</button>
+                <button data-size="3">3대3</button>
+                <button data-size="4">4대4</button>
+                <button data-size="5">5대5</button>
+              </div>
+            </div>
+            <div id="topSizeRow" class="sub-toggle hidden">
+              <span>팀 인원</span>
+              <div class="seg small" id="topSizeSeg">
+                <button data-size="1">1대1</button>
+                <button data-size="2">2대2</button>
+                <button data-size="3">3대3</button>
+                <button data-size="4">4대4</button>
+                <button data-size="5">5대5</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" id="mapPanel">
+            <div class="sec-head"><span>맵 선택</span><em>ARENA SELECT · 20 MAPS</em></div>
+            <div id="mapGrid" class="map-grid"></div>
+          </section>
+
+          <section class="panel" id="diffPanel">
+            <div class="sec-head"><span>AI 난이도</span><em>DIFFICULTY</em></div>
+            <div id="diffRow" class="seg"></div>
+          </section>
+        </div>
+
+        <div class="col right">
+          <section class="panel deploy-panel">
+            <div class="deploy-top">
+              <div class="deploy-label">DEPLOYMENT</div>
+              <div id="deploySummary" class="deploy-summary"></div>
+            </div>
+            <button id="btnDeploy" class="cta"><span>전투 시작</span><svg class="ic"><use href="#i-arrow"></use></svg></button>
+            <div class="loadout-head"><span>무기 로드아웃</span><em>4-SLOT · 무기고에서 교체</em></div>
+            <div class="loadout-strip" id="loadoutStrip"></div>
+          </section>
+
+          <section class="panel stats-panel">
+            <div class="sec-head"><span>커리어</span><em>CAREER STATS</em></div>
+            <div id="statsGrid" class="stats-grid"></div>
+          </section>
+        </div>
+      </div>
+      <footer class="lobby-foot">© 2026 RIVALS ARENA — SEASON 05 · 20 ARENAS · 48 WEAPONS · ALL SERVERS ONLINE</footer>
+    </div>
+    <div id="ctaFade"></div>
+    <button id="deployFixed" class="cta fixed-cta"><span>전투 시작</span><svg class="ic"><use href="#i-arrow"></use></svg></button>
+  </div>
+
+  <!-- ===================== ARMORY ===================== -->
+  <div id="armory" class="screen hidden">
+    <div class="lobby-wrap">
+      <div class="ann-banner hidden" data-ann></div>
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo-mark"><svg viewBox="0 0 40 40"><path d="M20 2l15.6 9v18L20 38 4.4 29V11z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="20" cy="20" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="2" fill="currentColor"/></svg></div>
+          <div class="brand-txt"><b>RIVALS ARENA</b><span>ARMORY · v5.0</span></div>
+        </div>
+        <div class="top-right">
+          <div class="wallet"><svg class="ic coin"><use href="#i-pickles"></use></svg><span id="coinCount2">0</span><b class="adm-tag"><svg class="ic"><use href="#i-crown"></use></svg>ADMIN</b></div>
+          <div class="wallet keys"><svg class="ic key"><use href="#i-key"></use></svg><span id="keyCount2">0</span></div>
+          <button class="acct-btn" id="btnAccount2" aria-label="계정"><svg class="ic acct-ic"><use href="#i-users"></use></svg><span class="acct-label" id="acctLabel2">게스트</span><i class="acct-net" aria-hidden="true"></i></button>
+          <button class="quick-logout hidden" id="btnQuickLogout2" aria-label="로그아웃">로그아웃</button>
+          <button class="icon-btn glass" id="btnSettings2" aria-label="설정"><svg class="ic"><use href="#i-gear"></use></svg></button>
+        </div>
+      </header>
+      <section class="armory-head">
+        <div>
+          <div class="hero-kicker"><span class="live-dot"></span><span id="armoryHeroCount">WEAPON ARMORY · 48 WEAPONS</span></div>
+          <h2 class="screen-title">무기고</h2>
+          <p class="tagline small">열쇠(🔑)로 새로운 무기를 해금하고, 피클스(관리자 지급 전용)로 무기 스킨과 아바타를 바꿔 보세요. 스킨은 3D 무기 모델과 탄환·칼날 이펙트에 적용됩니다.</p>
+        </div>
+        <div class="armory-cta">
+          <span>보유 피클스 · 열쇠</span>
+          <div class="armory-wallets">
+            <div class="wallet big"><svg class="ic coin"><use href="#i-pickles"></use></svg><span id="coinCount3">0</span><b class="adm-tag"><svg class="ic"><use href="#i-crown"></use></svg>ADMIN</b></div>
+            <div class="wallet big keys"><svg class="ic key"><use href="#i-key"></use></svg><span id="keyCount3">0</span></div>
+          </div>
+        </div>
+      </section>
+      <div id="armoryTabs" class="seg armory-seg">
+        <button data-armorytab="skins" class="active">무기 · 스킨</button>
+        <button data-armorytab="avatar">아바타</button>
+        <button data-armorytab="crate">상자</button>
+      </div>
+      <div id="armoryCrate" class="hidden">
+        <div id="crateGrid" class="crate-grid"></div>
+      </div>
+      <div id="armorySkins">
+        <div class="ld-head"><span>내 4칸 로드아웃</span><em id="ldFilterNote">4-SLOT LOADOUT · 슬롯을 탭하면 필터</em></div>
+        <div id="loadoutBar" class="loadout-bar" aria-label="4칸 로드아웃"></div>
+        <div id="armoryCats" class="cat-row"></div>
+        <div id="weaponTabs" class="seg weapon-tabs"></div>
+        <div id="weaponLock" class="weapon-lock hidden"></div>
+        <div id="skinGrid" class="skin-grid"></div>
+      </div>
+      <div id="armoryAvatar" class="hidden">
+        <section class="av-stage">
+          <canvas id="avCanvas" width="560" height="620"></canvas>
+          <div class="av-stage-tag" id="avStageTag">MY AVATAR</div>
+        </section>
+        <div id="avCats"></div>
+      </div>
+      <footer class="lobby-foot">스킨과 아바타 아이템은 피클스(관리자 지급 전용)로 해금됩니다 · 무기는 퀘스트(+1🔑)와 승리(+1🔑)로 모은 열쇠로 해금 · 상자에서 희귀~전설 스킨을 언박싱!</footer>
+    </div>
+  </div>
+
+  <!-- ===================== QUESTS ===================== -->
+  <div id="quests" class="screen hidden">
+    <div class="lobby-wrap">
+      <div class="ann-banner hidden" data-ann></div>
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo-mark"><svg viewBox="0 0 40 40"><path d="M20 2l15.6 9v18L20 38 4.4 29V11z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="20" cy="20" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="2" fill="currentColor"/></svg></div>
+          <div class="brand-txt"><b>RIVALS ARENA</b><span>QUESTS · v5.0</span></div>
+        </div>
+        <div class="top-right">
+          <div class="wallet"><svg class="ic coin"><use href="#i-pickles"></use></svg><span id="coinCount4">0</span><b class="adm-tag"><svg class="ic"><use href="#i-crown"></use></svg>ADMIN</b></div>
+          <div class="wallet keys"><svg class="ic key"><use href="#i-key"></use></svg><span id="keyCount4">0</span></div>
+          <button class="acct-btn" id="btnAccount3" aria-label="계정"><svg class="ic acct-ic"><use href="#i-users"></use></svg><span class="acct-label" id="acctLabel3">게스트</span><i class="acct-net" aria-hidden="true"></i></button>
+          <button class="quick-logout hidden" id="btnQuickLogout3" aria-label="로그아웃">로그아웃</button>
+          <button class="icon-btn glass" id="btnSettings3" aria-label="설정"><svg class="ic"><use href="#i-gear"></use></svg></button>
+        </div>
+      </header>
+      <section class="quests-head">
+        <div>
+          <div class="hero-kicker"><span class="live-dot"></span>QUESTS &amp; REWARDS</div>
+          <h2 class="screen-title">퀘스트</h2>
+          <p class="tagline small">일일 퀘스트는 매일 자정에 새로 열리고, 도전 퀘스트는 한 번만 달성하는 큰 목표입니다. 보상은 <b>열쇠(🔑)</b>만 지급됩니다 — 일일 <b>+1 🔑</b> · 도전 <b>+2 🔑</b>로 무기를 해금하세요!</p>
+        </div>
+        <div class="quest-summary">
+          <div class="qsum"><span>오늘 완료</span><b id="questDailyDone">0 / 6</b></div>
+          <div class="qsum gold"><span>받을 수 있는 보상</span><b id="questReadyCount">0</b></div>
+        </div>
+      </section>
+      <section class="panel quest-panel">
+        <div class="sec-head"><span>일일 퀘스트</span><em id="questDailyReset">DAILY · 00:00 RESET</em></div>
+        <div id="questDaily" class="quest-grid"></div>
+      </section>
+      <section class="panel quest-panel">
+        <div class="sec-head"><span>도전 퀘스트</span><em>MILESTONES · 1회 한정</em></div>
+        <div id="questMiles" class="quest-grid"></div>
+      </section>
+      <footer class="lobby-foot">일일 퀘스트는 매일 자정(한국 시간)에 초기화됩니다 · 열쇠는 퀘스트 · 승리 · 훈련장 15점으로 획득!</footer>
+    </div>
+  </div>
+
+  <!-- ===================== ONLINE ===================== -->
+  <div id="online" class="screen hidden">
+    <div class="lobby-wrap">
+      <div class="ann-banner hidden" data-ann></div>
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo-mark"><svg viewBox="0 0 40 40"><path d="M20 2l15.6 9v18L20 38 4.4 29V11z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="20" cy="20" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="2" fill="currentColor"/></svg></div>
+          <div class="brand-txt"><b>RIVALS ARENA</b><span>ONLINE · v5.0</span></div>
+        </div>
+        <div class="top-right">
+          <div class="wallet"><svg class="ic coin"><use href="#i-pickles"></use></svg><span id="coinCount5">0</span><b class="adm-tag"><svg class="ic"><use href="#i-crown"></use></svg>ADMIN</b></div>
+          <div class="wallet keys"><svg class="ic key"><use href="#i-key"></use></svg><span id="keyCount5">0</span></div>
+          <button class="acct-btn" id="btnAccount4" aria-label="계정"><svg class="ic acct-ic"><use href="#i-users"></use></svg><span class="acct-label" id="acctLabel4">게스트</span><i class="acct-net" aria-hidden="true"></i></button>
+          <button class="quick-logout hidden" id="btnQuickLogout4" aria-label="로그아웃">로그아웃</button>
+          <button class="icon-btn glass" id="btnSettings4" aria-label="설정"><svg class="ic"><use href="#i-gear"></use></svg></button>
+        </div>
+      </header>
+      <section class="online-head">
+        <div>
+          <div class="hero-kicker"><span class="live-dot"></span>ONLINE ARENA · 함께 겨루는 실시간 랭킹</div>
+          <h2 class="screen-title">온라인</h2>
+          <p class="tagline small">전체 랭킹 · 1대1 도전장 · 방 코드 실시간 점수 대결. <b>Pickle의 '같이 쓰기 초대'</b>로 친구도 같은 서버에서 함께 겨룹니다. 보상은 <b>열쇠(🔑)만</b> 지급됩니다 — 피클스는 지급되지 않습니다.</p>
+        </div>
+        <div class="online-summary">
+          <div class="osum"><span>내 순위</span><b id="onMyRank">-</b></div>
+          <div class="osum gold"><span>온라인 승리</span><b id="onMyWins">0</b></div>
+        </div>
+      </section>
+      <div id="onlineGuest" class="on-guest hidden"></div>
+      <div id="onlineTabs" class="seg armory-seg online-seg" role="tablist">
+        <button type="button" data-on-tab="ranking" class="active">🏆 랭킹</button>
+        <button type="button" data-on-tab="challenges">⚔️ 1대1 도전장</button>
+        <button type="button" data-on-tab="rooms">🎮 방 코드 대결</button>
+      </div>
+      <div id="onlineBody"></div>
+      <footer class="lobby-foot">온라인 기능은 Phase 2(Supabase 연결) 오픈 후 이용할 수 있습니다 · 보상은 열쇠(🔑)만 지급 · 랭킹·도전장·방은 모두 같은 서버 데이터베이스를 사용합니다</footer>
+    </div>
+  </div>
+
+  <!-- ===================== TAB BAR ===================== -->
+  <nav id="tabbar">
+    <button class="tab active" data-tab="play"><svg class="ic"><use href="#i-home"></use></svg><span>플레이</span></button>
+    <button class="tab" data-tab="armory"><svg class="ic"><use href="#i-store"></use></svg><span>무기고</span></button>
+    <button class="tab" data-tab="quests"><svg class="ic"><use href="#i-quest"></use></svg><span>퀘스트</span><i id="questBadge" class="tab-badge hidden">0</i></button>
+    <button class="tab" data-tab="online"><svg class="ic"><use href="#i-online"></use></svg><span>온라인</span></button>
+  </nav>
+
+  <!-- ===================== MODAL ===================== -->
+  <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
+  <div id="crateOverlay" class="crate-overlay hidden">
+    <div class="crate-roulette">
+      <div class="cr-title" id="crTitle">SKIN CRATE</div>
+      <div class="cr-window">
+        <div class="cr-strip" id="crStrip"></div>
+        <div class="cr-needle"></div>
+      </div>
+      <div class="cr-odds" id="crOdds"></div>
+    </div>
+    <div class="crate-reveal hidden" id="crateReveal">
+      <div class="crv-rays"></div>
+      <div class="crv-badge" id="crvBadge">RARE</div>
+      <div class="crv-icon"><svg class="ic"><use id="crvIconUse" href="#i-ar"></use></svg></div>
+      <div class="crv-name" id="crvName">스킨</div>
+      <div class="crv-sub" id="crvSub">SKIN</div>
+      <div class="crv-note" id="crvNote"></div>
+      <button class="crv-btn" id="crvClose">확인</button>
+    </div>
+    <canvas id="confetti" class="confetti"></canvas>
+  </div>
+  <div id="offlineBadge" class="offline-badge hidden">오프라인 · 게스트 모드</div>
+  <div id="authOverlay" class="ra-modal hidden" role="dialog" aria-modal="true" aria-label="계정 로그인"><div class="ra-modal-card auth-card" id="authCard"></div></div>
+  <div id="adminConsole" class="ra-modal admin-modal hidden" role="dialog" aria-label="관리자 콘솔"><div class="admin-shell" id="adminShell"></div></div>
+  <div id="matchLoadoutModal" class="ra-modal mlp-modal hidden" role="dialog" aria-modal="true" aria-label="출격 로드아웃 선택">
+    <div class="mlp-card" id="mlpCard">
+      <div class="mlp-head">
+        <div class="mlp-kicker"><span class="live-dot"></span>MATCH LOADOUT · 판마다 고르기</div>
+        <h2 id="mlpTitle">출격 전 4칸 무기 선택</h2>
+        <p id="mlpMeta">1대1 듀얼 · 아레나</p>
+      </div>
+      <div class="mlp-slots" id="mlpSlots" role="tablist" aria-label="무기 슬롯"></div>
+      <div class="mlp-pool-head"><span id="mlpPoolTitle">1 주무기</span><button type="button" id="mlpOpFilter" class="mlp-op-filter hidden" aria-pressed="false">👑 전용</button><em id="mlpPoolNote">슬롯을 고르고 이번 판에 들고 나갈 무기를 선택하세요</em></div>
+      <div class="mlp-pool" id="mlpPool"></div>
+      <div class="mlp-actions">
+        <button type="button" class="mbtn mlp-cancel" id="mlpCancel">취소</button>
+        <button type="button" class="mbtn primary mlp-go" id="mlpConfirm"><span>출격하기!</span><kbd>Enter</kbd></button>
+      </div>
+    </div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<script src="js/maps.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/fps.js"></script>
+<script src="js/topdown.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/core.js"></script>
+<script src="js/online.js"></script>
+</body>
+</html>

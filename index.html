@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, maximum-scale=1">
 <meta name="theme-color" content="#38bdf8">
-<meta name="description" content="RIVALS ARENA — 3D Online: 브라우저에서 바로 즐기는 무료 3D 아케이드 슈터. 57종 무기(OP 9 포함) · 21개 아레나 · 실시간 채팅 · 맵 투표 · 6가지 모드(1대1 듀얼, 3대3 팀전, 개인전 FFA, 메가 보스전, 탑뷰, 훈련장) · 전 세계 실시간 랭킹. 한국어·English·日本語·中文 지원. Free browser 3D arcade shooter with 57 weapons, 21 arenas and a global leaderboard.">
+<meta name="description" content="RIVALS ARENA — 3D Online: 브라우저에서 바로 즐기는 무료 3D 아케이드 슈터. 57종 무기(OP 9 포함) · 24개 아레나 · 실시간 채팅 · 맵 투표 · 6가지 모드(1대1 듀얼, 3대3 팀전, 개인전 FFA, 메가 보스전, 탑뷰, 훈련장) · 전 세계 실시간 랭킹. 한국어·English·日本語·中文 지원. Free browser 3D arcade shooter with 57 weapons, 24 arenas and a global leaderboard.">
 <meta name="keywords" content="RIVALS ARENA, 3D Online, 3D 슈터, 브라우저 게임, 무료 FPS, 아케이드 슈터, 온라인 랭킹, 1대1 듀얼, 팀전, free browser shooter, 3D shooter, online leaderboard, ブラウザゲーム, オンライン対戦, 3D射击游戏">
 <meta name="robots" content="index, follow">
 <meta name="google-site-verification" content="1CEQTUhaSyp2SE51tV-OSHeLmGr-6vYHDEB87BY6s3o" />
@@ -39,7 +39,7 @@
   "@type": "VideoGame",
   "name": "RIVALS ARENA — 3D Online",
   "url": "https://12345ironman12345.github.io/rivals-arena-online/",
-  "description": "브라우저에서 바로 즐기는 무료 3D 아케이드 슈터. 57종 무기(OP 9 포함), 21개 아레나, 6가지 모드와 전 세계 실시간 랭킹. Free browser 3D arcade shooter with 57 weapons, 21 arenas and a global leaderboard.",
+  "description": "브라우저에서 바로 즐기는 무료 3D 아케이드 슈터. 57종 무기(OP 9 포함), 24개 아레나, 6가지 모드와 전 세계 실시간 랭킹. Free browser 3D arcade shooter with 57 weapons, 24 arenas and a global leaderboard.",
   "image": "https://12345ironman12345.github.io/rivals-arena-online/assets/og-cover.png",
   "inLanguage": ["ko", "en", "ja", "zh"],
   "genre": "Shooter",
@@ -176,6 +176,9 @@
     <symbol id="tm-dojo" viewBox="0 0 24 24"><path d="M3 5c6 2 12 2 18 0v3.4c-6 2-12 2-18 0z"/><rect x="5" y="10" width="2.6" height="11"/><rect x="16.4" y="10" width="2.6" height="11"/><rect x="4.4" y="12.5" width="15.2" height="2"/></symbol>
     <symbol id="tm-orbital" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.2"/><ellipse cx="12" cy="12" rx="10" ry="3.4" fill="none" stroke="currentColor" stroke-width="1.8" transform="rotate(-20 12 12)"/><circle cx="12" cy="12" r="1.8"/></symbol>
     <symbol id="tm-crossroads" viewBox="0 0 24 24"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" fill="none" stroke="currentColor" stroke-width="2"/><rect x="10.4" y="10.4" width="3.2" height="3.2" fill="currentColor"/></symbol>
+    <symbol id="tm-skycastle" viewBox="0 0 24 24"><path d="M5 21V9l3-2v2h3V5l1-2 1 2v4h3V7l3 2v12z"/><path d="M2 22c2-2 4-1 5 0M17 22c2-2 4-1 5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="tm-sakura" viewBox="0 0 24 24"><circle cx="12" cy="7" r="3"/><circle cx="7" cy="10" r="2.6"/><circle cx="17" cy="10" r="2.6"/><circle cx="12" cy="12" r="2.6"/><path d="M12 15v7M8 15h8M9 19h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="tm-neoncity" viewBox="0 0 24 24"><path d="M3 21V8l5-3v4l5-3v5h4l4 3v7z"/><path d="M6 11h1.5M6 14.5h1.5M11 12h2M11 15.5h2M17 15h2" stroke="#fff" stroke-width="1.5"/><circle cx="19" cy="4" r="2"/></symbol>
   </defs>
 </svg>
 
@@ -189,6 +192,7 @@
   <div id="killFlash" class="layer"></div>
   <div id="hitFlash" class="layer"></div>
   <div id="muzzleFlash" class="layer"></div>
+  <div id="emoteCallout" aria-live="polite"><b></b><span></span></div>
   <div id="matchCountdown" class="hidden" aria-live="assertive"><b id="matchCountdownNum">3</b><span id="matchCountdownSub">ROUND 1</span></div>
   <div id="hurtArc" class="layer"></div>
   <div id="scope" class="layer hidden">
@@ -226,6 +230,8 @@
     </div>
     <button id="btnPause" class="icon-btn glass" aria-label="일시정지"><svg class="ic"><use href="#i-pause"></use></svg></button>
     <button id="btnBoard" class="icon-btn glass" aria-label="전적표"><svg class="ic"><use href="#i-board"></use></svg></button>
+    <button id="btnInspect" class="inspect-btn glass" type="button" aria-label="무기 살펴보기" title="무기 살펴보기 (I)">🔍</button>
+    <div id="emoteBar" class="emote-bar" role="group" aria-label="이모트"></div>
     <button id="btnDance" class="dance-btn glass" type="button" aria-label="댄스" aria-pressed="false" title="댄스 (T)"><span class="dance-em">🕺</span><span class="dance-tx">댄스</span><kbd class="dance-key">T</kbd></button>
     <div id="scoreboard" class="hidden" aria-label="전적표"></div>
     <div id="killfeed"></div>
@@ -321,7 +327,7 @@
       <header class="topbar">
         <div class="brand">
           <div class="logo-mark"><svg viewBox="0 0 40 40"><path d="M20 2l15.6 9v18L20 38 4.4 29V11z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M20 9l9.5 5.5v11L20 31l-9.5-5.5v-11z" fill="currentColor" opacity=".16"/><circle cx="20" cy="20" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="2" fill="currentColor"/><path d="M20 6v5M20 29v5M6 20h5M29 20h5" stroke="currentColor" stroke-width="2"/></svg></div>
-          <div class="brand-txt"><b>RIVALS ARENA</b><span>SEASON 7.0 · v7.0</span></div>
+          <div class="brand-txt"><b>RIVALS ARENA</b><span>SEASON 8.0 · v8.0</span></div>
         </div>
         <div class="top-right">
           <div class="wallet" id="wallet"><svg class="ic coin"><use href="#i-pickles"></use></svg><span id="coinCount">0</span><b class="adm-tag"><svg class="ic"><use href="#i-crown"></use></svg>ADMIN</b></div>
@@ -335,9 +341,9 @@
 
       <section class="hero">
         <div class="hero-left">
-          <div class="hero-kicker"><span class="live-dot"></span>BRIGHT ARCADE SHOOTER<span class="ver">v7.0</span></div>
+          <div class="hero-kicker"><span class="live-dot"></span>BRIGHT ARCADE SHOOTER<span class="ver">v8.0</span></div>
           <h1 class="logo-title">RIVALS <span>ARENA</span></h1>
-          <p class="tagline">1대1 듀얼부터 3대3 팀전, 개인전 FFA와 메가 보스전까지 — 57종 무기로 21개 아레나를 지배하라!</p>
+          <p class="tagline">1대1 듀얼부터 3대3 팀전, 개인전 FFA와 메가 보스전까지 — 57종 무기로 24개 아레나를 지배하라!</p>
           <button id="btnHub" class="hub-cta" type="button"><span class="hub-cta-ic">🚶</span><span class="hub-cta-tx"><b>3D 로비 입장</b><small>LIVE 3D HUB · 다른 플레이어와 만나기</small></span><svg class="ic hub-cta-arrow"><use href="#i-arrow"></use></svg></button>
           <div class="hero-art hero-showcase" id="heroShowcase">
             <canvas id="showcaseCanvas" width="840" height="300"></canvas>
@@ -387,7 +393,7 @@
               <div id="deploySummary" class="deploy-summary"></div>
             </div>
             <button type="button" class="map-quick-btn" id="btnMapQuick" aria-label="맵 선택">
-              <span class="mq-ic">🗺️</span><span class="mq-tx"><small>맵 선택 · 21 ARENAS</small><b id="mapQuickName">아레나</b></span><em id="mapQuickRule">스타디움 · 1v1 · 2v2 · 3v3</em>
+              <span class="mq-ic">🗺️</span><span class="mq-tx"><small>맵 선택 · 24 ARENAS</small><b id="mapQuickName">아레나</b></span><em id="mapQuickRule">스타디움 · 1v1 · 2v2 · 3v3</em>
             </button>
             <button id="btnDeploy" class="cta"><span>전투 시작</span><svg class="ic"><use href="#i-arrow"></use></svg></button>
             <div class="loadout-head"><span>무기 로드아웃</span><em>4-SLOT · 무기고에서 교체</em></div>
@@ -397,10 +403,11 @@
           <section class="panel stats-panel">
             <div class="sec-head"><span>커리어</span><em>CAREER STATS</em></div>
             <div id="statsGrid" class="stats-grid"></div>
+            <div id="lobbyStreak" class="streak-badge"></div>
           </section>
         </div>
       </div>
-      <footer class="lobby-foot">© 2026 RIVALS ARENA — SEASON 07 · 21 ARENAS · 57 WEAPONS · 3D HUB · ALL SERVERS ONLINE</footer>
+      <footer class="lobby-foot">© 2026 RIVALS ARENA — SEASON 08 · 24 ARENAS · 57 WEAPONS · 3D HUB · ALL SERVERS ONLINE</footer>
     </div>
     <div id="ctaFade"></div>
     <button id="deployFixed" class="cta fixed-cta"><span>전투 시작</span><svg class="ic"><use href="#i-arrow"></use></svg></button>
@@ -413,7 +420,7 @@
       <header class="topbar">
         <div class="brand">
           <div class="logo-mark"><svg viewBox="0 0 40 40"><path d="M20 2l15.6 9v18L20 38 4.4 29V11z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="20" cy="20" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="2" fill="currentColor"/></svg></div>
-          <div class="brand-txt"><b>RIVALS ARENA</b><span>ARMORY · v7.0</span></div>
+          <div class="brand-txt"><b>RIVALS ARENA</b><span>ARMORY · v8.0</span></div>
         </div>
         <div class="top-right">
           <div class="wallet"><svg class="ic coin"><use href="#i-pickles"></use></svg><span id="coinCount2">0</span><b class="adm-tag"><svg class="ic"><use href="#i-crown"></use></svg>ADMIN</b></div>
@@ -472,7 +479,7 @@
       <header class="topbar">
         <div class="brand">
           <div class="logo-mark"><svg viewBox="0 0 40 40"><path d="M20 2l15.6 9v18L20 38 4.4 29V11z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="20" cy="20" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="2" fill="currentColor"/></svg></div>
-          <div class="brand-txt"><b>RIVALS ARENA</b><span>QUESTS · v7.0</span></div>
+          <div class="brand-txt"><b>RIVALS ARENA</b><span>QUESTS · v8.0</span></div>
         </div>
         <div class="top-right">
           <div class="wallet"><svg class="ic coin"><use href="#i-pickles"></use></svg><span id="coinCount4">0</span><b class="adm-tag"><svg class="ic"><use href="#i-crown"></use></svg>ADMIN</b></div>
@@ -492,6 +499,7 @@
         <div class="quest-summary">
           <div class="qsum"><span>오늘 완료</span><b id="questDailyDone">0 / 6</b></div>
           <div class="qsum gold"><span>받을 수 있는 보상</span><b id="questReadyCount">0</b></div>
+          <div id="questStreak" class="streak-badge quest"></div>
         </div>
       </section>
       <section class="panel quest-panel">
@@ -513,7 +521,7 @@
       <header class="topbar">
         <div class="brand">
           <div class="logo-mark"><svg viewBox="0 0 40 40"><path d="M20 2l15.6 9v18L20 38 4.4 29V11z" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="20" cy="20" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="2" fill="currentColor"/></svg></div>
-          <div class="brand-txt"><b>RIVALS ARENA</b><span>ONLINE · v7.0</span></div>
+          <div class="brand-txt"><b>RIVALS ARENA</b><span>ONLINE · v8.0</span></div>
         </div>
         <div class="top-right">
           <div class="wallet"><svg class="ic coin"><use href="#i-pickles"></use></svg><span id="coinCount5">0</span><b class="adm-tag"><svg class="ic"><use href="#i-crown"></use></svg>ADMIN</b></div>
@@ -602,7 +610,7 @@
   <div id="mapPickModal" class="ra-modal hidden" role="dialog" aria-modal="true" aria-label="맵 선택">
     <div class="map-pick-card" id="mpcCard">
       <div class="mpc-head">
-        <div><div class="rm-kicker">MAP SELECT · 21 ARENAS</div><h2 id="mpcTitle">맵 선택</h2><p id="mpcSub">팀 인원에 맞는 맵만 고를 수 있어요</p></div>
+        <div><div class="rm-kicker">MAP SELECT · 24 ARENAS</div><h2 id="mpcTitle">맵 선택</h2><p id="mpcSub">팀 인원에 맞는 맵만 고를 수 있어요</p></div>
         <button type="button" class="ra-x" id="mpcClose" aria-label="닫기">✕</button>
       </div>
       <div id="mpcGrid" class="mpc-grid"></div>
@@ -625,7 +633,7 @@
     </form>
     <div class="cd-note" id="chatNote">최대 120자 · 욕설은 자동으로 xxxxx 처리됩니다</div>
   </div>
-  <!-- ===================== 3D LOBBY HUB (v7.0) ===================== -->
+  <!-- ===================== 3D LOBBY HUB (v8.0) ===================== -->
   <div id="hub" class="hub-ui hidden" aria-label="3D 로비 허브">
     <div id="hubLabels" aria-hidden="true"></div>
     <div class="hub-top">
@@ -635,6 +643,9 @@
     <div id="hubTip" class="hub-tip">왼쪽 조이스틱 / WASD 이동 · 드래그로 시점 · 점프 · 포탈에 닿으면 입장!</div>
     <div id="hubLbPanel" class="hub-lbpanel"></div>
     <div id="hubPrompt" class="hub-prompt hidden" role="button" tabindex="0"></div>
+    <div id="hubEmoteBar" class="emote-bar hub" role="group" aria-label="이모트"></div>
+    <button id="hubDuelBtn" class="hub-duel-btn hidden" type="button"></button>
+    <div id="hubDuelToast" class="hub-duel-toast hidden" role="alert"></div>
     <div id="hubStickZone" class="hub-stick-zone"><div id="hubStickBase"><div id="hubStickKnob"></div></div></div>
     <div id="hubLookZone" class="hub-look-zone"></div>
     <button id="hubJumpBtn" class="hub-jump" type="button" aria-label="점프"><svg class="ic" viewBox="0 0 24 24"><use href="#t-jump"></use></svg><span>점프</span></button>
@@ -664,6 +675,7 @@
 <script src="js/pvp.js"></script>
 <script src="js/chat.js"></script>
 <script src="js/hub.js"></script>
+<script src="js/emotes.js"></script>
 <script src="js/i18n.js"></script>
 </body>
 </html>

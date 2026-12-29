@@ -2436,3 +2436,164 @@ html[data-lang="ja"] .mode-card b { font-size: 14px; letter-spacing: -.3px; line
   html[data-lang="ja"] .mode-card { padding: 6px 26px 6px 36px; }
   html[data-lang="ja"] .mode-card b { font-size: 12.5px; }
 }
+
+/* =====================================================================
+   v6.0 — CHAT · MAP PICK · MAP VOTE · BETWEEN-ROUND SWAP · OWNER BADGE
+   ===================================================================== */
+
+/* ---- chat floating button + drawer (menus) ---- */
+.chat-fab {
+  position: fixed; right: 12px; bottom: calc(76px + var(--safe-b)); z-index: 46;
+  display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 14px 0 12px;
+  border-radius: 999px; border: 3px solid var(--ink); background: linear-gradient(180deg, #ffffff, #e8f4ff);
+  box-shadow: 0 4px 0 rgba(27, 43, 69, .3); color: var(--ink); font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 14px;
+  pointer-events: auto;
+}
+.chat-fab:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(27, 43, 69, .3); }
+.chat-fab.has-unread { background: linear-gradient(180deg, #fff3b0, #ffd84d); }
+.chat-dot { position: absolute; top: 4px; right: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--red); border: 2px solid var(--ink); }
+.chat-drawer {
+  position: fixed; right: 10px; bottom: calc(130px + var(--safe-b)); z-index: 47;
+  width: min(346px, calc(100vw - 20px)); max-height: min(64vh, 520px);
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 20px; border: 3px solid var(--ink); background: linear-gradient(180deg, #ffffff, #eef7ff);
+  box-shadow: 0 8px 0 rgba(27, 43, 69, .32), 0 22px 46px rgba(0, 0, 0, .38); pointer-events: auto;
+}
+.cd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px 6px; }
+.cd-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cd-title b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 16px; color: var(--ink); }
+.cd-conn { font-size: 10.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.cd-conn.ok { color: #0a8f4d; }
+.cd-x { width: 32px; height: 32px; flex: none; border-radius: 10px; background: #fff; border: 2.5px solid var(--ink); box-shadow: 0 2px 0 rgba(27, 43, 69, .28); font-size: 14px; font-weight: 800; color: var(--ink); display: flex; align-items: center; justify-content: center; }
+.cd-tabs { display: flex; gap: 5px; padding: 0 12px 6px; }
+.cd-tab { flex: 1; padding: 7px 6px; border-radius: 11px; border: 2.5px solid var(--ink); background: #fff; font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.cd-tab.active { background: linear-gradient(180deg, #fff3b0, #ffd84d); color: var(--ink); }
+.cd-list { flex: 1; min-height: 120px; max-height: 36vh; overflow-y: auto; padding: 6px 10px; display: flex; flex-direction: column; gap: 5px; background: rgba(240, 248, 255, .7); }
+.cd-empty { padding: 16px 8px; text-align: center; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.cd-msg { padding: 6px 9px; border-radius: 12px; background: #fff; border: 2px solid rgba(27, 43, 69, .16); max-width: 100%; }
+.cd-msg.is-me { border-color: rgba(47, 139, 255, .45); background: #f2f9ff; }
+.cd-msg.is-owner { border-color: #e2a800; background: linear-gradient(180deg, #fffdf2, #fff3c4); }
+.cd-msg.is-sub { border-color: rgba(157, 107, 255, .5); }
+.cd-msg.can-del { cursor: pointer; }
+.cd-msg-top { display: flex; align-items: center; gap: 5px; margin-bottom: 1px; }
+.cd-name { font-size: 11.5px; font-weight: 800; color: var(--ink2); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-time { margin-left: auto; font-size: 9.5px; color: var(--dim); font-weight: 700; }
+.cd-badge { font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 999px; border: 1.5px solid var(--ink); white-space: nowrap; }
+.cd-badge.owner { background: linear-gradient(180deg, #ffe866, #ffc72c); color: var(--ink); }
+.cd-badge.sub { background: #efe4ff; color: var(--ink); }
+.cd-text { font-size: 13.5px; line-height: 1.35; color: var(--txt); word-break: break-word; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.cd-form { display: flex; gap: 6px; padding: 8px 10px 4px; border-top: 2px solid rgba(27, 43, 69, .1); }
+.cd-input { flex: 1; min-width: 0; height: 42px; border-radius: 12px; border: 2.5px solid var(--ink); background: #fff; padding: 0 10px; font: inherit; font-size: 13.5px; color: var(--txt); user-select: text; -webkit-user-select: text; }
+.cd-input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(47, 139, 255, .2); }
+.cd-send { flex: none; height: 42px; padding: 0 14px; border-radius: 12px; border: 2.5px solid var(--ink); background: linear-gradient(180deg, #ffe866, #ffc72c); box-shadow: 0 3px 0 var(--sun-d); font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 13.5px; color: var(--ink); }
+.cd-send:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--sun-d); }
+.cd-note { padding: 4px 12px 9px; font-size: 10px; color: var(--dim); line-height: 1.35; }
+
+/* ---- in-game mini chat (collapsible, never blocks aim/controls) ---- */
+.chat-hud-btn {
+  position: absolute; left: 10px; top: calc(106px + var(--safe-t)); z-index: 31; pointer-events: auto;
+  width: 42px; height: 42px; border-radius: 13px; border: 3px solid var(--ink); background: #fff;
+  box-shadow: 0 3px 0 rgba(27, 43, 69, .32); font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center;
+}
+.chat-hud-btn.has-unread { background: linear-gradient(180deg, #fff3b0, #ffd84d); }
+.chat-hud-panel {
+  position: absolute; left: 10px; top: calc(154px + var(--safe-t)); z-index: 34; pointer-events: auto;
+  width: min(290px, calc(100vw - 20px)); max-height: 42vh; display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 16px; border: 3px solid var(--ink); background: linear-gradient(180deg, #ffffff, #eef7ff);
+  box-shadow: 0 6px 0 rgba(27, 43, 69, .3), 0 16px 34px rgba(0, 0, 0, .35);
+}
+.chp-head { display: flex; align-items: center; justify-content: space-between; padding: 7px 9px 4px; }
+.chp-head b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 13.5px; color: var(--ink); }
+.chp-list { overflow-y: auto; padding: 4px 8px 6px; display: flex; flex-direction: column; gap: 4px; background: rgba(240, 248, 255, .72); max-height: 24vh; }
+.chat-hud-panel .cd-msg { padding: 4px 7px; border-radius: 10px; }
+.chat-hud-panel .cd-text { font-size: 12px; }
+.chat-hud-panel .cd-msg-top { display: flex; gap: 4px; }
+.chat-hud-panel .cd-form { padding: 6px 8px 7px; }
+.chat-hud-panel .cd-input, .chat-hud-panel .cd-send { height: 36px; font-size: 12.5px; }
+
+/* ---- between-round 🔫 weapon swap button ---- */
+.hud-chip.swap-btn {
+  left: 50%; right: auto; top: auto; transform: translateX(-50%); bottom: calc(152px + var(--safe-b));
+  z-index: 27; background: linear-gradient(180deg, #fff3b0, #ffd84d); color: var(--ink);
+  font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 13.5px; padding: 10px 16px;
+  border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--sun-d); white-space: nowrap;
+  animation: swapPulse 1.3s ease-in-out infinite;
+}
+@keyframes swapPulse { 0%,100% { box-shadow: 0 4px 0 var(--sun-d); } 50% { box-shadow: 0 4px 0 var(--sun-d), 0 0 0 6px rgba(255, 216, 77, .55); } }
+
+/* ---- lobby compact 🗺️ map select button ---- */
+.map-quick-btn {
+  width: 100%; display: flex; align-items: center; gap: 9px; margin: 8px 0 10px; padding: 9px 11px;
+  border-radius: 14px; border: 2.5px solid var(--ink); background: linear-gradient(180deg, #ffffff, #eaf5ff);
+  box-shadow: 0 3px 0 rgba(27, 43, 69, .25); text-align: left; color: var(--ink); pointer-events: auto;
+}
+.map-quick-btn:disabled { opacity: .55; }
+.map-quick-btn .mq-ic { font-size: 20px; flex: none; }
+.map-quick-btn .mq-tx { display: flex; flex-direction: column; min-width: 0; }
+.map-quick-btn .mq-tx small { font-family: 'Barlow Condensed', sans-serif; font-size: 10px; letter-spacing: 1.2px; color: var(--blue-d); font-weight: 800; }
+.map-quick-btn .mq-tx b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 17px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-quick-btn em { margin-left: auto; font-style: normal; font-size: 10.5px; font-weight: 800; color: var(--muted); text-align: right; white-space: nowrap; }
+
+/* ---- size-filtered map picker modal ---- */
+#mapPickModal { z-index: 58; }
+.map-pick-card {
+  width: 100%; max-width: 560px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 22px; background: linear-gradient(180deg, #ffffff, #eef7ff); border: 3px solid var(--ink);
+  box-shadow: 0 10px 0 rgba(27, 43, 69, .35), 0 26px 54px rgba(0, 0, 0, .4); padding: 14px 12px 12px;
+}
+.mpc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.mpc-head h2 { font-family: 'Black Han Sans', 'Do Hyeon', sans-serif; font-weight: 400; font-size: 24px; color: var(--ink); line-height: 1.1; }
+.mpc-head p { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.mpc-grid { overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 2px 2px 6px; }
+.mp-card { position: relative; display: flex; flex-direction: column; overflow: hidden; text-align: left; border-radius: 14px; border: 2.5px solid var(--ink); background: #fff; box-shadow: 0 3px 0 rgba(27, 43, 69, .22); padding: 0; }
+.mp-card canvas { width: 100%; height: 74px; display: block; background: #cfe6ff; }
+.mp-card.active { border-color: #e2a800; box-shadow: 0 0 0 3px rgba(255, 201, 60, .55), 0 3px 0 rgba(27, 43, 69, .22); }
+.mp-body { padding: 6px 8px 7px; display: flex; flex-direction: column; gap: 1px; }
+.mp-body b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 15px; font-weight: 400; color: var(--ink); }
+.mp-body span { font-size: 9.5px; letter-spacing: .8px; color: var(--dim); font-weight: 800; font-family: 'Barlow Condensed', sans-serif; }
+.mp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.mp-tag { font-style: normal; font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; border: 1.5px solid var(--ink); white-space: nowrap; }
+.mp-tag.biome { background: #e7f2ff; color: var(--blue-d); }
+.mp-tag.size { background: #fff3b0; color: var(--ink); }
+
+/* ---- PvP room: compact map pick button + 🗳️ vote cards with % bars ---- */
+.pvp-map-pick { width: 100%; display: flex; align-items: center; gap: 9px; padding: 9px 11px; border-radius: 14px; border: 2.5px solid var(--ink); background: linear-gradient(180deg, #ffffff, #eaf5ff); box-shadow: 0 3px 0 rgba(27, 43, 69, .22); text-align: left; }
+.pvp-map-pick .pmp-ic { font-size: 20px; }
+.pvp-map-pick .pmp-tx { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pvp-map-pick small { font-size: 10px; font-weight: 800; color: var(--muted); }
+.pvp-map-pick b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 16px; font-weight: 400; color: var(--ink); }
+.pvp-map-pick em { font-style: normal; font-size: 10.5px; font-weight: 800; color: var(--blue-d); }
+.pvp-map-pick i { font-style: normal; font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pvp-vote { margin: 10px 0 4px; padding: 10px; border-radius: 16px; border: 2.5px solid var(--ink); background: linear-gradient(180deg, #ffffff, #f2f8ff); box-shadow: 0 3px 0 rgba(27, 43, 69, .2); }
+.pv-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 7px; }
+.pv-head b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 15px; color: var(--ink); }
+.pv-head span { font-size: 11px; font-weight: 700; color: var(--muted); }
+.pv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 34vh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 1px; }
+.pv-map { position: relative; display: flex; align-items: center; gap: 6px; overflow: hidden; padding: 8px 8px; border-radius: 12px; border: 2px solid var(--ink); background: #fff; text-align: left; min-height: 50px; }
+.pv-map .pv-fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(255, 216, 77, .75), rgba(255, 201, 60, .28)); pointer-events: none; transition: width .25s ease; }
+.pv-map .pv-body { position: relative; z-index: 1; display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pv-map .pv-body b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 13.5px; font-weight: 400; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-map .pv-body em { font-style: normal; font-size: 9.5px; font-weight: 800; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-map .pv-count { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.pv-map .pv-count b { font-family: 'Barlow Condensed', sans-serif; font-size: 15px; color: var(--ink); line-height: 1; }
+.pv-map .pv-count small { font-size: 9px; font-weight: 800; color: var(--muted); }
+.pv-map.mine { border-color: var(--blue-d); box-shadow: 0 0 0 2.5px rgba(47, 139, 255, .35); }
+.pv-map.mine::after { content: "✔"; position: absolute; top: 3px; right: 5px; z-index: 2; font-size: 10px; color: var(--blue-d); font-weight: 900; }
+.pv-map.current { outline: 2px dashed rgba(27, 43, 69, .3); outline-offset: -4px; }
+.pv-note { margin-top: 7px; font-size: 11px; font-weight: 700; color: var(--muted); line-height: 1.35; }
+.pv-note.done { color: #0a8f4d; }
+.pv-note.picked { color: var(--ink); background: #fff3b0; border: 2px solid var(--ink); border-radius: 10px; padding: 5px 8px; }
+
+/* ---- owner / sub badges in PvP ---- */
+.pvp-tag.owner { background: linear-gradient(180deg, #ffe866, #ffc72c); color: var(--ink); font-family: 'Barlow Condensed', sans-serif; font-size: 9.5px; padding: 1px 5px; border-radius: 7px; border: 1.5px solid var(--ink); font-style: normal; font-weight: 800; white-space: nowrap; }
+.pvp-tag.sub { background: #efe4ff; color: var(--ink); font-size: 9.5px; padding: 1px 4px; border-radius: 7px; border: 1.5px solid var(--ink); font-style: normal; }
+.online-hud-chip .ohc-owner { flex: none; padding: 2px 6px; border-radius: 999px; background: linear-gradient(180deg, #ffe866, #ffc72c); color: var(--ink); font-size: 10px; font-weight: 800; font-family: 'Barlow Condensed', sans-serif; letter-spacing: .3px; border: 1.5px solid var(--ink); }
+
+/* ---- supa admin players tab unlock-all button ---- */
+.sac-pbtn2.unlockall { background: linear-gradient(180deg, #eafff2, #c9f5dc); color: #0a6b3a; border-color: #0a6b3a; }
+
+@media (max-width: 360px) {
+  .mpc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .chat-drawer { right: 6px; width: calc(100vw - 12px); }
+  .map-quick-btn em { display: none; }
+}

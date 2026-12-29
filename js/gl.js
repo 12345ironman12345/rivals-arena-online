@@ -133,7 +133,7 @@ window.RA = window.RA || {};
   function makeAtlas() {
     var TS = 128;
     var cv = document.createElement('canvas');
-    cv.width = 512; cv.height = 512;
+    cv.width = 512; cv.height = 640; // v9.0 — 4 cols × 5 rows (tiles 0..15 unchanged + 16..19 plaza env tiles)
     var g = cv.getContext('2d');
     var seed = 1337;
     function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
@@ -333,6 +333,58 @@ window.RA = window.RA || {};
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, TS, TS);
       glossTop();
     });
+    /* ---- v9.0 PLAZA env tiles (16..19): polished marble floor · light slate metal · soft turf · energy swirl ---- */
+    // 16 polished white marble panel (soft grey veining + fine panel seams)
+    tile(16, function () {
+      g.fillStyle = '#f7f9fc'; g.fillRect(0, 0, TS, TS);
+      for (var v = 0; v < 7; v++) {
+        g.strokeStyle = 'rgba(150,170,195,' + (0.10 + (v % 3) * 0.05) + ')'; g.lineWidth = 1 + (v % 2);
+        g.beginPath();
+        var yy = 8 + v * 19 + rnd() * 6;
+        g.moveTo(-4, yy);
+        g.bezierCurveTo(30, yy + (rnd() - 0.5) * 26, 78, yy + (rnd() - 0.5) * 26, TS + 4, yy + (rnd() - 0.5) * 14);
+        g.stroke();
+      }
+      g.strokeStyle = 'rgba(40,65,100,.16)'; g.lineWidth = 2.5; g.strokeRect(1.5, 1.5, TS - 3, TS - 3);
+      g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.5; g.strokeRect(4.5, 4.5, TS - 9, TS - 9);
+      var gr = g.createLinearGradient(0, 0, TS, TS);
+      gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(170,200,235,.18)');
+      g.fillStyle = gr; g.fillRect(0, 0, TS, TS);
+    });
+    // 17 light slate / brushed metal panel
+    tile(17, function () {
+      g.fillStyle = '#dfe7f0'; g.fillRect(0, 0, TS, TS);
+      for (var b = 0; b < TS; b += 2) {
+        g.fillStyle = 'rgba(255,255,255,' + (0.05 + rnd() * 0.12) + ')'; g.fillRect(0, b, TS, 1);
+        g.fillStyle = 'rgba(60,85,120,' + (rnd() * 0.06) + ')'; g.fillRect(0, b + 1, TS, 1);
+      }
+      g.strokeStyle = 'rgba(35,55,90,.28)'; g.lineWidth = 3; g.strokeRect(2, 2, TS - 4, TS - 4);
+      g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.4; g.strokeRect(5.5, 5.5, TS - 11, TS - 11);
+      glossTop();
+    });
+    // 18 soft turf / lawn
+    tile(18, function () {
+      g.fillStyle = '#8fe06a'; g.fillRect(0, 0, TS, TS);
+      for (var i = 0; i < 420; i++) {
+        var gx = rnd() * TS, gy = rnd() * TS, hh = 3 + rnd() * 5;
+        g.strokeStyle = rnd() > 0.5 ? 'rgba(70,170,70,.45)' : 'rgba(210,255,170,.45)'; g.lineWidth = 1.3;
+        g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx + (rnd() - 0.5) * 3, gy - hh); g.stroke();
+      }
+      var gr2 = g.createLinearGradient(0, 0, 0, TS);
+      gr2.addColorStop(0, 'rgba(255,255,255,.18)'); gr2.addColorStop(1, 'rgba(20,80,30,.14)');
+      g.fillStyle = gr2; g.fillRect(0, 0, TS, TS);
+    });
+    // 19 swirling energy field (portal membrane / glow rings)
+    tile(19, function () {
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, TS, TS);
+      for (var r = 0; r < 6; r++) {
+        g.strokeStyle = 'rgba(150,220,255,' + (0.5 - r * 0.06) + ')'; g.lineWidth = 7 - r * 0.6;
+        g.beginPath(); g.ellipse(64, 64, 14 + r * 10, 9 + r * 9, 0.5 + r * 0.25, 0, 6.3); g.stroke();
+      }
+      var sg = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+      sg.addColorStop(0, 'rgba(255,255,255,.95)'); sg.addColorStop(0.5, 'rgba(255,255,255,.15)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = sg; g.fillRect(0, 0, TS, TS);
+    });
     return cv;
   }
   RA.makeAtlas = makeAtlas;
@@ -361,7 +413,7 @@ window.RA = window.RA || {};
     'void main(){',
     '  vec2 cell = vec2(mod(vTile, 4.0), floor(vTile / 4.0));',
     '  vec2 f = fract(vUV) * 0.96 + 0.02;',
-    '  vec3 t = texture2D(uTex, (cell + f) * 0.25).rgb;',
+    '  vec3 t = texture2D(uTex, (cell + f) * vec2(0.25, 0.2)).rgb;',,
     '  t = clamp((t - 0.5) * 1.04 + 0.50, 0.0, 1.0);',
     '  vec3 n = normalize(vN);',
     '  float diff = max(dot(n, normalize(uLight)), 0.0);',
@@ -597,12 +649,18 @@ window.RA = window.RA || {};
   Renderer.prototype.setMap = function (map) {
     this.map = map;
     var arr = [];
-    var boxes = map.boxes;
-    for (var i = 0; i < boxes.length; i++) {
-      var b = boxes[i];
-      var col = hexRGB(b.color);
-      col.push(b.em ? 1 : 0);
-      pushBoxR(arr, null, 0, 0, 0, b.x, b.y + b.h * 0.5, b.z, b.w, b.h, b.d, col, b.tile, b.uv);
+    if (map.rawVerts && map.rawVerts.length) { // v9.0 — prebuilt curved-mesh vertices (hub plaza)
+      var rv = map.rawVerts;
+      for (var rk = 0; rk < rv.length; rk++) arr.push(rv[rk]);
+    }
+    if (!map.hideBoxes) {
+      var boxes = map.boxes;
+      for (var i = 0; i < boxes.length; i++) {
+        var b = boxes[i];
+        var col = hexRGB(b.color);
+        col.push(b.em ? 1 : 0);
+        pushBoxR(arr, null, 0, 0, 0, b.x, b.y + b.h * 0.5, b.z, b.w, b.h, b.d, col, b.tile, b.uv);
+      }
     }
     this.worldData = new Float32Array(arr);
     this.worldCount = arr.length / 13;
@@ -611,7 +669,7 @@ window.RA = window.RA || {};
       var gl = this.gl;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vboWorld);
       gl.bufferData(gl.ARRAY_BUFFER, this.worldData, gl.STATIC_DRAW);
-    } else {
+    } else if (!map.hideBoxes) {
       this.fbWorld = buildFallbackWorld(map);
     }
   };

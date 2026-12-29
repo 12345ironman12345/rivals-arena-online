@@ -2683,7 +2683,7 @@ window.RA = window.RA || {};
     },
     key: {
       id: 'key', name: '열쇠 상자', sub: 'KEY CRATE', price: 3, currency: 'keys',
-      tagline: '무기 스킨 또는 보너스 열쇠까지 한 번에! (피클스는 나오지 않습니다)',
+      tagline: '무기 스킨 또는 보너스 열쇠까지 한 번에! (리바는 나오지 않습니다)',
       odds: [
         { kind: 'skin', rarity: 'rare', label: '희귀 스킨', w: 38 },
         { kind: 'skin', rarity: 'epic', label: '영웅 스킨', w: 14 },

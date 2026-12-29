@@ -177,6 +177,8 @@ window.RA = window.RA || {};
       announcement: {
         enabled: !!a.enabled,
         text: typeof a.text === 'string' ? a.text : '',
+        style: ['info', 'event', 'warn', 'urgent'].indexOf(a.style) >= 0 ? a.style : 'info',
+        popup: !!a.popup,
         updated_at: Math.max(0, parseInt(a.updated_at, 10) || 0)
       },
       price_multiplier: Math.round(m * 100) / 100
@@ -214,20 +216,77 @@ window.RA = window.RA || {};
     }
     return '<span class="price-num">' + eff + '</span>';
   };
+  function noticeTagText(style) {
+    if (style === 'event') return '🎉 이벤트';
+    if (style === 'warn') return '⚠️ 주의';
+    if (style === 'urgent') return '🚨 긴급';
+    return '📢 전체 공지';
+  }
+  function noticeSig(txt) {
+    var h = 5381, s = String(txt || '');
+    for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  function ensureNoticePopup() {
+    var el = document.getElementById('noticePopup');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'noticePopup';
+    el.className = 'notice-popup hidden';
+    el.setAttribute('role', 'alertdialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', '공지');
+    el.innerHTML = '<div class="np-card np-info" id="noticePopupCard">' +
+      '<div class="np-kicker" id="noticePopupKicker">📢 전체 공지</div>' +
+      '<div class="np-text" id="noticePopupText"></div>' +
+      '<button type="button" class="np-btn" id="noticePopupClose">확인</button></div>';
+    (document.getElementById('app') || document.body).appendChild(el);
+    el.addEventListener('click', function (ev) {
+      if (ev.target === el || (ev.target && ev.target.id === 'noticePopupClose')) closeNoticePopup();
+    });
+    return el;
+  }
+  var popupShowingSig = null;
+  function closeNoticePopup() {
+    var el = document.getElementById('noticePopup');
+    if (el) el.classList.add('hidden');
+    if (popupShowingSig) {
+      try { localStorage.setItem('ra_notice_popup_seen', popupShowingSig); } catch (e) {}
+      popupShowingSig = null;
+    }
+  }
+  function paintNoticePopup(a, txt, show) {
+    var el = ensureNoticePopup();
+    if (!show || !a || !a.popup || !txt) { closeNoticePopup(); return; }
+    var sig = noticeSig(txt);
+    var seen = '';
+    try { seen = localStorage.getItem('ra_notice_popup_seen') || ''; } catch (e) {}
+    if (seen === sig && popupShowingSig !== sig) { closeNoticePopup(); return; }
+    var style = ['info', 'event', 'warn', 'urgent'].indexOf(a.style) >= 0 ? a.style : 'info';
+    el.className = 'notice-popup pop-' + style;
+    var k = document.getElementById('noticePopupKicker');
+    var t = document.getElementById('noticePopupText');
+    var card = document.getElementById('noticePopupCard');
+    if (k) k.textContent = noticeTagText(style);
+    if (t) t.textContent = txt;
+    if (card) card.className = 'np-card np-' + style;
+    popupShowingSig = sig;
+  }
   function paintAnnouncement() {
     var a = Core.config.announcement || {};
     var txt = typeof a.text === 'string' ? a.text.trim() : '';
     var show = !!(a.enabled && txt);
+    var style = ['info', 'event', 'warn', 'urgent'].indexOf(a.style) >= 0 ? a.style : 'info';
     var nodes = document.querySelectorAll('[data-ann]');
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
-      if (!show) { el.classList.add('hidden'); el.innerHTML = ''; continue; }
+      if (!show) { el.className = 'ann-banner hidden'; el.innerHTML = ''; continue; }
       var key = 'ra_ann_dismiss_' + (a.updated_at || 0);
       var dismissed = false;
       try { dismissed = sessionStorage.getItem(key) === '1'; } catch (e) {}
       if (dismissed) { el.classList.add('hidden'); continue; }
-      el.classList.remove('hidden');
-      el.innerHTML = '<span class="ann-tag">📢 전체 공지</span><span class="ann-text"></span><button type="button" class="ann-x" aria-label="공지 닫기">✕</button>';
+      el.className = 'ann-banner ann-' + style;
+      el.innerHTML = '<span class="ann-tag">' + noticeTagText(style) + '</span><span class="ann-text"></span><button type="button" class="ann-x" aria-label="공지 닫기">✕</button>';
       var tx = el.querySelector('.ann-text');
       if (tx) tx.textContent = txt;
       var xb = el.querySelector('.ann-x');
@@ -238,6 +297,7 @@ window.RA = window.RA || {};
         };
       })(key));
     }
+    paintNoticePopup(a, txt, show);
   }
   Core.paintAnnouncement = paintAnnouncement;
   Core.applyConfig = function (cfg) {
@@ -268,30 +328,50 @@ window.RA = window.RA || {};
      ADMIN COMBAT CHEATS — strictly OFF by default, admin session only,
      explicitly toggled by the admin, always reset on logout / match start.
      ============================================================ */
-  function freshCheats() { return { godMode: false, oneShot: false, infiniteAmmo: false, speed: 1, jump: 1 }; }
-  Core.adminCheats = freshCheats();
-  Core.resetAdminCheats = function () {
-    Core.adminCheats = freshCheats();
+  function freshCheats() { return { active: false, godMode: false, oneShot: false, infiniteAmmo: false, noCooldown: false, speed: 1, jump: 1 }; }
+  /* One shared cheat state: the Supabase owner console toggles RA.AdminCheats directly and the
+     legacy in-game drawer toggles this same object. Every flag starts OFF on each page load. */
+  if (!RA.AdminCheats) RA.AdminCheats = freshCheats();
+  Core.adminCheats = RA.AdminCheats;
+  function cheatAllowed() {
+    var A = RA.AdminCheats;
+    if (A && A.active === true) return true; // verified owner admin session (Supabase console)
+    return Core.canCheat();                   // legacy admin/subadmin session
+  }
+  Core.cheatAllowed = cheatAllowed;
+  /* force=true wipes everything incl. the session gate (logout / refresh). During a verified
+     owner session the match start / lobby return KEEP the admin's toggles until they turn them
+     off, log out, or reload (“내가 원할 때만”). */
+  Core.resetAdminCheats = function (force) {
+    var A = RA.AdminCheats;
+    if (A && A.active === true && !force) {
+      syncAdminCheatUI();
+      if (Core.syncCursor) Core.syncCursor();
+      return;
+    }
+    var fresh = freshCheats();
+    if (A) { for (var k in fresh) { if (Object.prototype.hasOwnProperty.call(fresh, k)) A[k] = fresh[k]; } }
+    else { RA.AdminCheats = fresh; Core.adminCheats = fresh; }
     var dr = $('adminCheatDrawer');
     if (dr) dr.classList.add('hidden');
     syncAdminCheatUI();
     if (Core.syncCursor) Core.syncCursor();
   };
   Core.cheatActive = function (key) {
-    if (!Core.canCheat()) return false;
-    return !!Core.adminCheats[key];
+    if (!cheatAllowed()) return false;
+    return !!RA.AdminCheats[key];
   };
   Core.cheatSpeed = function () {
-    if (!Core.canCheat()) return 1;
-    var v = Number(Core.adminCheats.speed);
+    if (!cheatAllowed()) return 1;
+    var v = Number(RA.AdminCheats.speed);
     if (!(v === v) || v < 1) return 1;
     return v > 2.5 ? 2.5 : v;
   };
   Core.cheatJump = function () {
-    if (!Core.canCheat()) return 1;
-    var v = Number(Core.adminCheats.jump);
+    if (!cheatAllowed()) return 1;
+    var v = Number(RA.AdminCheats.jump);
     if (!(v === v) || v < 1) return 1;
-    return v > 2.2 ? 2.2 : v;
+    return v > 2.5 ? 2.5 : v;
   };
   function syncAdminCheatUI() {
     var btn = $('adminCheatBtn'), dr = $('adminCheatDrawer');
@@ -524,6 +604,23 @@ window.RA = window.RA || {};
     RA.Sfx.play('unlock');
     toast('🔑 ' + w.name + ' 해금 완료!' + (Core.canCheat() ? ' (관리자 ∞ 해금)' : ''));
     return true;
+  };
+  /* Admin console → 🔓 내 전체 무기 즉시 해금: unlocks all 48 standard weapons on this device. */
+  Core.unlockAllWeapons = function () {
+    if (!G || !G.save) return 0;
+    if (!(Core.canCheat() || (RA.AdminCheats && RA.AdminCheats.active === true))) return 0;
+    var list = Object.keys(RA.WEAPONS || {}), n = 0;
+    for (var i = 0; i < list.length; i++) {
+      var wid = list[i];
+      if (RA.isOpWeapon && RA.isOpWeapon(wid)) continue;
+      if (!G.save.unlocked[wid]) { G.save.unlocked[wid] = 1; n++; }
+    }
+    try { Core.storageSet('ra_unlocked_weapons', JSON.stringify(Object.keys(G.save.unlocked || {}))); } catch (e) {}
+    if (RA.Auth && RA.Auth.markDirty) { try { RA.Auth.markDirty(); } catch (e2) {} }
+    if (RA.FPS && RA.FPS.buildHotbar) { try { RA.FPS.buildHotbar(); } catch (e3) {} }
+    paintWallets();
+    if (G.tab === 'armory') { try { renderArmory(); } catch (e4) {} }
+    return n;
   };
 
   /* ============================================================
@@ -2152,7 +2249,7 @@ window.RA = window.RA || {};
           Core.questEvent('purchase', 1);
           RA.Sfx.play('buy'); toast(sk.name + ' 스킨 해금 · 장착 완료!' + (Core.canCheat() ? ' (관리자 ∞ 해금)' : '')); renderArmory(); drawShowcase();
         } else {
-          RA.Sfx.play('deny'); toast('피클스가 부족합니다 · ' + (skPrice - s.coins) + ' 피클스 더 필요');
+          RA.Sfx.play('deny'); toast('리바가 부족합니다 · ' + (skPrice - s.coins) + ' 리바 더 필요');
         }
       });
       grid.appendChild(card);
@@ -2213,7 +2310,7 @@ window.RA = window.RA || {};
             Core.questEvent('purchase', 1);
             RA.Sfx.play('buy'); toast(it.name + ' 해금 · 장착 완료!' + (Core.canCheat() ? ' (관리자 ∞ 해금)' : '')); renderAvatarShop();
           } else {
-            RA.Sfx.play('deny'); toast('피클스가 부족합니다 · ' + (itPrice - s.coins) + ' 피클스 더 필요');
+            RA.Sfx.play('deny'); toast('리바가 부족합니다 · ' + (itPrice - s.coins) + ' 리바 더 필요');
           }
         });
         row.appendChild(card);
@@ -2611,7 +2708,7 @@ window.RA = window.RA || {};
     if (!adm) {
       var cPrice = Core.priceOf(c.price);
       if (c.currency === 'coins') {
-        if (s.coins < cPrice) { RA.Sfx.play('deny'); toast('피클스가 부족합니다 · ' + (cPrice - s.coins) + ' 피클스 더 필요'); return; }
+        if (s.coins < cPrice) { RA.Sfx.play('deny'); toast('리바가 부족합니다 · ' + (cPrice - s.coins) + ' 리바 더 필요'); return; }
         s.coins -= cPrice; Core.saveSet('coins', s.coins);
       } else {
         if ((s.keys || 0) < cPrice) { RA.Sfx.play('deny'); toast('열쇠가 부족합니다 · ' + (cPrice - (s.keys || 0)) + '개 더 필요'); return; }
@@ -2644,7 +2741,7 @@ window.RA = window.RA || {};
         reward.note = 'NEW! ' + wdef.name + '에 자동 장착됐습니다.';
       }
     }
-    reward.name = String(reward.name).replace('피클스', '피클스');
+    reward.name = String(reward.name).replace('리바', '리바');
     G.crateLast = { kind: kind, reward: reward };
     G.crateBusy = true;
     paintWallets();

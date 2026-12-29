@@ -22,7 +22,7 @@ window.RA = window.RA || {};
   var MAX_CUR = 1e15 - 1; // 999,999,999,999,999 — stays within Number.MAX_SAFE_INTEGER
   // v4.4 — on a view-only link (or an offline / static copy) every fetch("api/...") is blocked or
   // answers with a non-JSON page, so login & admin login can never work there. Say so plainly.
-  var OFFLINE_MSG = STATIC_MODE ? STATIC_MSG : "보기 전용 링크에서는 로그인할 수 없어요. 피클 앱에서 열거나 '같이 쓰기 초대'로 들어와 주세요.";
+  var OFFLINE_MSG = STATIC_MODE ? STATIC_MSG : "이 링크에서는 로그인할 수 없어요. 게임 주소를 일반 브라우저에서 열어 주세요.";
   var S = {
     initialized: false,
     backend: false,
@@ -157,7 +157,13 @@ window.RA = window.RA || {};
   Auth.isRoot = function () { return !!(S.admin && (S.admin.is_root || S.admin.role === 'admin')); };
   Auth.isLoggedIn = function () { return !!(S.admin || S.user); };
   Auth.statusLabel = function () {
-    if (window.RA.Supa && RA.Supa.on) return RA.Supa.getNickname() || '게스트';
+    if (window.RA.Supa && RA.Supa.on) {
+      var nick = RA.Supa.getNickname() || '게스트';
+      var role = RA.Supa.adminRole ? RA.Supa.adminRole() : null;
+      if (role === 'owner') return '👑 ' + nick;
+      if (role === 'sub') return '🛡️ ' + nick;
+      return nick;
+    }
     if (S.admin) return S.admin.role === 'subadmin' ? '⭐ 부관리자 ∞' : '👑 ADMIN ∞';
     if (S.user) return S.user.display_name || S.user.username || '로그인됨';
     return '게스트';
@@ -183,12 +189,13 @@ window.RA = window.RA || {};
 
   function refreshButtons() {
     var label = Auth.statusLabel();
+    var supaAdm = !!(window.RA.Supa && RA.Supa.on && RA.Supa.isAdminSession && RA.Supa.isAdminSession());
     ['btnAccount', 'btnAccount2', 'btnAccount3', 'btnAccount4'].forEach(function (id, i) {
       var btn = $(id);
       if (!btn) return;
-      btn.classList.toggle('is-admin-acct', !!S.admin);
-      btn.classList.toggle('is-user-acct', !S.admin && !!S.user);
-      btn.dataset.state = S.admin ? 'admin' : (S.user ? 'user' : 'guest');
+      btn.classList.toggle('is-admin-acct', !!S.admin || supaAdm);
+      btn.classList.toggle('is-user-acct', !S.admin && !supaAdm && !!S.user);
+      btn.dataset.state = (S.admin || supaAdm) ? 'admin' : (S.user ? 'user' : 'guest');
       var lbl = $(['acctLabel', 'acctLabel2', 'acctLabel3', 'acctLabel4'][i]);
       if (lbl) lbl.textContent = label;
     });
@@ -467,7 +474,7 @@ window.RA = window.RA || {};
   }
 
   function resetCheats() {
-    if (RA.Core && RA.Core.resetAdminCheats) { try { RA.Core.resetAdminCheats(); } catch (e) {} }
+    if (RA.Core && RA.Core.resetAdminCheats) { try { RA.Core.resetAdminCheats(true); } catch (e) {} }
   }
 
   function wipeAdminLocal() {
@@ -562,7 +569,7 @@ window.RA = window.RA || {};
     }
     if (S.offline) {
       return '<div class="auth-netbar off" id="authNetBar" data-state="off" role="status" aria-live="polite">' +
-        '<b>📡 보기 전용 링크 — 로그인 불가 · 피클 앱 &#39;같이 쓰기&#39;로 열기</b></div>';
+        '<b>📡 보기 전용 링크 — 로그인 불가 · 일반 브라우저에서 열기</b></div>';
     }
     return '<div class="auth-netbar ok" id="authNetBar" data-state="ok" role="status" aria-live="polite">' +
       '<b>🟢 서버 연결됨</b><span>로그인 · 계정 저장 가능</span></div>';
@@ -576,7 +583,7 @@ window.RA = window.RA || {};
       b.classList.toggle('is-net-off', off);
       b.classList.toggle('is-net-on', !off);
       b.setAttribute('data-net', off ? 'offline' : 'online');
-      b.title = STATIC_MODE ? STATIC_MSG : (off ? "📡 보기 전용 링크 — 로그인 불가 · 피클 앱 '같이 쓰기'로 열기" : '🟢 서버 연결됨 · 계정');
+      b.title = STATIC_MODE ? STATIC_MSG : (off ? "📡 보기 전용 링크 — 로그인 불가 · 일반 브라우저에서 열기" : '🟢 서버 연결됨 · 계정');
     });
     var bar = $('authNetBar');
     if (bar) {
@@ -588,7 +595,7 @@ window.RA = window.RA || {};
     if (off && !STATIC_MODE && panels && !warn) {
       var w = document.createElement('div');
       w.className = 'auth-warn'; w.id = 'authOfflineWarn';
-      w.innerHTML = '📡 보기 전용 링크에서는 로그인할 수 없어요.<br>피클 앱에서 열거나 &#39;같이 쓰기 초대&#39;로 들어와 주세요.';
+      w.innerHTML = '📡 보기 전용 링크에서는 로그인할 수 없어요.<br>게임 주소를 일반 브라우저에서 열어 주세요.';
       panels.parentNode.insertBefore(w, panels);
     } else if (!off && warn && warn.parentNode) {
       warn.parentNode.removeChild(warn);
@@ -636,6 +643,12 @@ window.RA = window.RA || {};
   }
 
   Auth.openModal = function (tab) {
+    // Phase 2 — Supabase online: profile / persistent admin console are handled by Supa.
+    if (window.RA.Supa && RA.Supa.on && RA.Supa.openModal) {
+      sfx('ui');
+      RA.Supa.openModal(tab === 'login' ? 'player' : 'auto');
+      return;
+    }
     S.busy = false;
     if (STATIC_MODE) { S.modalTab = 'login'; S.view = 'forms'; }
     else if (tab) { S.modalTab = tab; S.view = 'forms'; }
@@ -660,7 +673,7 @@ window.RA = window.RA || {};
         '<div class="auth-pw-wrap"><input id="loginPass" name="password" type="password" maxlength="64" autocomplete="current-password" enterkeyhint="go" placeholder="비밀번호">' + pwEyeBtn('loginPass') + '</div></div>' +
       '<div class="auth-msg" id="authMsg" role="alert" aria-live="polite"></div>' +
       '<button class="auth-submit yellow" id="loginSubmit" type="submit">로그인</button>' +
-      '<p class="auth-note">로그인하면 피클스 · 열쇠 · 무기 · 퀘스트가 서버에 저장되어 다른 휴대폰이나 컴퓨터에서도 이어서 플레이할 수 있어요.</p>' +
+      '<p class="auth-note">로그인하면 리바 · 열쇠 · 무기 · 퀘스트가 서버에 저장되어 다른 휴대폰이나 컴퓨터에서도 이어서 플레이할 수 있어요.</p>' +
       '</form>';
   }
 
@@ -674,7 +687,7 @@ window.RA = window.RA || {};
         '<div class="auth-pw-wrap"><input id="regPass" name="password" type="password" maxlength="64" autocomplete="new-password" enterkeyhint="next" placeholder="비밀번호">' + pwEyeBtn('regPass') + '</div></div>' +
       '<div class="auth-field"><label for="regPass2">비밀번호 확인</label>' +
         '<input id="regPass2" type="password" maxlength="64" autocomplete="new-password" enterkeyhint="go" placeholder="비밀번호 확인"></div>' +
-      '<div class="auth-grant" id="regGrant">🎁 열쇠 5 · 기본 무기 6종 (피클스는 관리자 지급 전용)</div>' +
+      '<div class="auth-grant" id="regGrant">🎁 열쇠 5 · 기본 무기 6종 (리바는 관리자 지급 전용)</div>' +
       '<div class="auth-msg" id="authMsg" role="alert" aria-live="polite"></div>' +
       '<button class="auth-submit green" id="regSubmit" type="submit">가입하고 바로 로그인</button>' +
       '</form>';
@@ -705,7 +718,7 @@ window.RA = window.RA || {};
         '</form>' +
       '</div>' +
       '<div class="auth-msg" id="authMsg" role="alert" aria-live="polite"></div>' +
-      '<div class="auth-warn">⚠️ 나가는 즉시 자동으로 로그아웃됩니다.<br>관리자 세션에서는 피클스 ∞ · 열쇠 ∞로 모든 계정을 관리할 수 있어요.</div>' +
+      '<div class="auth-warn">⚠️ 나가는 즉시 자동으로 로그아웃됩니다.<br>관리자 세션에서는 리바 ∞ · 열쇠 ∞로 모든 계정을 관리할 수 있어요.</div>' +
       '<p class="auth-note">보안을 위해 관리자 세션은 30분 미사용 시 만료되며, 화면을 나가거나 새로고침하면 즉시 로그아웃됩니다.</p>';
   }
 
@@ -724,7 +737,7 @@ window.RA = window.RA || {};
       '<button type="button" role="tab" class="auth-tab' + (t === 'admin' ? ' active' : '') + '" data-auth-tab="admin" aria-selected="' + (t === 'admin' ? 'true' : 'false') + '">관리자</button>' +
       '</div>';
     if (S.offline) {
-      h += '<div class="auth-warn" id="authOfflineWarn">📡 보기 전용 링크에서는 로그인할 수 없어요.<br>피클 앱에서 열거나 &#39;같이 쓰기 초대&#39;로 들어와 주세요.</div>';
+      h += '<div class="auth-warn" id="authOfflineWarn">📡 보기 전용 링크에서는 로그인할 수 없어요.<br>게임 주소를 일반 브라우저에서 열어 주세요.</div>';
     }
     h += '<div class="auth-panels">' + (t === 'login' ? loginPanelHtml() : (t === 'register' ? registerPanelHtml() : adminPanelHtml())) + '</div>';
     h += '<button type="button" class="auth-guest" id="authGuest">게스트로 계속</button>';
@@ -765,7 +778,7 @@ window.RA = window.RA || {};
       '<span>RP <b id="acctViewRp">' + fmt(rp) + '</b></span>' +
       '<span>승리 <b id="acctViewWins">' + fmt(wins) + '</b></span>' +
       '<span>열쇠 <b id="acctViewKeys">' + fmt(keys) + '</b></span>' +
-      '<span>피클스 <b id="acctViewPickles">' + fmt(coins) + '</b></span>' +
+      '<span>리바 <b id="acctViewPickles">' + fmt(coins) + '</b></span>' +
       '</div>';
     if (isAdminSess) {
       h += '<div class="auth-warn">⚠️ 관리자 세션은 화면을 나가거나 새로고침하면 즉시 로그아웃되고, 30분 사용하지 않아도 자동 로그아웃됩니다.</div>';
@@ -785,10 +798,8 @@ window.RA = window.RA || {};
   function renderAuthModal() {
     var card = $('authCard');
     if (!card) return;
-    // Phase 2 — Supabase online: nickname profile + admin settings modal.
+    // Phase 2 — Supabase online: nickname profile + admin console modal (view state lives in Supa).
     if (window.RA.Supa && RA.Supa.on) {
-      RA.Supa.adminPw = null; RA.Supa.ui.players = null; RA.Supa.ui.settingsDraft = null;
-      RA.Supa.ui.view = 'player'; RA.Supa.ui.msg = ''; RA.Supa.ui.msgCls = '';
       RA.Supa.renderModal(card);
       return;
     }
@@ -1034,7 +1045,7 @@ window.RA = window.RA || {};
       '</div>' +
       '<button class="adm-refresh" id="admRefresh">새로고침</button>' +
       '</div>';
-    html += '<div class="adm-table-head"><span>계정</span><span>상태</span><span>피클스</span><span>열쇠</span><span>RP</span><span>관리</span></div>';
+    html += '<div class="adm-table-head"><span>계정</span><span>상태</span><span>리바</span><span>열쇠</span><span>RP</span><span>관리</span></div>';
     html += '<div class="adm-list" id="admList"><div class="adm-loading">불러오는 중...</div></div>';
     return html;
   }
@@ -1053,7 +1064,7 @@ window.RA = window.RA || {};
     var p = $('admMultPreview');
     if (p) {
       var base = 100, eff = m === 1 ? base : Math.max(1, Math.round(base * m));
-      p.textContent = '배율 ' + multTag(m) + ' · 예: 100 피클스 가격 → ' + eff + ' 피클스';
+      p.textContent = '배율 ' + multTag(m) + ' · 예: 100 리바 가격 → ' + eff + ' 리바';
     }
   }
 
@@ -1087,9 +1098,9 @@ window.RA = window.RA || {};
     var b = S.bulk || (S.bulk = { pickles: '', keys: '', scope: 'active' });
     var h = '<div class="adm-card" data-adm-panel="bulk">';
     h += '<div class="adm-card-title">🎁 전체 유저 일괄 지급</div>';
-    h += '<div class="adm-card-sub">피클스·열쇠를 한 번에 지급하거나 회수합니다. 잔액은 0 미만으로 내려가지 않고 루트 관리자 계정은 제외됩니다. (±999,999,999,999,999)</div>';
+    h += '<div class="adm-card-sub">리바·열쇠를 한 번에 지급하거나 회수합니다. 잔액은 0 미만으로 내려가지 않고 루트 관리자 계정은 제외됩니다. (±999,999,999,999,999)</div>';
     h += '<div class="adm-bulk-grid">' +
-      '<label class="adm-field"><span>피클스 증감 (+ 지급 / - 회수)</span><input id="admBulkPickles" data-bulk="pickles" type="number" inputmode="numeric" min="' + (-MAX_CUR) + '" max="' + MAX_CUR + '" step="1" value="' + esc(b.pickles) + '" placeholder="예: 100"></label>' +
+      '<label class="adm-field"><span>리바 증감 (+ 지급 / - 회수)</span><input id="admBulkPickles" data-bulk="pickles" type="number" inputmode="numeric" min="' + (-MAX_CUR) + '" max="' + MAX_CUR + '" step="1" value="' + esc(b.pickles) + '" placeholder="예: 100"></label>' +
       '<label class="adm-field"><span>열쇠 증감 (+ 지급 / - 회수)</span><input id="admBulkKeys" data-bulk="keys" type="number" inputmode="numeric" min="' + (-MAX_CUR) + '" max="' + MAX_CUR + '" step="1" value="' + esc(b.keys) + '" placeholder="예: 2"></label>' +
       '</div>';
     h += '<div class="adm-form-row"><span class="adm-card-sub" style="margin:0">대상</span><div class="adm-scope" id="admBulkScope">' +
@@ -1097,7 +1108,7 @@ window.RA = window.RA || {};
       '<button type="button" class="adm-filter' + (b.scope === 'all' ? ' active' : '') + '" data-bulk-scope="all">전체 계정</button>' +
       '</div></div>';
     if (S.pendingBulk) {
-      h += '<div class="adm-bulk-confirm"><span>정말 ' + (S.pendingBulk.scope === 'all' ? '전체 계정' : '활성 계정') + '에게 피클스 ' + fmtSigned(S.pendingBulk.pickles) + ' · 열쇠 ' + fmtSigned(S.pendingBulk.keys) + ' 을(를) 일괄 적용할까요?</span>' +
+      h += '<div class="adm-bulk-confirm"><span>정말 ' + (S.pendingBulk.scope === 'all' ? '전체 계정' : '활성 계정') + '에게 리바 ' + fmtSigned(S.pendingBulk.pickles) + ' · 열쇠 ' + fmtSigned(S.pendingBulk.keys) + ' 을(를) 일괄 적용할까요?</span>' +
         '<button type="button" class="adm-act red" id="admBulkConfirm" data-bulk-act="confirm">지급 확인</button>' +
         '<button type="button" class="adm-act" id="admBulkCancel" data-bulk-act="cancel">취소</button></div>';
     } else {
@@ -1224,7 +1235,7 @@ window.RA = window.RA || {};
 
   function askBulk() {
     var pl = bulkFromInputs();
-    if (pl.pickles === 0 && pl.keys === 0) { toast('지급할 피클스 또는 열쇠 값을 입력해 주세요'); sfx('deny'); return; }
+    if (pl.pickles === 0 && pl.keys === 0) { toast('지급할 리바 또는 열쇠 값을 입력해 주세요'); sfx('deny'); return; }
     if (pl.pickles < -MAX_CUR || pl.pickles > MAX_CUR || pl.keys < -MAX_CUR || pl.keys > MAX_CUR) { toast('지급 수량은 -999,999,999,999,999 ~ 999,999,999,999,999 사이여야 합니다'); sfx('deny'); return; }
     S.pendingBulk = pl;
     renderConsoleTab();
@@ -1265,7 +1276,7 @@ window.RA = window.RA || {};
       '<div class="adm-kpi blue"><span>전체 계정</span><b>' + fmt(k.total) + '</b></div>' +
       '<div class="adm-kpi green"><span>활성</span><b>' + fmt(k.active) + '</b></div>' +
       '<div class="adm-kpi red"><span>정지</span><b>' + fmt(k.banned) + '</b></div>' +
-      '<div class="adm-kpi gold"><span>총 피클스</span><b>' + fmt(k.total_pickles) + '</b></div>' +
+      '<div class="adm-kpi gold"><span>총 리바</span><b>' + fmt(k.total_pickles) + '</b></div>' +
       '<div class="adm-kpi yellow"><span>총 열쇠</span><b>' + fmt(k.total_keys) + '</b></div>';
   }
 
@@ -1289,11 +1300,11 @@ window.RA = window.RA || {};
         '<input data-field="newpass" type="password" maxlength="64" autocomplete="new-password" placeholder="비워두면 변경 안 함">' +
         '<button type="button" class="adm-pw-eye" data-pw-toggle aria-label="비밀번호 보기" aria-pressed="false">보기</button>' +
       '</div></div>' +
-      '<label class="adm-field"><span>피클스 (정확히)</span><input data-field="pickles" type="number" min="0" max="' + MAX_CUR + '" value="' + a.pickles + '"></label>' +
+      '<label class="adm-field"><span>리바 (정확히)</span><input data-field="pickles" type="number" min="0" max="' + MAX_CUR + '" value="' + a.pickles + '"></label>' +
       '<label class="adm-field"><span>열쇠 (정확히)</span><input data-field="keys" type="number" min="0" max="' + MAX_CUR + '" value="' + a.keys + '"></label>' +
       '<label class="adm-field"><span>RP (정확히)</span><input data-field="rp" type="number" min="0" max="' + MAX_CUR + '" value="' + a.rp + '"></label>' +
       '</div>';
-    h += '<div class="adm-detail-hint">아이디 · 닉네임 · 새 비밀번호 · 피클스/열쇠/RP를 <b>적용</b> 버튼으로 한 번에 저장합니다. 비밀번호를 바꾸면 그 계정의 기존 로그인은 해제됩니다.</div>';
+    h += '<div class="adm-detail-hint">아이디 · 닉네임 · 새 비밀번호 · 리바/열쇠/RP를 <b>적용</b> 버튼으로 한 번에 저장합니다. 비밀번호를 바꾸면 그 계정의 기존 로그인은 해제됩니다.</div>';
     h += '<div class="adm-detail-actions">' +
       '<button class="adm-act green" data-acct-act="apply" data-user="' + esc(a.username) + '">적용</button>' +
       '<button class="adm-act blue" data-acct-act="unlockall" data-user="' + esc(a.username) + '">모든 무기 해금</button>' +
@@ -1367,11 +1378,11 @@ window.RA = window.RA || {};
         (a.banned ? '<em class="adm-ban">정지</em>' : '') + '</div></div>' +
         '</div>' +
         '<div class="adm-col adm-col-status"><span class="adm-dot ' + (a.banned ? 'off' : 'on') + '"></span>' + (a.banned ? '정지' : '활성') + '</div>' +
-        '<div class="adm-col adm-col-pickles"><span class="adm-lbl">피클스</span><b>' + fmt(a.pickles) + '</b></div>' +
+        '<div class="adm-col adm-col-pickles"><span class="adm-lbl">리바</span><b>' + fmt(a.pickles) + '</b></div>' +
         '<div class="adm-col adm-col-keys"><span class="adm-lbl">열쇠</span><b>' + fmt(a.keys) + '</b></div>' +
         '<div class="adm-col adm-col-rp"><span class="adm-lbl">RP</span><b>' + fmt(a.rp) + '</b></div>' +
         '<div class="adm-col adm-col-actions">' +
-        '<button class="adm-act gold" data-acct-act="add500" data-user="' + user + '">+500 피클스</button>' +
+        '<button class="adm-act gold" data-acct-act="add500" data-user="' + user + '">+500 리바</button>' +
         '<button class="adm-act yellow" data-acct-act="add10k" data-user="' + user + '">+10 🔑</button>' +
         '<button class="adm-act blue' + (S.detail === a.username ? ' open' : '') + '" data-acct-act="detail" data-user="' + user + '">상세 관리</button>' +
         '</div>' +
@@ -1514,7 +1525,7 @@ window.RA = window.RA || {};
     for (var i = 0; i < S.accounts.length; i++) if (S.accounts[i].username === username) { acc = S.accounts[i]; break; }
     var box = actBtn.closest('.adm-acct');
     sfx('ui');
-    if (act === 'add500') { updateAccount(username, { pickles_delta: 500 }, '@' + username + ' +500 피클스'); return; }
+    if (act === 'add500') { updateAccount(username, { pickles_delta: 500 }, '@' + username + ' +500 리바'); return; }
     if (act === 'add10k') { updateAccount(username, { keys_delta: 10 }, '@' + username + ' +10 열쇠'); return; }
     if (act === 'detail') {
       S.detail = (S.detail === username) ? null : username;

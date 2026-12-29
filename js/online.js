@@ -431,7 +431,7 @@ window.RA = window.RA || {};
       return supaSoonHtml('1대1 도전장', '⚔️ <b>1대1 도전장</b> — 같은 맵·규칙으로 기록 대결<br>비동기 도전장은 다음 업데이트에서 열려요. 지금은 🌐 전 세계 랭킹이 실시간으로 동작합니다.');
     }
     if (!isLoggedIn()) {
-      return guestPanelHtml('1대1 도전장', '도전장을 만들려면 로그인이 필요합니다. 같은 맵 · 같은 규칙으로 기록을 겨루고, 이기면 +1 🔑을 받습니다. Pickle의 \'같이 쓰기 초대\'로 친구도 같은 서버에 들어옵니다.');
+      return guestPanelHtml('1대1 도전장', '도전장을 만들려면 로그인이 필요합니다. 같은 맵 · 같은 규칙으로 기록을 겨루고, 이기면 +1 🔑을 받습니다. 주소만 공유하면 친구도 같은 서버에 들어옵니다.');
     }
     var h = '';
     if (S.chResult) h += resultCardHtml(S.chResult);
@@ -1138,7 +1138,7 @@ window.RA = window.RA || {};
     if (isLoggedIn()) { el.classList.add('hidden'); el.innerHTML = ''; return; }
     el.classList.remove('hidden');
     el.innerHTML = '<div class="on-guest-in"><div class="on-guest-txt"><b>🔐 로그인이 필요합니다</b>' +
-      '<span>온라인 랭킹·도전장·방 대결은 계정에 기록이 저장됩니다. Pickle에서 <b>같이 쓰기 초대</b>를 보내면 친구도 같은 서버에서 함께 겨룹니다.</span></div>' +
+      '<span>온라인 랭킹·도전장·방 대결은 계정에 기록이 저장됩니다. 주소만 공유하면 친구도 같은 서버에서 함께 겨룹니다.</span></div>' +
       '<button type="button" class="on-btn primary" data-on-act="login">로그인 / 가입</button></div>';
   }
 

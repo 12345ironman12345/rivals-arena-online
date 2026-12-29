@@ -783,10 +783,31 @@ window.RA = window.RA || {};
      ============================================================ */
   function currentWeapon() { return RA.WEAPONS[G.ents[0].weapon]; }
 
-  /* Admin combat cheats — all getters are gated by a verified admin session in Core. */
-  function cheatInfAmmo() { return !!(RA.Core && RA.Core.cheatActive && RA.Core.cheatActive('infiniteAmmo')); }
-  function cheatSpeedMul() { return (RA.Core && RA.Core.cheatSpeed) ? RA.Core.cheatSpeed() : 1; }
-  function cheatJumpMul() { return (RA.Core && RA.Core.cheatJump) ? RA.Core.cheatJump() : 1; }
+  /* Admin combat cheats — read from window.RA.AdminCheats (owner console toggles, all OFF by
+     default) with safe fallbacks so non-admins see zero behaviour change. */
+  function adminCheatOn(key) {
+    var A = (typeof window !== 'undefined' && window.RA) ? window.RA.AdminCheats : null;
+    if (A && A.active === true && A[key] === true) return true;
+    return !!(RA.Core && RA.Core.cheatActive && RA.Core.cheatActive(key));
+  }
+  function adminCheatMul(key) {
+    var A = (typeof window !== 'undefined' && window.RA) ? window.RA.AdminCheats : null;
+    var v = (A && A.active === true) ? Number(A[key]) : NaN;
+    if (v === v && v >= 1) return v > 2.5 ? 2.5 : v;
+    return 1;
+  }
+  function cheatInfAmmo() { return adminCheatOn('infiniteAmmo'); }
+  function cheatNoCool() { return adminCheatOn('noCooldown'); }
+  function cheatSpeedMul() {
+    var m = adminCheatMul('speed');
+    if (m !== 1) return m;
+    return (RA.Core && RA.Core.cheatSpeed) ? RA.Core.cheatSpeed() : 1;
+  }
+  function cheatJumpMul() {
+    var m = adminCheatMul('jump');
+    if (m !== 1) return m;
+    return (RA.Core && RA.Core.cheatJump) ? RA.Core.cheatJump() : 1;
+  }
 
   function startReload() {
     var p = G.ents[0], w = currentWeapon();
@@ -796,7 +817,7 @@ window.RA = window.RA || {};
     }
     if (p.ammo[w.id] >= w.mag) return;
     p.reloading = true; p.reloadT = 0;
-    p.reloadTotal = (G.match && G.match.training && G.train.infiniteAmmo) ? 0.06 : w.reload;
+    p.reloadTotal = cheatNoCool() ? 0.05 : ((G.match && G.match.training && G.train.infiniteAmmo) ? 0.06 : w.reload);
     RA.Sfx.play('reload');
     RA.Sfx.play('reloadClick', 0.8);
   }
@@ -849,6 +870,7 @@ window.RA = window.RA || {};
     p.dashCd = Math.max(0, p.dashCd - dt);
     p.slideCd = Math.max(0, p.slideCd - dt);
     p.fireCd = Math.max(0, p.fireCd - dt);
+    if (cheatNoCool()) { p.fireCd = 0; p.dashCd = 0; p.slideCd = 0; }
     p.boltSfx = Math.max(0, p.boltSfx - dt);
     p.camKick *= Math.exp(-dt * 11);
     p.fovKick *= Math.exp(-dt * 6.5);

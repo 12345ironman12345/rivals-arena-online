@@ -1,10 +1,12 @@
-/* RIVALS ARENA — v8.0 Playable Walkable 3D Lobby Hub 2.0 (js/hub.js)
-   Bright Roblox-RIVALS-style plaza rendered with the existing WebGL box renderer (zero external assets).
-   · Third-person orbit camera, joystick / WASD movement + jump, full collision via Core.moveXZ / supportAt
-   · 4 glowing walkable portals: 배틀 게이트(1v1·2v2·3v3) · 무기고 부스 · 사격 연습장 · 랭킹보드
-   · Real-time other players on Supabase Realtime topic realtime:hub:main:
-       Presence = identity + avatar config + badge (👑 OWNER / 🛡️)   ·   Broadcast hub_pos @ 10 Hz
-   · Global Chat (💬) keeps working in the Hub (handled by js/chat.js). */
+/* RIVALS ARENA — v9.0 Open-Air Arena Plaza Hub (js/hub.js)
+   Bright Roblox-RIVALS-style open sky plaza — no boxy walls:
+     · circular marble/slate esplanade with glowing concentric rings + central trophy podium
+     · 4 curved torus-arch portals (배틀 게이트 · 무기고 부스 · 사격 연습장 · 랭킹보드) with swirling energy membranes
+     · round-cluster trees (tapered trunks + sphere foliage), globe lamps, benches, swaying banners
+     · glass & metal ring railing, drifting clouds, hot-air balloons, light rings, floating islands + skyline
+     · real-time players on Supabase Realtime topic realtime:hub:main (Presence + 10 Hz position broadcast)
+   Curved geometry is emitted as raw 13-float vertices (same layout as RA.Geo.pushBoxR); collision stays AABB boxes
+   (map.hideBoxes + map.rawVerts). Global chat (💬) keeps working in the Hub (js/chat.js). */
 window.RA = window.RA || {};
 (function (RA) {
   'use strict';
@@ -12,25 +14,50 @@ window.RA = window.RA || {};
   var $ = function (id) { return document.getElementById(id); };
   var G = null, r = null;
 
-  var HALF = 20, WALL_H = 7.6;
+  var HALF = 22, RAIL_R = 21.2, PORTAL_R = 2.75, MEM_R = 2.3;
+  var TP = Math.PI * 2;
+  var FLAT = 15;
 
+  /* n = facing vector (toward the plaza centre) · u = across vector (arch plane) */
   var PORTALS = [
-    { id: 'battle', act: 'battle', x: 0, z: -15, r: 3.0, icon: '⚔️', name: '배틀 게이트', sub: '1v1 · 2v2 · 3v3', color: '#2f8bff', glow: '#7df6ff' },
-    { id: 'armory', act: 'armory', x: -15, z: 0, r: 3.0, icon: '🔫', name: '무기고 부스', sub: '무기 · 스킨 · 아바타', color: '#ff9a2e', glow: '#ffe066' },
-    { id: 'practice', act: 'practice', x: 15, z: 0, r: 3.0, icon: '🎯', name: '사격 연습장', sub: '즉시 사격 훈련', color: '#2ec27e', glow: '#a6ffd0' },
-    { id: 'rank', act: 'rank', x: 0, z: 12.2, r: 2.9, icon: '🏆', name: '랭킹보드', sub: '실시간 글로벌 랭킹', color: '#ffd34d', glow: '#fff3b0' }
+    { id: 'battle', act: 'battle', x: 0, z: -15, r: 3.0, nx: 0, nz: 1, ux: 1, uz: 0, icon: '⚔️', name: '배틀 게이트', sub: '1v1 · 2v2 · 3v3', color: '#ff5468', glow: '#ffd34d', soft: '#ffe9ec' },
+    { id: 'armory', act: 'armory', x: -15, z: 0, r: 3.0, nx: 1, nz: 0, ux: 0, uz: 1, icon: '🔫', name: '무기고 부스', sub: '무기 · 스킨 · 아바타', color: '#2f8bff', glow: '#5eefff', soft: '#e3f1ff' },
+    { id: 'practice', act: 'practice', x: 15, z: 0, r: 3.0, nx: -1, nz: 0, ux: 0, uz: 1, icon: '🎯', name: '사격 연습장', sub: '즉시 사격 훈련', color: '#18c98b', glow: '#a6ffd0', soft: '#dffae9' },
+    { id: 'rank', act: 'rank', x: 0, z: 12.2, r: 2.9, nx: 0, nz: -1, ux: 1, uz: 0, icon: '🏆', name: '랭킹보드', sub: '실시간 글로벌 랭킹', color: '#9b6bff', glow: '#ffd34d', soft: '#efe8ff' }
   ];
   var BOARD = { x: 0, z: 17.2, w: 8.2, h: 4.4, y: 1.15 };
-  /* v8.0 — glowing hub jump pads (bounce high!) · target rack by the practice portal */
+  /* glowing circular jump pads (bounce high!) */
   var PADS = [
-    { x: -7.6, z: -7.6, r: 1.45, power: 16.8, color: '#7df6ff' }, { x: 7.6, z: -7.6, r: 1.45, power: 16.8, color: '#ffd34d' },
-    { x: -7.6, z: 7.6, r: 1.45, power: 16.8, color: '#ffd34d' }, { x: 7.6, z: 7.6, r: 1.45, power: 16.8, color: '#7df6ff' }
+    { x: -7.6, z: -7.6, r: 1.45, power: 16.8, color: '#5eefff' }, { x: 7.6, z: -7.6, r: 1.45, power: 16.8, color: '#ffd34d' },
+    { x: -7.6, z: 7.6, r: 1.45, power: 16.8, color: '#ffd34d' }, { x: 7.6, z: 7.6, r: 1.45, power: 16.8, color: '#5eefff' }
   ];
   var RACK = { x: 15, z: 4.9 };
+  /* lawn garden sectors (diagonals) + tree ring */
+  var LAWNS = [45, 135, 225, 315];
+  var TREES = [];
+  LAWNS.forEach(function (deg, li) {
+    var a = deg * Math.PI / 180;
+    [[-0.30, 15.6, 1.00], [0.0, 17.9, 1.16], [0.30, 15.6, 0.92]].forEach(function (t, ti) {
+      TREES.push({ x: Math.cos(a + t[0]) * t[1], z: Math.sin(a + t[0]) * t[1], s: t[2], seed: li * 7 + ti * 3 + 1 });
+    });
+  });
+  /* banners flanking each radial path (poles static, cloth dynamic) */
+  var FLAGS = [];
+  PORTALS.forEach(function (p) {
+    [-1, 1].forEach(function (sg) {
+      var d = 9.7, s = sg * 2.4;
+      FLAGS.push({ x: -p.nx * d + p.ux * s, z: -p.nz * d + p.uz * s, ux: p.ux, uz: p.uz, nx: p.nx, nz: p.nz, color: p.color, glow: p.glow, sg: sg });
+    });
+  });
+  /* floating islands (far background silhouettes) */
+  var ISLES = [
+    { a: 0.5, r: 62, y: 24, s: 8.5 }, { a: 1.9, r: 74, y: 30, s: 10.5 }, { a: 3.3, r: 58, y: 21, s: 7.0 },
+    { a: 4.4, r: 80, y: 34, s: 11.5 }, { a: 5.4, r: 66, y: 25, s: 8.0 }
+  ];
 
   var HUB = {
     active: false, map: null, inited: false, bound: false,
-    pos: { x: 0, y: 0, z: 6.8 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: -0.17,
+    pos: { x: 0, y: 0, z: 6.8 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: -0.13,
     onGround: true, walk: 0, moving: 0, time: 0, lastTs: 0, jumpQueued: false,
     keys: {}, stick: { id: null, ox: 0, oy: 0, dx: 0, dy: 0, active: false },
     look: { id: null, x: 0, y: 0, active: false },
@@ -46,124 +73,318 @@ window.RA = window.RA || {};
   function r2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
   function r3(v) { return Math.round((Number(v) || 0) * 1000) / 1000; }
   function lerpAngle(a, b, t) { var d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
+  function mix(a, b, t) { return RA.Avatar3D && RA.Avatar3D.mixHex ? RA.Avatar3D.mixHex(a, b, t) : a; }
 
   /* ============================================================
-     HUB WORLD (boxes for the existing gl Renderer)
+     v9.0 CURVED-MESH EMITTERS (13-float vertex layout: pos3 n3 uv2 rgba4 tile)
      ============================================================ */
-  function bx(B, x, z, w, d, h, color, tile, y, uv, em) {
-    B.push({ x: x, z: z, w: w, d: d, h: h, y: y || 0, color: color, tile: tile == null ? 15 : tile, uv: uv == null ? 0.5 : uv, em: em ? 1 : 0 });
+  function cA(hex, em) { return RA.Geo.colA(hex || '#ffffff', em || 0); }
+  function mv(A, x, y, z, nx, ny, nz, u, v, c, tile) { A.push(x, y, z, nx, ny, nz, u, v, c[0], c[1], c[2], c[3], tile); }
+  function wuv(x, z, k) { return [x * k + 0.37, z * k + 0.37]; }
+  function mQuad(A, p0, p1, p2, p3, c, tile, uvs) {
+    var ax = p1[0] - p0[0], ay = p1[1] - p0[1], az = p1[2] - p0[2], bx = p2[0] - p0[0], by = p2[1] - p0[1], bz = p2[2] - p0[2];
+    var nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    var l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
+    var P = [p0, p1, p2, p0, p2, p3];
+    var U = uvs || [[0.37, 0.37], [0.47, 0.37], [0.47, 0.47], [0.37, 0.47]];
+    var I = [0, 1, 2, 0, 2, 3];
+    for (var k = 0; k < 6; k++) { var i = I[k], p = P[k], u = U[i]; mv(A, p[0], p[1], p[2], nx, ny, nz, u[0], u[1], c, tile); }
   }
-  function buildHubMap() {
-    var B = [];
-    // bright pastel plaza floor
-    bx(B, 0, 0, HALF * 2 + 2, HALF * 2 + 2, 0.2, '#9fd3f4', 12, -0.2, 0.10);
-    // central plaza disc (stepped) + glow + star mosaic
-    bx(B, 0, 0, 12.5, 12.5, 0.03, '#e9f7ff', 12, 0, 0.4);
-    bx(B, 0, 0, 5.6, 5.6, 0.30, '#d4ecff', 12, 0, 0.5);
-    bx(B, 0, 0, 4.4, 4.4, 0.10, '#bfe2ff', 6, 0.30, 0.4, 1);
-    bx(B, 0, 0, 2.9, 0.72, 0.05, '#ffd34d', 6, 0.40, 0.5, 1);
-    bx(B, 0, 0, 0.72, 2.9, 0.05, '#ffd34d', 6, 0.40, 0.5, 1);
-    bx(B, 0, 0, 1.15, 1.15, 0.09, '#fff6c8', 6, 0.42, 0.5, 1);
-    // cross paths toward each portal
-    bx(B, 0, -8.2, 3.6, 12.4, 0.035, '#6fb8ff', 11, 0, 0.4);
-    bx(B, -8.2, 0, 12.4, 3.6, 0.035, '#ffc16b', 11, 0, 0.4);
-    bx(B, 8.2, 0, 12.4, 3.6, 0.035, '#7fe3a8', 11, 0, 0.4);
-    bx(B, 0, 7.6, 3.6, 8.8, 0.035, '#ffd95a', 11, 0, 0.4);
-    // boundary shell (walls + caps + neon trim)
-    var WT = 1.8, WCOL = '#5aa4ee', CAP = '#2f5ea6';
-    bx(B, 0, -HALF, HALF * 2 + WT, WT, WALL_H, WCOL, 12, 0, 0.35);
-    bx(B, 0, HALF, HALF * 2 + WT, WT, WALL_H, WCOL, 12, 0, 0.35);
-    bx(B, -HALF, 0, WT, HALF * 2 + WT, WALL_H, WCOL, 12, 0, 0.35);
-    bx(B, HALF, 0, WT, HALF * 2 + WT, WALL_H, WCOL, 12, 0, 0.35);
-    bx(B, 0, -HALF, HALF * 2 + 0.5, WT + 0.18, 0.5, CAP, 1, WALL_H, 0.5);
-    bx(B, 0, HALF, HALF * 2 + 0.5, WT + 0.18, 0.5, CAP, 1, WALL_H, 0.5);
-    bx(B, -HALF, 0, WT + 0.18, HALF * 2 + 0.5, 0.5, CAP, 1, WALL_H, 0.5);
-    bx(B, HALF, 0, WT + 0.18, HALF * 2 + 0.5, 0.5, CAP, 1, WALL_H, 0.5);
-    // colorful glowing sky-line windows on the walls
-    var WINCOL = ['#7df6ff', '#ffe066', '#ff8fb1', '#a6ffd0', '#ffb347', '#c8a8ff'];
-    for (var w = -16; w <= 16; w += 8) {
-      [-1, 1].forEach(function (s) {
-        bx(B, w, s * (HALF - 0.85), 4.6, 0.22, 2.4, WINCOL[(w + 20) / 8 % WINCOL.length | 0], 6, 3.0, 0.5, 1);
-        bx(B, s * (HALF - 0.85), w, 0.22, 4.6, 2.4, WINCOL[((w + 20) / 8 + 2) % WINCOL.length | 0], 6, 3.0, 0.5, 1);
-      });
+  /* flat disc (normal +y / -y) */
+  function mDisc(A, cx, cz, y, r, segs, c, tile, uvK, down) {
+    var ny = down ? -1 : 1;
+    for (var s = 0; s < segs; s++) {
+      var a0 = s / segs * TP, a1 = (s + 1) / segs * TP;
+      var P0 = [cx + r * Math.cos(a0), y, cz + r * Math.sin(a0)], P1 = [cx + r * Math.cos(a1), y, cz + r * Math.sin(a1)], C0 = [cx, y, cz];
+      var seq = down ? [C0, P1, P0, C0, P0, P0] : [C0, P0, P1, C0, P1, P1];
+      for (var k = 0; k < 6; k++) { var p = seq[k]; var u = uvK ? wuv(p[0], p[2], uvK) : [0.37, 0.37]; mv(A, p[0], p[1], p[2], 0, ny, 0, u[0], u[1], c, tile); }
     }
-    // corner towers with glowing caps
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
-      var tx = c[0] * 16.6, tz = c[1] * 16.6;
-      bx(B, tx, tz, 3.2, 3.2, 9.4, '#3f7fd0', 12, 0, 0.5);
-      bx(B, tx, tz, 3.6, 3.6, 0.45, '#ffd34d', 6, 9.4, 0.5, 1);
-      bx(B, tx, tz, 1.6, 1.6, 1.0, '#d7ecfa', 15, 9.85, 0.5);
-    });
-    // trees + benches in the 4 corners of the plaza
-    [[-10.5, -10.5], [10.5, -10.5], [-10.5, 10.5], [10.5, 10.5]].forEach(function (p, i) {
-      bx(B, p[0], p[1], 0.6, 0.6, 2.2, '#7a5330', 2, 0, 0.7);
-      bx(B, p[0], p[1], 3.0, 3.0, 1.3, i % 2 ? '#3cae62' : '#2f9250', 11, 2.0, 0.5);
-      bx(B, p[0], p[1], 2.1, 2.1, 1.1, '#49bd70', 11, 3.2, 0.5);
-      bx(B, p[0], p[1], 1.1, 1.1, 0.9, '#5fd286', 11, 4.3, 0.5);
-    });
-    // 4 glowing portals (pad + twin pillars + arch + roof light)
-    PORTALS.forEach(function (p) {
-      bx(B, p.x, p.z, 6.2, 6.2, 0.06, '#2b3b57', 15, 0, 0.4);
-      bx(B, p.x, p.z, 5.0, 5.0, 0.09, p.color, 6, 0.04, 0.4, 1);
-      bx(B, p.x, p.z, 3.4, 3.4, 0.10, p.glow, 6, 0.08, 0.5, 1);
-      var alongX = (p.z === 0); // armory / practice flank on Z; battle / rank flank on X
-      [-1, 1].forEach(function (s) {
-        if (alongX) {
-          bx(B, p.x, p.z + s * 3.1, 0.7, 0.7, 4.3, '#2b3b57', 1, 0, 0.5);
-          bx(B, p.x, p.z + s * 3.1, 0.9, 0.9, 0.35, p.glow, 6, 4.3, 0.5, 1);
-          bx(B, p.x, p.z + s * 3.1, 0.32, 0.32, 3.6, p.color, 6, 0.45, 0.5, 1);
-        } else {
-          bx(B, p.x + s * 3.1, p.z, 0.7, 0.7, 4.3, '#2b3b57', 1, 0, 0.5);
-          bx(B, p.x + s * 3.1, p.z, 0.9, 0.9, 0.35, p.glow, 6, 4.3, 0.5, 1);
-          bx(B, p.x + s * 3.1, p.z, 0.32, 0.32, 3.6, p.color, 6, 0.45, 0.5, 1);
+  }
+  /* flat ring / ring sector (normal +y) */
+  function mRing(A, cx, cz, y, r0, r1, segs, c, tile, uvK, a0, a1) {
+    a0 = a0 == null ? 0 : a0; a1 = a1 == null ? TP : a1;
+    for (var s = 0; s < segs; s++) {
+      var t0 = a0 + (a1 - a0) * s / segs, t1 = a0 + (a1 - a0) * (s + 1) / segs;
+      var c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
+      var P0 = [cx + r0 * c0, y, cz + r0 * s0], P1 = [cx + r1 * c0, y, cz + r1 * s0], P2 = [cx + r1 * c1, y, cz + r1 * s1], P3 = [cx + r0 * c1, y, cz + r0 * s1];
+      var U = [P0, P3, P2, P1].map(function (p) { return uvK ? wuv(p[0], p[2], uvK) : [0.37, 0.37]; });
+      mQuad(A, P0, P3, P2, P1, c, tile, U);
+    }
+  }
+  /* vertical tapered cylinder / cone (optional caps, optional arc) */
+  function mCyl(A, cx, cz, y0, y1, r0, r1, segs, c, tile, uvK, capTop, capBot, arc0, arc1) {
+    arc0 = arc0 == null ? 0 : arc0; arc1 = arc1 == null ? TP : arc1;
+    var dy = y1 - y0, dr = r1 - r0, nr = dy, ny = -dr;
+    var full = Math.abs((arc1 - arc0) - TP) < 1e-4;
+    for (var s = 0; s < segs; s++) {
+      var t0 = arc0 + (arc1 - arc0) * s / segs, t1 = arc0 + (arc1 - arc0) * (s + 1) / segs;
+      var c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
+      var B0 = [cx + r0 * c0, y0, cz + r0 * s0], T0 = [cx + r1 * c0, y1, cz + r1 * s0], T1 = [cx + r1 * c1, y1, cz + r1 * s1], B1 = [cx + r0 * c1, y0, cz + r0 * s1];
+      var nA = [nr * c0, ny, nr * s0], nB = [nr * c1, ny, nr * s1];
+      var rm = (r0 + r1) * 0.5, u0 = t0 * rm * uvK, u1 = t1 * rm * uvK, v0 = y0 * uvK, v1 = y1 * uvK;
+      mv(A, B0[0], B0[1], B0[2], nA[0], nA[1], nA[2], u0, v0, c, tile);
+      mv(A, T0[0], T0[1], T0[2], nA[0], nA[1], nA[2], u0, v1, c, tile);
+      mv(A, T1[0], T1[1], T1[2], nB[0], nB[1], nB[2], u1, v1, c, tile);
+      mv(A, B0[0], B0[1], B0[2], nA[0], nA[1], nA[2], u0, v0, c, tile);
+      mv(A, T1[0], T1[1], T1[2], nB[0], nB[1], nB[2], u1, v1, c, tile);
+      mv(A, B1[0], B1[1], B1[2], nB[0], nB[1], nB[2], u1, v0, c, tile);
+    }
+    if (full) {
+      if (capTop && r1 > 0.001) mDisc(A, cx, cz, y1, r1, segs, c, tile, uvK, false);
+      if (capBot && r0 > 0.001) mDisc(A, cx, cz, y0, r0, segs, c, tile, uvK, true);
+    }
+  }
+  /* uv-sphere (optionally squashed on Y) */
+  function mSphere(A, cx, cy, cz, r, rings, segs, c, tile, squash, uvK) {
+    uvK = uvK == null ? 0.4 : uvK;
+    if (!squash) squash = 1;
+    for (var i = 0; i < rings; i++) {
+      var f0 = -Math.PI / 2 + Math.PI * i / rings, f1 = -Math.PI / 2 + Math.PI * (i + 1) / rings;
+      var cf0 = Math.cos(f0), sf0 = Math.sin(f0), cf1 = Math.cos(f1), sf1 = Math.sin(f1);
+      for (var s = 0; s < segs; s++) {
+        var t0 = TP * s / segs, t1 = TP * (s + 1) / segs;
+        var c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
+        var P00 = [cx + r * cf0 * c0, cy + r * sf0 * squash, cz + r * cf0 * s0, cf0 * c0, sf0, cf0 * s0];
+        var P01 = [cx + r * cf0 * c1, cy + r * sf0 * squash, cz + r * cf0 * s1, cf0 * c1, sf0, cf0 * s1];
+        var P11 = [cx + r * cf1 * c1, cy + r * sf1 * squash, cz + r * cf1 * s1, cf1 * c1, sf1, cf1 * s1];
+        var P10 = [cx + r * cf1 * c0, cy + r * sf1 * squash, cz + r * cf1 * s0, cf1 * c0, sf1, cf1 * s0];
+        var q = [P00, P01, P11, P00, P11, P10];
+        for (var k = 0; k < 6; k++) {
+          var p = q[k];
+          var uu = (k === 0 || k === 3 || k === 5) ? t0 : t1;
+          var vv = (k === 0 || k === 1 || k === 3) ? f0 : f1;
+          mv(A, p[0], p[1], p[2], p[3], p[4], p[5], uu * uvK + 0.37, vv * uvK + 0.37, c, tile);
         }
+      }
+    }
+  }
+  /* torus arc in the plane spanned by (u, up), tube around normal n: θ 0..π = arch, full circle for rings */
+  function mTorus(A, ox, oy, oz, ux, uz, nx, nz, R, tube, th0, th1, segU, segV, c, tile, uvK) {
+    uvK = uvK == null ? 0.3 : uvK;
+    function pt(th, ph) {
+      var ct = Math.cos(th), st = Math.sin(th), cp = Math.cos(ph), sp = Math.sin(ph);
+      var dx = ux * ct * cp + nx * sp, dy = st * cp, dz = uz * ct * cp + nz * sp;
+      return [ox + ux * ct * R + dx * tube, oy + st * R + dy * tube, oz + uz * ct * R + dz * tube, dx, dy, dz];
+    }
+    for (var i = 0; i < segU; i++) {
+      var t0 = th0 + (th1 - th0) * i / segU, t1 = th0 + (th1 - th0) * (i + 1) / segU;
+      for (var j = 0; j < segV; j++) {
+        var p0 = j / segV * TP, p1 = (j + 1) / segV * TP;
+        var A0 = pt(t0, p0), B0 = pt(t0, p1), C0 = pt(t1, p1), D0 = pt(t1, p0);
+        var q = [A0, B0, C0, A0, C0, D0];
+        for (var k = 0; k < 6; k++) {
+          var p = q[k];
+          var uu = (k === 0 || k === 1 || k === 3) ? t0 : t1;
+          var vv = (k === 0 || k === 3 || k === 5) ? p0 : p1;
+          mv(A, p[0], p[1], p[2], p[3], p[4], p[5], uu * R * uvK + 0.37, vv * tube * uvK + 0.37, c, tile);
+        }
+      }
+    }
+  }
+  /* flat star on the floor (normal +y) */
+  function mStar(A, cx, cz, y, rOut, rIn, points, rot, c, tile) {
+    for (var i = 0; i < points * 2; i++) {
+      var a0 = rot + i * Math.PI / points, a1 = rot + (i + 1) * Math.PI / points;
+      var r0 = i % 2 ? rIn : rOut, r1 = (i + 1) % 2 ? rIn : rOut;
+      var P0 = [cx + r0 * Math.cos(a0), y, cz + r0 * Math.sin(a0)], P1 = [cx + r1 * Math.cos(a1), y, cz + r1 * Math.sin(a1)], T0 = [cx, y, cz];
+      var seq = [T0, P1, P0, T0, P0, P0];
+      for (var k = 0; k < 6; k++) { var p = seq[k]; mv(A, p[0], p[1], p[2], 0, 1, 0, 0.37, 0.37, c, tile); }
+    }
+  }
+  /* axis-aligned box pushed into a raw vertex array */
+  function hb(A, cx, cy, cz, sx, sy, sz, hex, em, tile, uv) {
+    RA.Geo.pushBoxR(A, null, 0, 0, 0, cx, cy, cz, sx, sy, sz, cA(hex, em), tile || 15, uv || 0.5);
+  }
+  function mkRnd(seed) { var s = (seed * 9301 + 49297) % 233280; return function () { s = (s * 9301 + 49297) % 233280; return s / 233280; }; }
+
+  function buildTree(W, x, z, s, seed) {
+    var rnd = mkRnd(seed * 13 + 7);
+    var trunkH = 2.0 * s + rnd() * 0.5;
+    var bark = cA('#c79a6b'), barkD = cA('#a87c52');
+    mCyl(W, x, z, 0, 0.30 * s, 0.38 * s, 0.24 * s, 9, barkD, 15, 0.6, false, false);
+    mCyl(W, x, z, 0.30 * s, trunkH * 0.62, 0.24 * s, 0.17 * s, 9, bark, 15, 0.6, false, false);
+    mCyl(W, x, z, trunkH * 0.62, trunkH, 0.17 * s, 0.10 * s, 9, barkD, 15, 0.6, false, false);
+    var greens = ['#58cc70', '#43bd5e', '#74dc88', '#93e8a0'];
+    for (var i = 0; i < 4; i++) {
+      var ang = i / 4 * TP + rnd() * 0.7;
+      var rr = (i === 0 ? 0 : 0.66 + rnd() * 0.32) * s;
+      var cx = x + Math.cos(ang) * rr, cz = z + Math.sin(ang) * rr;
+      var cy = trunkH + (0.45 + rnd() * 0.45) * s + (i === 0 ? 0.5 * s : 0);
+      var rad = (i === 0 ? 1.12 : 0.70 + rnd() * 0.26) * s;
+      mSphere(W, cx, cy, cz, rad, 5, 8, cA(greens[i % greens.length]), 15, 0.84, 0.5);
+    }
+  }
+
+  /* ============================================================
+     HUB WORLD — open-air circular plaza (static curved mesh + collision boxes)
+     ============================================================ */
+  function buildHubMap() {
+    var W = [];   // static visual vertices
+    var B = [];   // collision boxes (invisible: hideBoxes)
+    function colBox(x, z, w, d, h, y) { B.push({ x: x, z: z, w: w, d: d, h: h, y: y || 0, color: '#ffffff', tile: 15, uv: 0.5, em: 0 }); }
+    var M = 15;
+    colBox(0, 0, 70, 70, 0.2, -0.2);   // ground plane support
+
+    /* ---------- 1. circular marble / slate esplanade ---------- */
+    mDisc(W, 0, 0, 0, 21.8, 64, cA('#a9c4e2'), 16, 0.22);
+    mRing(W, 0, 0, 0.006, 12.3, 20.4, 56, cA('#93b2d4'), 17, 0.26);
+    mRing(W, 0, 0, 0.009, 6.5, 12.3, 48, cA('#eef6ff'), 16, 0.24);
+    mRing(W, 0, 0, 0.013, 5.9, 6.35, 44, cA('#2fb4ff', 2), M, 0);
+    mDisc(W, 0, 0, 0.016, 5.9, 48, cA('#dceeff'), 16, 0.3);
+    mStar(W, 0, 0, 0.02, 5.5, 3.9, 12, 0, cA('#a6d2ff'), 16);
+    mRing(W, 0, 0, 0.024, 2.12, 2.36, 40, cA('#ffd34d', 2), M, 0);
+    mRing(W, 0, 0, 0.026, 3.45, 3.58, 40, cA('#ffffff', 1), M, 0);
+
+    /* central ranking podium: concentric steps + golden trophy */
+    mCyl(W, 0, 0, 0.02, 0.16, 1.95, 1.95, 32, cA('#eaf4ff'), 16, 0.3, true, false);
+    mCyl(W, 0, 0, 0.16, 0.30, 1.35, 1.35, 28, cA('#b9d2ec'), 17, 0.35, true, false);
+    mCyl(W, 0, 0, 0.30, 0.52, 0.78, 0.74, 24, cA('#f7fbff'), 16, 0.4, true, false);
+    mRing(W, 0, 0, 0.53, 0.50, 0.64, 24, cA('#ffd34d', 2), M, 0);
+    mCyl(W, 0, 0, 0.52, 0.68, 0.32, 0.26, 16, cA('#e8ab1e'), 17, 0.5, true, false);
+    mCyl(W, 0, 0, 0.68, 1.02, 0.075, 0.075, 12, cA('#ffd34d', 1), M, 0.6, false, false);
+    mCyl(W, 0, 0, 1.02, 1.52, 0.12, 0.46, 20, cA('#ffd34d', 2), M, 0.6, false, true);
+    mRing(W, 0, 0, 1.525, 0.40, 0.475, 20, cA('#fff3b0', 2), M, 0);
+    mSphere(W, 0, 1.66, 0, 0.13, 4, 10, cA('#fff6c8', 2), M, 1);
+    colBox(0, 0, 2.4, 2.4, 0.16, 0);
+    colBox(0, 0, 1.6, 1.6, 0.30, 0);
+    colBox(0, 0, 0.5, 0.5, 0.75, 0.30);
+
+    /* ---------- 2. radial paths + four curved torus-arch portals ---------- */
+    PORTALS.forEach(function (p, idx) {
+      var ox2 = -p.nx, oz2 = -p.nz;      // outward direction (centre → portal)
+      var d0 = 5.4, d1 = 12.0, hw = 1.65;
+      function PP(d, s) { return [ox2 * d + p.ux * s, 0.018, oz2 * d + p.uz * s]; }
+      var q0 = PP(d0, -hw), q1 = PP(d0, hw), q2 = PP(d1, hw), q3 = PP(d1, -hw);
+      mQuad(W, q0, q1, q2, q3, cA(mix(p.color, '#ffffff', 0.74)), 17, [wuv(q0[0], q0[2], 0.3), wuv(q1[0], q1[2], 0.3), wuv(q2[0], q2[2], 0.3), wuv(q3[0], q3[2], 0.3)]);
+      // glowing path edges
+      [[-1], [1]].forEach(function (sd) {
+        var e0 = PP(d0, sd[0] * (hw + 0.09)), e1 = PP(d0, sd[0] * (hw - 0.02)), e2 = PP(d1, sd[0] * (hw - 0.02)), e3 = PP(d1, sd[0] * (hw + 0.09));
+        mQuad(W, e0, e1, e2, e3, cA(p.color, 1), M, null);
       });
-      if (alongX) {
-        bx(B, p.x, p.z, 0.9, 7.0, 0.55, '#2b3b57', 1, 4.3, 0.5);
-        bx(B, p.x, p.z, 0.45, 6.4, 0.25, p.glow, 6, 4.85, 0.5, 1);
-      } else {
-        bx(B, p.x, p.z, 7.0, 0.9, 0.55, '#2b3b57', 1, 4.3, 0.5);
-        bx(B, p.x, p.z, 6.4, 0.45, 0.25, p.glow, 6, 4.85, 0.5, 1);
+      // circular pad
+      mDisc(W, p.x, p.z, 0.03, 3.3, 40, cA(mix(p.color, '#ffffff', 0.66)), 17, 0.4);
+      mRing(W, p.x, p.z, 0.036, 2.72, 3.22, 40, cA(p.color, 1), M, 0);
+      mRing(W, p.x, p.z, 0.04, 1.52, 1.70, 36, cA(p.glow, 2), M, 0);
+      // slick torus arch + inner glow tube + outer accent tube
+      mTorus(W, p.x, 0, p.z, p.ux, p.uz, p.nx, p.nz, PORTAL_R, 0.32, 0, Math.PI, 26, 8, cA('#f7fbff'), 17, 0.35);
+      mTorus(W, p.x, 0, p.z, p.ux, p.uz, p.nx, p.nz, PORTAL_R - 0.35, 0.075, 0.06, Math.PI - 0.06, 22, 5, cA(p.glow, 2), M, 0.4);
+      mTorus(W, p.x, 0, p.z, p.ux, p.uz, p.nx, p.nz, PORTAL_R + 0.40, 0.05, 0.10, Math.PI - 0.10, 20, 4, cA(p.color, 2), M, 0.4);
+      // arch feet
+      [-1, 1].forEach(function (sg2) {
+        var fx = p.x + p.ux * PORTAL_R * sg2, fz = p.z + p.uz * PORTAL_R * sg2;
+        mCyl(W, fx, fz, 0, 0.58, 0.56, 0.44, 14, cA(mix(p.color, '#ffffff', 0.55)), 17, 0.5, true, false);
+        mRing(W, fx, fz, 0.59, 0.22, 0.40, 14, cA(p.glow, 2), M, 0);
+      });
+      // swirling energy membrane (half-disc fan, emissive)
+      var Rm = MEM_R;
+      for (var s = 0; s < 18; s++) {
+        var t0 = Math.PI * s / 18, t1 = Math.PI * (s + 1) / 18;
+        var P0 = [p.x + p.ux * Rm * Math.cos(t0), 0.05 + Rm * Math.sin(t0), p.z + p.uz * Rm * Math.cos(t0)];
+        var P1 = [p.x + p.ux * Rm * Math.cos(t1), 0.05 + Rm * Math.sin(t1), p.z + p.uz * Rm * Math.cos(t1)];
+        var C0 = [p.x, 0.05, p.z];
+        var seq = [C0, P0, P1, C0, P1, P1];
+        for (var k = 0; k < 6; k++) {
+          var pt = seq[k];
+          var ux2 = (pt[0] - p.x) * p.ux + (pt[2] - p.z) * p.uz;
+          mv(W, pt[0], pt[1], pt[2], p.nx, 0, p.nz, 0.37 + ux2 * 0.30, 0.37 + pt[1] * 0.34, cA(p.glow, 1), 19);
+        }
       }
     });
-    // giant in-world leaderboard stand (behind the rank portal, facing the plaza)
-    bx(B, BOARD.x, BOARD.z + 0.35, BOARD.w + 0.7, 0.55, BOARD.h + 0.6, '#1b2b45', 1, BOARD.y - 0.3, 0.5);
-    bx(B, BOARD.x, BOARD.z, BOARD.w, 0.22, BOARD.h, '#10223f', 15, BOARD.y, 0.5);
-    bx(B, BOARD.x, BOARD.z - 0.16, BOARD.w, 0.08, 0.24, '#ffd34d', 6, BOARD.y + BOARD.h - 0.1, 0.5, 1);
-    bx(B, BOARD.x, BOARD.z - 0.16, BOARD.w, 0.08, 0.18, '#ffd34d', 6, BOARD.y + 0.05, 0.5, 1);
-    bx(B, BOARD.x - BOARD.w / 2 + 0.1, BOARD.z - 0.16, 0.2, 0.08, BOARD.h, '#ffd34d', 6, BOARD.y, 0.5, 1);
-    bx(B, BOARD.x + BOARD.w / 2 - 0.1, BOARD.z - 0.16, 0.2, 0.08, BOARD.h, '#ffd34d', 6, BOARD.y, 0.5, 1);
-    bx(B, BOARD.x, BOARD.z + 0.6, 1.6, 1.4, BOARD.y, '#3f6aa8', 12, 0, 0.5);
-    bx(B, BOARD.x, BOARD.z + 0.6, 2.4, 2.0, 0.3, '#2b3b57', 1, 0, 0.5);
-    // rooftop star + flags on the board
-    bx(B, BOARD.x, BOARD.z, 0.9, 0.5, 0.7, '#ffd34d', 6, BOARD.y + BOARD.h + 0.5, 0.5, 1);
-    bx(B, BOARD.x - 2.4, BOARD.z + 0.2, 0.42, 0.42, 2.4, '#2b3b57', 1, BOARD.y + BOARD.h + 0.6, 0.5);
-    bx(B, BOARD.x - 2.4, BOARD.z - 0.35, 1.3, 0.06, 0.8, '#ff5c74', 6, BOARD.y + BOARD.h + 2.0, 0.5, 1);
-    bx(B, BOARD.x + 2.4, BOARD.z + 0.2, 0.42, 0.42, 2.4, '#2b3b57', 1, BOARD.y + BOARD.h + 0.6, 0.5);
-    bx(B, BOARD.x + 2.4, BOARD.z - 0.35, 1.3, 0.06, 0.8, '#2f8bff', 6, BOARD.y + BOARD.h + 2.0, 0.5, 1);
-    // v8.0 — glowing jump pads (bounce high!)
+
+    /* ---------- 3. lawn garden sectors + round-cluster trees ---------- */
+    LAWNS.forEach(function (deg) {
+      var a = deg * Math.PI / 180;
+      mRing(W, 0, 0, 0.016, 12.7, 20.2, 16, cA('#ffffff'), 18, 0.42, a - 0.47, a + 0.47);
+      mRing(W, 0, 0, 0.019, 12.52, 12.74, 16, cA('#f4f9ff'), 17, 0.5, a - 0.48, a + 0.48);
+      mRing(W, 0, 0, 0.019, 20.16, 20.38, 16, cA('#f4f9ff'), 17, 0.5, a - 0.48, a + 0.48);
+    });
+    TREES.forEach(function (t) {
+      buildTree(W, t.x, t.z, t.s, t.seed);
+      colBox(t.x, t.z, 0.55, 0.55, 2.3, 0);
+    });
+    /* globe lamps ring */
+    [18, 72, 108, 162, 198, 252, 288, 342].forEach(function (deg) {
+      var a = deg * Math.PI / 180, lx = Math.cos(a) * 12.9, lz = Math.sin(a) * 12.9;
+      mCyl(W, lx, lz, 0, 0.22, 0.26, 0.20, 10, cA('#cbd9e8'), 17, 0.5, true, false);
+      mCyl(W, lx, lz, 0.22, 2.78, 0.085, 0.06, 8, cA('#b6c7da'), 17, 0.6, false, false);
+      mCyl(W, lx, lz, 2.78, 2.94, 0.09, 0.26, 10, cA('#dde8f3'), 17, 0.5, true, false);
+      mSphere(W, lx, 3.16, lz, 0.28, 5, 9, cA('#fff3c4', 2), M, 1);
+      colBox(lx, lz, 0.36, 0.36, 2.2, 0);
+    });
+    /* round benches at the lawn entrances */
+    LAWNS.forEach(function (deg) {
+      var a = deg * Math.PI / 180, bx2 = Math.cos(a) * 13.5, bz2 = Math.sin(a) * 13.5;
+      mCyl(W, bx2, bz2, 0.36, 0.50, 0.72, 0.72, 16, cA('#f3f8fe'), 17, 0.5, true, true);
+      mCyl(W, bx2, bz2, 0, 0.36, 0.20, 0.26, 10, cA('#c7d6e6'), 17, 0.5, false, false);
+      mCyl(W, bx2, bz2, 0.22, 0.34, 0.78, 0.78, 16, cA('#5ec8ff', 1), M, 0.5, false, false);
+      colBox(bx2, bz2, 0.9, 0.9, 0.5, 0);
+    });
+    /* banners: static poles (cloth is animated in buildHubDyn) */
+    FLAGS.forEach(function (f) {
+      mCyl(W, f.x, f.z, 0, 3.3, 0.075, 0.05, 8, cA('#d5e1ee'), 17, 0.5, false, false);
+      mSphere(W, f.x, 3.36, f.z, 0.10, 4, 7, cA(f.glow, 2), M, 1);
+      colBox(f.x, f.z, 0.26, 0.26, 2.0, 0);
+    });
+
+    /* ---------- 4. glass & metal ring railing (low, curved) ---------- */
+    mCyl(W, 0, 0, 0, 0.36, RAIL_R + 0.22, RAIL_R + 0.22, 64, cA('#eef4fb'), 16, 0.3, false, false);
+    mRing(W, 0, 0, 0.37, RAIL_R - 0.06, RAIL_R + 0.22, 64, cA('#e2ecf6'), 17, 0.4);
+    mCyl(W, 0, 0, 0.36, 1.08, RAIL_R, RAIL_R, 64, cA('#c6eeff', 1), M, 0.3, false, false);
+    mRing(W, 0, 0, 1.09, RAIL_R - 0.05, RAIL_R + 0.05, 64, cA('#7df0ff', 2), M, 0);
+    for (var pk = 0; pk < 24; pk++) {
+      var pa = pk / 24 * TP;
+      mCyl(W, Math.cos(pa) * RAIL_R, Math.sin(pa) * RAIL_R, 0.36, 1.24, 0.07, 0.055, 8, cA('#e9f2fb'), 17, 0.5, false, false);
+      mSphere(W, Math.cos(pa) * RAIL_R, 1.28, Math.sin(pa) * RAIL_R, 0.095, 4, 7, cA('#bff4ff', 2), M, 1);
+    }
+
+    /* ---------- 5. jump pad bases ---------- */
     PADS.forEach(function (p) {
-      bx(B, p.x, p.z, 2.9, 2.9, 0.14, '#2b3b57', 1, 0, 0.6);
-      bx(B, p.x, p.z, 2.3, 2.3, 0.1, p.color, 6, 0.14, 0.5, 1);
-      bx(B, p.x, p.z, 1.3, 1.3, 0.08, '#ffffff', 6, 0.24, 0.5, 1);
-      bx(B, p.x, p.z, 0.5, 0.5, 0.06, p.color, 6, 0.32, 0.5, 1);
+      mDisc(W, p.x, p.z, 0.02, 1.5, 24, cA('#eef6ff'), 17, 0.5);
+      mRing(W, p.x, p.z, 0.03, 1.22, 1.48, 24, cA(p.color, 1), M, 0);
     });
-    // v8.0 — compact moving target rack near the practice portal (targets animate in buildHubDyn)
-    bx(B, RACK.x, RACK.z, 6.2, 0.46, 0.34, '#2b3b57', 1, 0, 0.5);
-    bx(B, RACK.x - 2.9, RACK.z, 0.44, 0.44, 2.55, '#2b3b57', 1, 0, 0.5);
-    bx(B, RACK.x + 2.9, RACK.z, 0.44, 0.44, 2.55, '#2b3b57', 1, 0, 0.5);
-    bx(B, RACK.x, RACK.z, 6.4, 0.44, 0.3, '#2b3b57', 1, 2.55, 0.5);
-    bx(B, RACK.x, RACK.z, 5.6, 0.2, 0.14, '#00e5ff', 6, 2.85, 0.5, 1);
-    bx(B, RACK.x, RACK.z - 0.25, 5.0, 0.1, 0.1, '#ffd34d', 6, 2.6, 0.5, 1);
-    // decorative low bollards around the plaza edge with glow tops
-    [[-6, -14], [6, -14], [-6, 12], [6, 12], [-14, -6], [-14, 6], [14, -6], [14, 6]].forEach(function (p) {
-      bx(B, p[0], p[1], 0.7, 0.7, 1.1, '#2b3b57', 1, 0, 0.5);
-      bx(B, p[0], p[1], 0.85, 0.85, 0.2, '#ffd34d', 6, 1.1, 0.5, 1);
+
+    /* ---------- 6. in-world leaderboard stand (behind rank portal, facing plaza) ---------- */
+    var bx0 = BOARD.x, bz0 = BOARD.z;
+    [-1, 1].forEach(function (sg3) {
+      var px = bx0 + sg3 * (BOARD.w / 2 + 0.6);
+      mCyl(W, px, bz0 + 0.3, 0, BOARD.y + BOARD.h + 0.55, 0.24, 0.19, 12, cA('#e3edf7'), 17, 0.5, false, false);
+      mRing(W, px, bz0 + 0.3, BOARD.y + BOARD.h + 0.56, 0.05, 0.20, 12, cA('#ffd34d', 2), M, 0);
+      mSphere(W, px, BOARD.y + BOARD.h + 0.75, bz0 + 0.3, 0.2, 4, 9, cA('#ffe066', 2), M, 1);
     });
+    hb(W, bx0, BOARD.y + BOARD.h / 2, bz0 + 0.28, BOARD.w + 0.8, BOARD.h + 0.5, 0.34, '#eaf2fb', 0, 17, 0.45);
+    hb(W, bx0, BOARD.y + BOARD.h / 2, bz0 + 0.05, BOARD.w, BOARD.h, 0.08, '#10203c', 0, 15, 0.3);
+    hb(W, bx0, BOARD.y + BOARD.h + 0.14, bz0 - 0.02, BOARD.w + 0.5, 0.14, 0.12, '#ffd34d', 2, M, 0);
+    hb(W, bx0, BOARD.y - 0.14, bz0 - 0.02, BOARD.w + 0.5, 0.14, 0.12, '#ffd34d', 2, M, 0);
+    hb(W, bx0 - BOARD.w / 2 - 0.12, BOARD.y + BOARD.h / 2, bz0 - 0.02, 0.14, BOARD.h + 0.4, 0.12, '#ffd34d', 2, M, 0);
+    hb(W, bx0 + BOARD.w / 2 + 0.12, BOARD.y + BOARD.h / 2, bz0 - 0.02, 0.14, BOARD.h + 0.4, 0.12, '#ffd34d', 2, M, 0);
+    mCyl(W, bx0, bz0 + 0.5, 0, 0.35, 1.5, 1.2, 18, cA('#dfeaf5'), 17, 0.5, true, false);
+    hb(W, bx0, BOARD.y + BOARD.h + 0.78, bz0 + 0.3, 0.9, 0.16, 0.16, '#ffd34d', 2, M, 0);
+    hb(W, bx0, BOARD.y + BOARD.h + 0.78, bz0 + 0.3, 0.16, 0.9, 0.16, '#ffd34d', 2, M, 0);
+    mSphere(W, bx0, BOARD.y + BOARD.h + 0.78, bz0 + 0.3, 0.2, 4, 9, cA('#fff3b0', 2), M, 1);
+    colBox(bx0, bz0 + 0.5, 3.4, 2.4, 1.1, 0);
+
+    /* ---------- 7. far background: skyline silhouette + floating islands ---------- */
+    for (var si = 0; si < 30; si++) {
+      var sa = si / 30 * TP + (si % 2) * 0.06;
+      var sr = 126 + (si % 3) * 10;
+      var sh = 16 + ((si * 37) % 30);
+      hb(W, Math.cos(sa) * sr, sh / 2 - 2, Math.sin(sa) * sr, 6 + (si % 4) * 2.2, sh, 6, '#a9ccf2', 0, 15, 0.3);
+    }
+    ISLES.forEach(function (o, ii) {
+      var ix = Math.cos(o.a) * o.r, iz = Math.sin(o.a) * o.r;
+      mCyl(W, ix, iz, o.y - o.s * 1.55, o.y, 0.5, o.s, 18, cA('#cfe3f8'), 17, 0.12, false, false);  // inverted cone underside
+      mDisc(W, ix, iz, o.y + 0.01, o.s, 22, cA('#f3fbff'), 16, 0.1);                                  // plateau top
+      mDisc(W, ix, iz, o.y + 0.04, o.s * 0.8, 20, cA('#ffffff'), 18, 0.1);                            // lawn
+      mCyl(W, ix + o.s * 0.3, iz - o.s * 0.2, o.y, o.y + o.s * 0.9, o.s * 0.22, 0, 7, cA('#9bd8ff', 1), M, 0.1, false, false); // crystal spire
+      mSphere(W, ix - o.s * 0.35, o.y + o.s * 0.32, iz + o.s * 0.15, o.s * 0.28, 4, 7, cA('#5fd27a'), M, 0.8, 0.2);
+      mSphere(W, ix - o.s * 0.25, o.y + o.s * 0.55, iz + o.s * 0.05, o.s * 0.2, 4, 7, cA('#74dc88'), M, 0.8, 0.2);
+    });
+
     return {
-      id: 'hub', name: '3D 로비', sub: 'LIVE HUB', half: HALF, height: WALL_H, boxes: B, pads: [], spawns: { 0: [{ x: 0, z: 6.8, yaw: 0 }], 1: [] },
-      sky: { top: '#2aa2ff', horizon: '#eaf9ff', stars: 0, clouds: 0.95, sun: [0.72, 0.8], sunCol: '#fffbe6', sunPow: 1.55 },
-      fog: { color: '#eaf9ff', density: 0.0012 }, light: [0.5, 0.95, 0.25],
+      id: 'hub', name: '3D 로비', sub: 'LIVE HUB', half: HALF, height: 12,
+      boxes: B, hideBoxes: true, rawVerts: W, pads: [], spawns: { 0: [{ x: 0, z: 6.8, yaw: 0 }], 1: [] },
+      sky: { top: '#1e8cff', horizon: '#bfe4ff', stars: 0, clouds: 0.55, sun: [0.74, 0.84], sunCol: '#fff6d8', sunPow: 1.7 },
+      fog: { color: '#c9e6ff', density: 0.0017 }, light: [0.45, 0.85, 0.32],
       mini: { floor: '#dceffb', wall: '#7fb4e8', pad: '#7df6ff', accent: '#ffd34d' }
     };
   }
@@ -405,12 +626,13 @@ window.RA = window.RA || {};
     var vw = window.innerWidth, vh = window.innerHeight;
     PORTALS.forEach(function (p) {
       var el = HUB.portalLabels[p.id]; if (!el) return;
-      if (!normProj(p.x, 5.9, p.z, tmpP)) { el.style.display = 'none'; return; }
-      if (tmpP.x < 4 || tmpP.x > vw - 4 || tmpP.y < 30 || tmpP.y > vh - 4) { el.style.display = 'none'; return; }
+      if (!normProj(p.x, 5.35, p.z, tmpP)) { el.style.display = 'none'; return; }
+      if (tmpP.y < 44 || tmpP.y > vh - 4) { el.style.display = 'none'; return; }
+      var lx2 = clamp(tmpP.x, 66, vw - 66);
       el.style.display = '';
-      el.style.transform = 'translate(' + Math.round(tmpP.x) + 'px,' + Math.round(tmpP.y) + 'px) translate(-50%,-100%)';
+      el.style.transform = 'translate(' + Math.round(lx2) + 'px,' + Math.round(tmpP.y) + 'px) translate(-50%,-100%)';
       el.classList.toggle('near', HUB.nearId === p.id);
-      el.style.opacity = String(clamp(1.35 - tmpP.w * 0.035, 0.35, 1));
+      el.style.opacity = String(clamp(1.35 - tmpP.w * 0.035, 0.35, 1) * (Math.abs(tmpP.x - lx2) > 1 ? 0.72 : 1));
     });
     // player nameplates
     Object.keys(HUB.players).forEach(function (id) {
@@ -448,7 +670,7 @@ window.RA = window.RA || {};
     var stickZone = $('hubStickZone'), lookZone = $('hubLookZone');
     if (stickZone) {
       stickZone.addEventListener('pointerdown', function (e) {
-        if (!HUB.active) return;
+        if (!HUB.active || document.body.classList.contains('sheet-open')) return;
         e.preventDefault();
         HUB.stick.id = e.pointerId; HUB.stick.active = true;
         HUB.stick.ox = e.clientX; HUB.stick.oy = e.clientY; HUB.stick.dx = 0; HUB.stick.dy = 0;
@@ -476,7 +698,7 @@ window.RA = window.RA || {};
     }
     if (lookZone) {
       lookZone.addEventListener('pointerdown', function (e) {
-        if (!HUB.active) return;
+        if (!HUB.active || document.body.classList.contains('sheet-open')) return;
         e.preventDefault();
         HUB.look.id = e.pointerId; HUB.look.active = true; HUB.look.x = e.clientX; HUB.look.y = e.clientY;
         try { lookZone.setPointerCapture(e.pointerId); } catch (e1) {}
@@ -517,10 +739,10 @@ window.RA = window.RA || {};
     window.addEventListener('keydown', function (e) {
       if (!HUB.active) return;
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName || '')) return;
+      if (document.body.classList.contains('sheet-open')) return; // sheets own the keyboard while open
       HUB.keys[e.code] = true;
       if (e.code === 'Space') { HUB.jumpQueued = true; e.preventDefault(); }
       if (e.code === 'KeyE' || e.code === 'Enter') { if (HUB.nearId) { e.preventDefault(); activate(HUB.nearId); } }
-      if (e.code === 'Escape') { Hub.exit('play'); }
     });
     window.addEventListener('keyup', function (e) { if (HUB.keys[e.code]) HUB.keys[e.code] = false; });
     var jumpBtn = $('hubJumpBtn');
@@ -538,6 +760,30 @@ window.RA = window.RA || {};
       e.preventDefault();
       if (b.getAttribute('data-duel-act') === 'accept') acceptDuel(); else declineDuel();
     });
+    /* v9.0 — bottom dock (⚔️ 매치 · 🔫 무기고 · 🧍 아바타 · 🏆 랭킹 · ⚙️ 설정) */
+    var dock = $('hubDock');
+    if (dock) dock.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-dock]') : null;
+      if (!b) return;
+      e.preventDefault();
+      try { RA.Sfx.play('ui'); } catch (e1) {}
+      var act = b.getAttribute('data-dock');
+      if (act === 'match') { if (RA.Core && RA.Core.openMatchSheet) RA.Core.openMatchSheet(); }
+      else if (act === 'armory') { if (RA.Core && RA.Core.openSheet) RA.Core.openSheet('armory', { armoryTab: 'skins' }); }
+      else if (act === 'avatar') { if (RA.Core && RA.Core.openSheet) RA.Core.openSheet('armory', { armoryTab: 'avatar' }); }
+      else if (act === 'rank') { if (RA.Core && RA.Core.openSheet) RA.Core.openSheet('online', { onlineTab: 'ranking' }); }
+      else if (act === 'settings') { if (RA.Core && RA.Core.openSettings) RA.Core.openSettings(false); }
+    });
+    /* v9.0 — 😊 이모트 toggle → small popup above the toggle */
+    var emT = $('hubEmoteToggle'), emB = $('hubEmoteBar');
+    if (emT && emB) emT.addEventListener('click', function (e) {
+      e.preventDefault();
+      var open = emB.classList.contains('hidden');
+      emB.classList.toggle('hidden', !open);
+      emT.classList.toggle('open', open);
+      emT.setAttribute('aria-expanded', open ? 'true' : 'false');
+      try { RA.Sfx.play('ui'); } catch (e1) {}
+    });
   }
 
   /* ============================================================
@@ -549,18 +795,12 @@ window.RA = window.RA || {};
     if (!p) return;
     try { RA.Sfx.play('buy'); } catch (e) {}
     if (p.act === 'battle') {
-      Hub.exit('play');
-      try { if (RA.Online && RA.Online.setTab) RA.Online.setTab('quick'); } catch (e1) {}
-      CoreToOnline();
+      if (RA.Core && RA.Core.openMatchSheet) RA.Core.openMatchSheet();
     } else if (p.act === 'rank') {
-      Hub.exit('play');
-      try { if (RA.Online && RA.Online.setTab) RA.Online.setTab('ranking'); } catch (e2) {}
-      CoreToOnline();
+      if (RA.Core && RA.Core.openSheet) RA.Core.openSheet('online', { onlineTab: 'ranking' });
     } else if (p.act === 'armory') {
-      Hub.exit('play');
-      try { var t = document.querySelector('#tabbar .tab[data-tab="armory"]'); if (t) t.click(); } catch (e3) {}
+      if (RA.Core && RA.Core.openSheet) RA.Core.openSheet('armory', { armoryTab: 'skins' });
     } else if (p.act === 'practice') {
-      Hub.exit('play');
       if (G) { G.sel.mode = 'train'; G.sel.map = 'arena'; }
       try { RA.Core.startMatch({ skipPicker: true }); } catch (e4) {}
     }
@@ -591,7 +831,7 @@ window.RA = window.RA || {};
     try { if (RA.Core && RA.Core.syncCursor) RA.Core.syncCursor(); } catch (e1) {}
     // reset spawn
     HUB.pos.x = 0; HUB.pos.y = 0; HUB.pos.z = 6.8; HUB.vel.x = 0; HUB.vel.y = 0; HUB.vel.z = 0;
-    HUB.yaw = 0; HUB.pitch = -0.17; HUB.onGround = true; HUB.moving = 0; HUB.near = null; HUB.nearId = '';
+    HUB.yaw = 0; HUB.pitch = -0.13; HUB.onGround = true; HUB.moving = 0; HUB.near = null; HUB.nearId = '';
     HUB.lastTs = 0; HUB.lastSend = 0; HUB.lastPresence = 0; HUB.padCd = 0;
     HUB.duel.target = null; HUB.duel.targetId = ''; HUB.duel.invite = null; HUB.duel.outgoing = null; HUB.duel.sentAt = 0;
     var hdb = $('hubDuelBtn'); if (hdb) hdb.classList.add('hidden');
@@ -640,7 +880,8 @@ window.RA = window.RA || {};
     var dt = Math.min(0.05, (ts - HUB.lastTs) / 1000);
     HUB.lastTs = ts;
     HUB.time += dt;
-    updateMove(dt);
+    var sheetOpen = document.body.classList.contains('sheet-open');
+    if (!sheetOpen) updateMove(dt); else { HUB.moving = 0; HUB.stick.dx = 0; HUB.stick.dy = 0; }
     updateRemote(dt);
     renderHub();
     updateLabels();
@@ -703,9 +944,10 @@ window.RA = window.RA || {};
     // walk animation phase
     if (moving && HUB.onGround) HUB.walk += dt * 10.5;
     else if (!HUB.onGround) HUB.walk += dt * 2;
-    // clamp inside the plaza walls
+    // v9.0 — circular boundary: keep the player inside the glass ring railing
     var lim = HALF - 1.8;
-    HUB.pos.x = clamp(HUB.pos.x, -lim, lim); HUB.pos.z = clamp(HUB.pos.z, -lim, lim);
+    var pr2 = Math.sqrt(HUB.pos.x * HUB.pos.x + HUB.pos.z * HUB.pos.z);
+    if (pr2 > lim) { HUB.pos.x *= lim / pr2; HUB.pos.z *= lim / pr2; }
     // nearest portal prompt
     var near = null, best = 1e9;
     PORTALS.forEach(function (p) {
@@ -751,74 +993,131 @@ window.RA = window.RA || {};
     });
   }
 
+  function pushPortalIcon(arr, p, ang, iy, time) {
+    var R = RA.Geo.rotY3(ang);
+    if (p.id === 'battle') {
+      [-1, 1].forEach(function (sg) {
+        var M = RA.Geo.mul3(R, RA.Geo.rotZ3(sg * 0.62));
+        RA.Geo.pushBoxR(arr, M, p.x, iy, p.z, 0, 0.05, 0, 0.085, 0.98, 0.05, cA('#f4fbff', 1), FLAT, 0.6);
+        var MG = RA.Geo.mul3(R, RA.Geo.rotZ3(sg * 0.62));
+        RA.Geo.pushBoxR(arr, MG, p.x, iy, p.z, 0, -0.32, 0.01, 0.28, 0.08, 0.07, cA(p.glow, 2), FLAT, 0.6);
+      });
+    } else if (p.id === 'armory') {
+      var M1 = RA.Geo.mul3(R, RA.Geo.rotZ3(Math.PI / 4));
+      RA.Geo.pushBoxR(arr, M1, p.x, iy, p.z, 0, 0, 0, 0.52, 0.52, 0.10, cA(p.color, 2), FLAT, 0.6);
+      RA.Geo.pushBoxR(arr, M1, p.x, iy, p.z, 0, 0.02, 0.045, 0.30, 0.30, 0.09, cA(p.glow, 2), FLAT, 0.6);
+    } else if (p.id === 'practice') {
+      mTorus(arr, p.x, iy, p.z, p.ux, p.uz, p.nx, p.nz, 0.42, 0.075, 0, TP, 16, 5, cA(p.glow, 2), FLAT, 0.4);
+      mSphere(arr, p.x, iy, p.z, 0.16, 4, 8, cA('#ffd34d', 2), FLAT, 1);
+    } else {
+      // golden trophy (rotationally symmetric → no spin needed)
+      mCyl(arr, p.x, p.z, iy - 0.52, iy - 0.36, 0.20, 0.25, 12, cA('#ffd34d', 2), FLAT, 0.5, true, false);
+      mCyl(arr, p.x, p.z, iy - 0.36, iy - 0.20, 0.06, 0.06, 8, cA('#ffe066', 2), FLAT, 0.6, false, false);
+      mCyl(arr, p.x, p.z, iy - 0.20, iy + 0.18, 0.08, 0.30, 12, cA('#ffd34d', 2), FLAT, 0.6, false, true);
+      mRing(arr, p.x, p.z, iy + 0.185, 0.26, 0.31, 12, cA('#fff3b0', 2), FLAT, 0);
+    }
+  }
+
   function pushPortalFx(arr, time) {
-    // rotating glow ring + floating icon-ish light column above each portal
     PORTALS.forEach(function (p, pi) {
-      var base = time * 1.5 + pi * 0.8;
-      for (var i = 0; i < 6; i++) {
-        var a = base + i * Math.PI / 3;
-        var rr = p.r + 0.55 + 0.12 * Math.sin(time * 3 + i);
-        var c = RA.Geo.colA(i % 2 ? p.glow : p.color, 2);
-        RA.Geo.pushBoxR(arr, RA.Geo.rotY3(-a), p.x + Math.cos(a) * rr, 0.55 + 0.18 * Math.sin(time * 2.4 + i * 1.1), p.z + Math.sin(a) * rr, 0, 0, 0, 0.42, 0.14, 0.2, c, 15, 0.8);
+      var base = time * 1.4 + pi * 1.7;
+      // rotating energy arcs inside the membrane
+      var Rm = MEM_R;
+      mTorus(arr, p.x, 0.06, p.z, p.ux, p.uz, p.nx, p.nz, Rm * 0.66, 0.055, base, base + Math.PI * 0.72, 14, 4, cA(p.glow, 2), FLAT, 0.4);
+      mTorus(arr, p.x, 0.06, p.z, p.ux, p.uz, p.nx, p.nz, Rm * 0.40, 0.045, -base * 1.3 + 0.8, -base * 1.3 + 0.8 + Math.PI * 0.62, 12, 4, cA(p.color, 2), FLAT, 0.4);
+      // pulsing floor ring on the portal pad
+      var pr = 2.30 + 0.10 * Math.sin(time * 2.2 + pi);
+      mRing(arr, p.x, p.z, 0.052, pr, pr + 0.14, 24, cA(p.glow, 2), FLAT, 0);
+      // floating rotating icon above the arch
+      var iy = PORTAL_R + 1.05 + Math.sin(time * 1.6 + pi) * 0.12;
+      pushPortalIcon(arr, p, time * 1.15 + pi * 0.8, iy, time);
+      for (var k = 0; k < 3; k++) {
+        var sa = time * 2.1 + k * 2.094 + pi;
+        hb(arr, p.x + Math.cos(sa) * 0.74, iy + 0.24 * Math.sin(time * 2.6 + k * 1.4), p.z + Math.sin(sa) * 0.74, 0.085, 0.085, 0.085, p.glow, 2, FLAT, 0.6);
       }
-      // floating beacon diamond in the arch
-      var bY = 5.35 + Math.sin(time * 2 + pi) * 0.16;
-      var m = RA.Geo.mul3(RA.Geo.rotY3(time * 1.1 + pi), RA.Geo.rotZ3(0.6));
-      RA.Geo.pushBoxR(arr, m, p.x, bY, p.z, 0, 0, 0, 0.55, 0.55, 0.55, RA.Geo.colA(p.glow, 2), 15, 0.9);
-      RA.Geo.pushBoxR(arr, RA.Geo.rotY3(-time * 1.1), p.x, bY, p.z, 0, 0, 0, 0.86, 0.16, 0.16, RA.Geo.colA(p.color, 2), 15, 0.9);
+    });
+  }
+
+  function pushPadFx(arr, time) {
+    PADS.forEach(function (p, i) {
+      var pulse = 0.5 + 0.5 * Math.sin(time * 2.6 + i * 1.5);
+      var r1 = 0.90 + pulse * 0.22;
+      mRing(arr, p.x, p.z, 0.05, r1, r1 + 0.11, 20, cA(p.color, 2), FLAT, 0);
+      mRing(arr, p.x, p.z, 0.055, 0.42 + pulse * 0.10, 0.50 + pulse * 0.10, 16, cA('#ffffff', 2), FLAT, 0);
+      mDisc(arr, p.x, p.z, 0.045, 0.30, 14, cA(p.color, 2), FLAT, 0);
+      for (var k = 0; k < 2; k++) {
+        var a = time * 1.8 + k * 3.1416 + i;
+        var yy = 0.4 + ((time * 0.9 + k * 0.5 + i * 0.3) % 1) * 1.6;
+        hb(arr, p.x + Math.cos(a) * 0.65, yy, p.z + Math.sin(a) * 0.65, 0.08, 0.08, 0.08, p.color, 2, FLAT, 0.5);
+      }
+    });
+  }
+
+  function pushFlags(arr, time) {
+    FLAGS.forEach(function (f, fi) {
+      var segs = 4, L = 0.86 * f.sg, yT = 3.08, yB = 2.56;
+      var cc = cA(f.color, 1), cg = cA(f.glow, 2);
+      var prevT = null, prevB = null;
+      for (var i = 0; i <= segs; i++) {
+        var fp = i / segs;
+        var wave = Math.sin(time * 4.2 - fp * 3.6 + fi * 1.3) * 0.17 * fp;
+        var px = f.x + f.ux * L * fp + f.nx * wave, pz = f.z + f.uz * L * fp + f.nz * wave;
+        var T1 = [px, yT - fp * 0.06, pz], B1 = [px, yB + fp * 0.10, pz];
+        if (prevT) {
+          mQuad(arr, prevT, prevB, B1, T1, cc, FLAT, [[0.37, 0.37], [0.37, 0.47], [0.47, 0.47], [0.47, 0.37]]);
+          if (i === segs) mQuad(arr, prevT, prevB, B1, T1, cg, FLAT, [[0.37, 0.37], [0.37, 0.37], [0.37, 0.37], [0.37, 0.37]]);
+        }
+        prevT = T1; prevB = B1;
+      }
     });
   }
 
   function pushBoardRows(arr, time) {
-    // glowing leaderboard bars (top 5 Supabase players) drawn on the in-world stand screen
+    // glowing leaderboard bars (top 5 Supabase players) on the in-world stand screen
     var rows = HUB.lb && HUB.lb.length ? HUB.lb : [];
     var maxRp = 1; rows.forEach(function (p) { if (p.rp > maxRp) maxRp = p.rp; });
     var colors = ['#ffd34d', '#c9d4e2', '#e8a05a', '#4fa8ff', '#4fa8ff'];
     for (var i = 0; i < 5; i++) {
-      var y = BOARD.y + BOARD.h - 0.42 - i * 0.78;
+      var y = BOARD.y + BOARD.h - 0.52 - i * 0.78;
       var p = rows[i];
-      var frac = p ? Math.max(0.08, Math.min(1, p.rp / maxRp)) : 0.35;
+      var frac = p ? Math.max(0.10, Math.min(1, p.rp / maxRp)) : 0.4;
       var colr = p ? colors[i] : '#22375a';
-      var w = (BOARD.w - 0.9) * frac;
-      RA.Geo.pushBoxR(arr, null, BOARD.x - (BOARD.w - 0.9) / 2 + w / 2, y, BOARD.z - 0.2, 0, 0, 0, w, 0.30, 0.06, RA.Geo.colA(colr, p ? 1 : 0), 15, 0.9);
-      if (p) RA.Geo.pushBoxR(arr, null, BOARD.x - (BOARD.w - 0.9) / 2 + 0.12, y, BOARD.z - 0.26, 0, 0, 0, 0.22, 0.30, 0.05, RA.Geo.colA('#ffffff', 1), 15, 0.9);
+      var w = (BOARD.w - 1.0) * frac;
+      hb(arr, BOARD.x - (BOARD.w - 1.0) / 2 + w / 2, y, BOARD.z - 0.06, w, 0.26, 0.04, colr, p ? 1 : 0, FLAT, 0.4);
+      if (p) hb(arr, BOARD.x - (BOARD.w - 1.0) / 2 + 0.14, y, BOARD.z - 0.10, 0.22, 0.26, 0.04, '#ffffff', 1, FLAT, 0.4);
     }
   }
 
-  /* v8.0 — Alive Hub World: drifting clouds, hot-air balloons overhead & a moving target rack */
+  /* v9.0 — Alive sky: drifting round clouds, hot-air balloons, light rings, drones */
   function pushSkyLife(arr, time) {
-    var Geo = RA.Geo, cc = Geo.colA('#ffffff', 0);
-    for (var ci = 0; ci < 6; ci++) {
-      var ca = time * 0.016 + ci * 1.047;
-      var cr = 27 + (ci % 3) * 5;
-      var cx = Math.cos(ca) * cr, cz = Math.sin(ca) * cr, cy = 16.4 + (ci % 3) * 2.6 + Math.sin(time * 0.35 + ci) * 0.45;
-      Geo.pushBoxR(arr, null, cx, cy, cz, 0, 0, 0, 7.6, 1.5, 3.6, cc, 15, 0.6);
-      Geo.pushBoxR(arr, null, cx + 2.2, cy + 0.9, cz, 0, 0, 0, 4.2, 1.3, 2.8, cc, 15, 0.6);
-      Geo.pushBoxR(arr, null, cx - 2.4, cy + 0.55, cz + 0.4, 0, 0, 0, 3.6, 1.1, 2.4, cc, 15, 0.6);
+    for (var ci = 0; ci < 7; ci++) {
+      var ca = time * 0.012 + ci * 0.8976;
+      var cr = 22 + (ci % 3) * 5.5;
+      var cx = Math.cos(ca) * cr, cz = Math.sin(ca) * cr, cy = 14.5 + (ci % 3) * 2.7 + Math.sin(time * 0.32 + ci) * 0.5;
+      var cw2 = cA('#ffffff', 0);
+      var offs = [[0, 0, 0, 2.6], [2.6, 0.5, 0.4, 2.0], [-2.5, 0.35, -0.5, 1.9], [0.9, 1.15, -0.2, 1.7], [-1.1, -0.55, 0.5, 1.5]];
+      for (var k = 0; k < offs.length; k++) {
+        mSphere(arr, cx + offs[k][0], cy + offs[k][1], cz + offs[k][2], offs[k][3], 4, 6, cw2, FLAT, 0.62, 0.2);
+      }
     }
-    var BAL = [['#ff5c8a', '#ffe066'], ['#39c6ff', '#ffffff'], ['#ffb347', '#ff6fb5']];
+    var BAL = [['#ff8a6b', '#ffe066'], ['#49c6ff', '#ffffff'], ['#b98bff', '#ffd6f2']];
     for (var bi = 0; bi < 3; bi++) {
-      var ba = -time * 0.05 + bi * 2.094 + 0.6;
-      var br = 12.5 + bi * 3.2;
-      var bxp = Math.cos(ba) * br, bzp = Math.sin(ba) * br, byp = 11.4 + bi * 1.6 + Math.sin(time * 0.8 + bi) * 0.7;
-      var c1 = BAL[bi][0], c2 = BAL[bi][1];
-      Geo.pushBoxR(arr, null, bxp, byp + 1.7, bzp, 0, 0, 0, 2.7, 1.5, 2.7, Geo.colA(c1, 0), 15, 0.85);
-      Geo.pushBoxR(arr, null, bxp, byp + 2.9, bzp, 0, 0, 0, 2.0, 1.0, 2.0, Geo.colA(c1, 0), 15, 0.85);
-      Geo.pushBoxR(arr, null, bxp, byp + 3.7, bzp, 0, 0, 0, 1.2, 0.6, 1.2, Geo.colA(c2, 0), 15, 0.85);
-      Geo.pushBoxR(arr, null, bxp, byp + 1.05, bzp, 0, 0, 0, 1.3, 0.5, 1.3, Geo.colA(c2, 1), 15, 0.85);
-      Geo.pushBoxR(arr, null, bxp, byp - 0.5, bzp, 0, 0, 0, 0.12, 2.2, 0.12, Geo.colA('#2b3b57', 0), 15, 0.85);
-      Geo.pushBoxR(arr, null, bxp, byp - 1.85, bzp, 0, 0, 0, 0.95, 0.7, 0.95, Geo.colA('#8a5a2b', 0), 15, 0.85);
-      Geo.pushBoxR(arr, null, bxp, byp - 1.45, bzp, 0, 0, 0, 1.05, 0.14, 1.05, Geo.colA(c2, 1), 15, 0.85);
-      Geo.pushBoxR(arr, null, bxp, byp - 0.95, bzp, 0, 0, 0, 0.28, 0.28, 0.28, Geo.colA(c2, 1), 15, 0.85);
+      var ba = -time * 0.045 + bi * 2.094 + 0.7;
+      var br = 15.5 + bi * 2.6;
+      var bx2 = Math.cos(ba) * br, bz2 = Math.sin(ba) * br, by2 = 11.6 + bi * 1.5 + Math.sin(time * 0.8 + bi) * 0.6;
+      mSphere(arr, bx2, by2 + 1.7, bz2, 1.55, 6, 9, cA(BAL[bi][0]), FLAT, 1.12, 0.25);
+      mSphere(arr, bx2, by2 + 1.25, bz2, 1.60, 2, 9, cA(BAL[bi][1], 1), FLAT, 0.16, 0.25);
+      mCyl(arr, bx2, bz2, by2 + 0.12, by2 + 0.5, 0.95, 0.62, 9, cA(BAL[bi][1]), FLAT, 0.3, false, true);
+      hb(arr, bx2, by2 - 0.78, bz2, 0.62, 0.5, 0.62, '#a9743f', 0, FLAT, 0.4);
+      hb(arr, bx2, by2 - 0.34, bz2, 0.06, 0.5, 0.06, '#7a5330', 0, FLAT, 0.4);
     }
-    // 3 sliding bullseye boards on the practice rack
-    for (var ti = 0; ti < 3; ti++) {
-      var tx2 = RACK.x + Math.sin(time * 1.5 + ti * 2.1) * 2.05;
-      var ty2 = 1.12 + ti * 0.46 + Math.sin(time * 2 + ti) * 0.08;
-      Geo.pushBoxR(arr, null, tx2, ty2, RACK.z - 0.05, 0, 0, 0, 0.86, 0.86, 0.1, Geo.colA('#ffffff', 0), 15, 0.85);
-      Geo.pushBoxR(arr, null, tx2, ty2, RACK.z - 0.11, 0, 0, 0, 0.68, 0.68, 0.08, Geo.colA('#ff4655', 1), 15, 0.85);
-      Geo.pushBoxR(arr, null, tx2, ty2, RACK.z - 0.17, 0, 0, 0, 0.40, 0.40, 0.08, Geo.colA('#ffffff', 1), 15, 0.85);
-      Geo.pushBoxR(arr, null, tx2, ty2, RACK.z - 0.23, 0, 0, 0, 0.16, 0.16, 0.08, Geo.colA('#ffd34d', 2), 15, 0.85);
+    var ringY = 19.6 + Math.sin(time * 0.6) * 0.4;
+    mRing(arr, 0, 0, ringY, 8.8, 9.15, 40, cA('#d6f3ff', 1), FLAT, 0);
+    mRing(arr, 0, 0, ringY + 0.9, 5.2, 5.42, 32, cA('#fff0b8', 1), FLAT, 0);
+    for (var di = 0; di < 2; di++) {
+      var da = time * 0.55 + di * 3.1416;
+      var dx2 = Math.cos(da) * 9.4, dz2 = Math.sin(da) * 9.4, dy2 = 5.6 + Math.sin(time * 1.8 + di) * 0.5;
+      mSphere(arr, dx2, dy2, dz2, 0.24, 4, 7, cA(di ? '#ffd34d' : '#7df6ff', 2), FLAT, 1);
     }
   }
 
@@ -828,11 +1127,12 @@ window.RA = window.RA || {};
     var cp = Math.cos(HUB.pitch), sp = Math.sin(HUB.pitch);
     var fx = Math.sin(HUB.yaw) * cp, fy = sp, fz = -Math.cos(HUB.yaw) * cp;
     var tx = HUB.pos.x, ty = HUB.pos.y + 1.28, tz = HUB.pos.z;
-    var dist = 3.9;
+    var dist = 4.0;
     var ex = tx - fx * dist, ey = ty - fy * dist + 0.25, ez = tz - fz * dist;
-    // keep camera inside the plaza & above the floor
-    var lim = HALF - 1.1;
-    ex = clamp(ex, -lim, lim); ez = clamp(ez, -lim, lim);
+    // keep camera inside the circular plaza & above the floor
+    var clim = HALF - 1.0;
+    var cr2 = Math.sqrt(ex * ex + ez * ez);
+    if (cr2 > clim) { ex *= clim / cr2; ez *= clim / cr2; }
     var minY = (RA.Core && RA.Core.supportAt ? RA.Core.supportAt(HUB.map, ex, ez, ty + 2.5) : 0) + 0.42;
     if (ey < minY) ey = minY;
     var fov = 70;
@@ -846,6 +1146,7 @@ window.RA = window.RA || {};
         r.drawDynamic(buildHubDyn(t));
         if (r.sampleGL) r.sampleGL();
       } catch (err) {
+        try { console.warn('hub render error', err && err.message ? err.message : err); } catch (eLg) {}
         try { r.failWebGL(true); } catch (e1) {}
         drawHub2D();
       }
@@ -888,6 +1189,8 @@ window.RA = window.RA || {};
       }
     });
     pushPortalFx(arr, time);
+    pushPadFx(arr, time);
+    pushFlags(arr, time);
     pushBoardRows(arr, time);
     pushSkyLife(arr, time);
     return new Float32Array(arr);
@@ -896,6 +1199,14 @@ window.RA = window.RA || {};
   Hub.teleport = function (x, z, yaw) {
     HUB.pos.x = +x || 0; HUB.pos.z = +z || 0; HUB.pos.y = 0; HUB.vel.x = 0; HUB.vel.y = 0; HUB.vel.z = 0;
     if (yaw != null) HUB.yaw = +yaw;
+  };
+  /* test / camera helper: move the player and orbit camera without input */
+  Hub.setView = function (o) {
+    o = o || {};
+    if (o.x != null) HUB.pos.x = +o.x;
+    if (o.z != null) HUB.pos.z = +o.z;
+    if (o.yaw != null) HUB.yaw = +o.yaw;
+    if (o.pitch != null) HUB.pitch = +o.pitch;
   };
   Hub._state = function () {
     return {

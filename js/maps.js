@@ -1,4 +1,4 @@
-/* RIVALS ARENA v7.0 — static game data: 21 distinct, larger maps (MEGA UPDATE), 48 weapons (+9 OP), skins, ranks, difficulties, expanded avatar cosmetics (head · face · outfit · back · aura) */
+/* RIVALS ARENA v8.0 — static game data: 24 distinct maps (+ 구름 성채 · 벚꽃 정원 · 네온 시티), 48 weapons (+9 OP), skins, 7 rank tiers, difficulties, expanded avatar cosmetics */
 window.RA = window.RA || {};
 (function (RA) {
   'use strict';
@@ -1687,6 +1687,370 @@ window.RA = window.RA || {};
     };
   }
 
+
+  /* ============================== 22. SKYCASTLE (구름 성채) ============================== */
+  function buildSkycastle() {
+    var B = [], half = 42, H = 10;
+    var WHT = '#f8fbff', MARBLE = '#e8f0fb', STONE = '#c9d8ea', GOLD = '#ffd34d', GOLDC = '#fff0b0', CY = '#7df6ff', SKY = '#bfe6ff', PURP = '#c8a8ff';
+    // ---- floating sky islands (walk surface top = y 0) ----
+    function island(cx, cz, w, d) {
+      bx(B, cx, cz, w, d, 1.2, WHT, 0, -1.2, 0.5);
+      bx(B, cx, cz, w - 1.2, d - 1.2, 0.05, MARBLE, 12, 0, 0.35);
+      bx(B, cx, cz, w + 0.5, d + 0.5, 0.28, GOLD, 6, -0.42, 0.5, 1);
+      bx(B, cx, cz, w * 0.72, d * 0.72, 2.0, STONE, 0, -3.2, 0.5);
+      bx(B, cx, cz, w * 0.42, d * 0.42, 1.8, STONE, 0, -5.0, 0.5);
+      bx(B, cx, cz, w * 0.2, d * 0.2, 1.4, CY, 6, -6.0, 0.5, 1);
+    }
+    island(0, 0, 24, 24);          // central citadel island
+    island(-31.5, 0, 21, 24);      // blue spawn island
+    island(31.5, 0, 21, 24);       // red spawn island
+    island(0, -29, 26, 18);        // north sanctuary island
+    island(0, 29, 26, 18);         // south garden island
+    // ---- gleaming gold/white stone bridges (top at y = 0) ----
+    function bridge(cx, cz, w, d) {
+      bx(B, cx, cz, w, d, 0.42, '#f0f6ff', 12, -0.42, 0.4);
+      if (w > d) {
+        bx(B, cx, cz - d / 2 + 0.16, w, 0.3, 0.16, GOLD, 6, 0, 0.5, 1);
+        bx(B, cx, cz + d / 2 - 0.16, w, 0.3, 0.16, GOLD, 6, 0, 0.5, 1);
+        bx(B, cx, cz, w * 0.5, 0.9, 0.9, '#d3e2f4', 0, -1.3, 0.5);
+      } else {
+        bx(B, cx - w / 2 + 0.16, cz, 0.3, d, 0.16, GOLD, 6, 0, 0.5, 1);
+        bx(B, cx + w / 2 - 0.16, cz, 0.3, d, 0.16, GOLD, 6, 0, 0.5, 1);
+        bx(B, cx, cz, 0.9, d * 0.5, 0.9, '#d3e2f4', 0, -1.3, 0.5);
+      }
+    }
+    bridge(-16.5, 0, 9.6, 3.8); bridge(16.5, 0, 9.6, 3.8);
+    bridge(0, -16.0, 3.8, 8.8); bridge(0, 16.0, 3.8, 8.8);
+    // ---- central citadel: white marble keep + gold bands + glowing sky crystal ----
+    bx(B, 0, 0, 8.4, 8.4, 8.6, WHT, 0, 0, 0.45);
+    bx(B, 0, 0, 8.9, 8.9, 0.5, GOLD, 6, 2.8, 0.5, 1);
+    bx(B, 0, 0, 8.9, 8.9, 0.5, GOLD, 6, 5.8, 0.5, 1);
+    bx(B, 0, 0, 9.6, 9.6, 0.7, '#e3eefb', 0, 8.6, 0.5);
+    bx(B, 0, 0, 4.2, 4.2, 1.4, GOLD, 6, 9.3, 0.5, 1);
+    bx(B, 0, 0, 2.2, 2.2, 2.2, CY, 6, 10.7, 0.5, 1);
+    bx(B, 0, 0, 1.0, 1.0, 1.4, '#ffffff', 6, 12.9, 0.5, 1);
+    // front door + glowing windows on all faces
+    bx(B, 0, -4.24, 2.2, 0.2, 3.2, '#9fb8d8', 8, 0, 0.5);
+    bx(B, 0, -4.3, 1.5, 0.14, 2.4, CY, 6, 0.4, 0.5, 1);
+    [-1, 1].forEach(function (s) {
+      bx(B, s * 4.24, 0, 0.2, 2.0, 1.6, SKY, 6, 4.4, 0.5, 1);
+      bx(B, s * 4.24, 0, 0.2, 2.0, 1.6, SKY, 6, 1.4, 0.5, 1);
+      bx(B, 0, s * 4.24, 2.0, 0.2, 1.6, SKY, 6, 4.4, 0.5, 1);
+      bx(B, 0, s * 4.24, 2.0, 0.2, 1.6, SKY, 6, 1.4, 0.5, 1);
+    });
+    // four corner towers on the central island with gold caps + glowing gems
+    [[-8.6, -8.6], [8.6, -8.6], [-8.6, 8.6], [8.6, 8.6]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 3.0, 3.0, 6.6, WHT, 0, 0, 0.5);
+      bx(B, p[0], p[1], 3.4, 3.4, 0.45, GOLD, 6, 6.6, 0.5, 1);
+      bx(B, p[0], p[1], 2.2, 2.2, 1.0, MARBLE, 0, 7.05, 0.5);
+      bx(B, p[0], p[1], 1.2, 1.2, 1.5, i % 2 ? CY : PURP, 6, 8.05, 0.5, 1);
+      bx(B, p[0], p[1], 1.8, 1.8, 0.16, GOLD, 6, 4.0, 0.5, 1);
+    });
+    // central island cover — marble balustrades with gold caps
+    [[-6.8, 4.6, 4.2, 1.2], [6.8, -4.6, 4.2, 1.2], [4.6, 6.8, 1.2, 4.2], [-4.6, -6.8, 1.2, 4.2]].forEach(function (c) {
+      bx(B, c[0], c[1], c[2], c[3], 1.5, WHT, 0, 0, 0.55);
+      bx(B, c[0], c[1], c[2] + 0.08, c[3] + 0.08, 0.2, GOLD, 6, 1.5, 0.5, 1);
+    });
+    // spawn islands: team beacons, cover walls, gold crates
+    [-1, 1].forEach(function (sx) {
+      var teamCol = sx < 0 ? '#39a8ff' : '#ff5a72';
+      [[sx * 27.6, -8.2], [sx * 27.6, 8.2], [sx * 36.6, -9.2], [sx * 36.6, 9.2]].forEach(function (p) {
+        bx(B, p[0], p[1], 1.0, 1.0, 4.4, WHT, 0, 0, 0.5);
+        bx(B, p[0], p[1], 1.3, 1.3, 0.34, GOLD, 6, 4.4, 0.5, 1);
+        bx(B, p[0], p[1], 0.55, 0.55, 0.9, teamCol, 6, 4.74, 0.5, 1);
+      });
+      bx(B, sx * 27.6, -4.2, 1.4, 5.2, 1.6, MARBLE, 0, 0, 0.6);
+      bx(B, sx * 27.6, 4.2, 1.4, 5.2, 1.6, MARBLE, 0, 0, 0.6);
+      bx(B, sx * 27.6, -4.2, 1.5, 5.3, 0.2, teamCol, 6, 1.6, 0.5, 1);
+      bx(B, sx * 27.6, 4.2, 1.5, 5.3, 0.2, teamCol, 6, 1.6, 0.5, 1);
+      crate(B, sx * 23.4, -9.2, 1.8, 0, GOLD);
+      crate(B, sx * 23.4, -9.2, 1.4, 1.8, GOLDC);
+      crate(B, sx * 23.4, 9.2, 1.8, 0, GOLD);
+      crate(B, sx * 34.0, -2.6, 1.5, 0, MARBLE);
+    });
+    // north & south sanctuary islands: pillar ring, altar, low walls
+    [-1, 1].forEach(function (sz) {
+      var zc = sz * 29;
+      ringOf(B, 0, zc, 5.4, 8, 1.0, 4.4, WHT, 0, GOLD, 0.39);
+      bx(B, 0, zc, 3.4, 3.4, 1.0, MARBLE, 0, 0, 0.5);
+      bx(B, 0, zc, 2.4, 2.4, 0.3, sz < 0 ? CY : PURP, 6, 1.0, 0.5, 1);
+      bx(B, 0, zc, 1.0, 1.0, 2.2, GOLD, 6, 1.3, 0.5, 1);
+      bx(B, -9.2, zc + sz * 2.0, 4.8, 1.3, 1.6, WHT, 0, 0, 0.55);
+      bx(B, 9.2, zc + sz * 2.0, 4.8, 1.3, 1.6, WHT, 0, 0, 0.55);
+      bx(B, -9.2, zc + sz * 2.0, 4.9, 1.4, 0.2, GOLD, 6, 1.6, 0.5, 1);
+      bx(B, 9.2, zc + sz * 2.0, 4.9, 1.4, 0.2, GOLD, 6, 1.6, 0.5, 1);
+      crate(B, -8.4, zc - sz * 4.4, 1.8, 0, GOLD);
+      crate(B, 8.4, zc - sz * 4.4, 1.8, 0, GOLD);
+    });
+    // high floating decoration islands with sky crystals (out of the way)
+    [[-24, -27, 5.5, 5.5, 6.2, CY], [24, 27, 5.5, 5.5, 6.2, GOLD], [24, -27, 4.5, 4.5, 7.4, PURP], [-24, 27, 4.5, 4.5, 7.4, GOLD]].forEach(function (d) {
+      bx(B, d[0], d[1], d[2], d[3], 0.9, WHT, 0, d[4] - 0.9, 0.5);
+      bx(B, d[0], d[1], d[2] + 0.4, d[3] + 0.4, 0.22, GOLD, 6, d[4] - 0.22, 0.5, 1);
+      bx(B, d[0], d[1], d[2] * 0.5, d[3] * 0.5, 1.6, STONE, 0, d[4] - 2.5, 0.5);
+      bx(B, d[0], d[1], 1.2, 1.2, 1.3, d[5], 6, d[4], 0.5, 1);
+    });
+    var pads = [
+      { x: -4.6, z: 10.2, r: 1.3, power: 17.0, color: GOLD }, { x: 4.6, z: -10.2, r: 1.3, power: 17.0, color: GOLD },
+      { x: -10.2, z: -4.6, r: 1.3, power: 17.0, color: CY }, { x: 10.2, z: 4.6, r: 1.3, power: 17.0, color: CY },
+      { x: 0, z: -35.0, r: 1.3, power: 18.0, color: CY }, { x: 0, z: 35.0, r: 1.3, power: 18.0, color: GOLD }
+    ];
+    addPads(B, pads, '#8ea4c8');
+    return {
+      id: 'skycastle', name: '구름 성채', sub: 'SKY CASTLE', tag: '하늘 섬 · 황금 다리 · 중앙 성채', biome: '하늘 성채',
+      desc: '84m 하늘에 떠 있는 다섯 섬의 성채. 황금 다리와 중앙 구름 성채, 발밑이 구름 낭떠러지라 떨어지면 즉사한다!',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      killY: -6, voidFall: true,
+      navWalk: [
+        { x: 0, z: 0, w: 24, d: 24 }, { x: -31.5, z: 0, w: 21, d: 24 }, { x: 31.5, z: 0, w: 21, d: 24 },
+        { x: 0, z: -29, w: 26, d: 18 }, { x: 0, z: 29, w: 26, d: 18 },
+        { x: -16.5, z: 0, w: 9.8, d: 3.8 }, { x: 16.5, z: 0, w: 9.8, d: 3.8 },
+        { x: 0, z: -16.0, w: 3.8, d: 9.0 }, { x: 0, z: 16.0, w: 3.8, d: 9.0 }
+      ],
+      sky: { top: '#3fa9ff', horizon: '#f2fbff', stars: 0, clouds: 1.0, sun: [0.68, 0.85], sunCol: '#fffbe8', sunPow: 1.9 },
+      fog: { color: '#eef9ff', density: 0.0010 }, light: [0.5, 0.95, 0.25],
+      mini: { floor: '#f2f8ff', wall: '#ffd34d', pad: '#ffd34d', accent: '#7df6ff' }
+    };
+  }
+
+  /* ============================== 23. SAKURA (벚꽃 정원) ============================== */
+  function buildSakura() {
+    var B = [], half = 40, H = 9;
+    var STONE = '#e9e2cf', PATH = '#d8cfb8', WOOD = '#a9744a', WOOD2 = '#7a4f30', RED = '#d9382f', REDD = '#8f231f', INK2 = '#2a2a33';
+    var PINK = '#ff9ec4', PINK2 = '#ffb7d5', PINK3 = '#ffd1e3', MOSS = '#9cc47f', WATER = '#3fc9c4', LEAF = '#4f9e5e';
+    shell(B, half, H, { floor: STONE, floorTile: 12, floorUv: 0.3, wall: '#b98a5e', wallTile: 2, cap: '#5a3a26', trim: '#ff86b0', wallUv: 0.45 });
+    // soft moss garden beds + cross stone paths
+    [[-24, -20, 16, 12], [24, 20, 16, 12], [-24, 20, 16, 12], [24, -20, 16, 12], [0, -26, 22, 10]].forEach(function (g) {
+      bx(B, g[0], g[1], g[2], g[3], 0.04, MOSS, 11, 0, 0.4);
+    });
+    bx(B, 0, 0, 76, 4.2, 0.035, PATH, 12, 0.01, 0.4);
+    bx(B, 0, 0, 4.2, 76, 0.035, PATH, 12, 0.01, 0.4);
+    // stone courtyard ring + central medallion
+    bx(B, 0, 0, 15, 15, 0.03, '#efe8d8', 12, 0.03, 0.35);
+    ringOf(B, 0, 0, 6.4, 12, 0.5, 0.12, '#c9bfa6', 1, null, 0.2);
+    // ===== koi pond (north of center) with stone rim + water ripples =====
+    bx(B, 0, 15, 18, 12, 0.16, WATER, 13, 0, 0.5);
+    bx(B, 0, 15, 18.8, 0.7, 0.55, '#b9b3a3', 0, 0, 0.5); // rim N
+    bx(B, 0, 9, 18.8, 0.7, 0.55, '#b9b3a3', 0, 0, 0.5);   // rim S (bridge cuts through visually)
+    bx(B, -9.0, 15, 0.7, 12.8, 0.55, '#b9b3a3', 0, 0, 0.5);
+    bx(B, 9.0, 15, 0.7, 12.8, 0.55, '#b9b3a3', 0, 0, 0.5);
+    // lily pads + glowing koi accents
+    [[-5.4, 12.4], [5.2, 17.6], [-3.6, 18.2], [4.6, 11.8], [6.6, 15.6]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 1.3, 1.3, 0.06, i % 2 ? LEAF : '#6fbf74', 11, 0.16, 0.5);
+    });
+    [[-1.8, 14.0], [2.6, 16.8], [-5.6, 16.6], [5.8, 13.6]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 0.7, 0.28, 0.08, i % 2 ? '#ff7a3d' : '#ffd34d', 6, 0.18, 0.5, 1);
+    });
+    // ===== wooden arched bridge over the koi pond (walks N-S at x = 0) =====
+    var deck = [[8.4, 0.42], [10.0, 0.78], [11.6, 1.06], [13.2, 1.2], [14.8, 1.2], [16.4, 1.06], [18.0, 0.78], [19.6, 0.42]];
+    deck.forEach(function (d) {
+      bx(B, 0, d[0], 2.8, 1.7, d[1], WOOD, 2, 0, 0.6);
+      bx(B, 0, d[0], 2.9, 1.74, 0.1, WOOD2, 2, d[1], 0.5);
+      [-1, 1].forEach(function (s) {
+        bx(B, s * 1.36, d[0], 0.16, 0.16, 0.9, RED, 0, d[1] + 0.05, 0.5);
+        bx(B, s * 1.36, d[0], 0.2, 1.74, 0.14, RED, 0, d[1] + 0.95, 0.5);
+      });
+    });
+    // ===== crimson torii gates =====
+    function torii(cx, cz, along, span, h, th) {
+      arch(B, cx, cz, along, span, h, th, RED, 0, INK2);
+      if (along === 'x') {
+        bx(B, cx, cz, span + th + 1.0, th + 0.3, 0.42, REDD, 0, h + 0.85, 0.5);
+        bx(B, cx, cz, span + th + 1.3, th + 0.42, 0.2, INK2, 1, h + 1.27, 0.5);
+        bx(B, cx, cz, span * 0.5, th * 0.6, 0.5, REDD, 0, h + 0.3, 0.5);
+      } else {
+        bx(B, cx, cz, th + 0.3, span + th + 1.0, 0.42, REDD, 0, h + 0.85, 0.5);
+        bx(B, cx, cz, th + 0.42, span + th + 1.3, 0.2, INK2, 1, h + 1.27, 0.5);
+        bx(B, cx, cz, th * 0.6, span * 0.5, 0.5, REDD, 0, h + 0.3, 0.5);
+      }
+    }
+    torii(0, 7.2, 'x', 8.4, 5.4, 0.68);     // grand gate before the bridge
+    torii(0, 22.6, 'x', 7.2, 4.8, 0.6);     // shrine-side gate beyond the pond
+    torii(0, -13.5, 'x', 6.4, 4.4, 0.55);   // south gate
+    torii(-21, 0, 'z', 5.8, 4.6, 0.58);     // west lane gate
+    torii(21, 0, 'z', 5.8, 4.6, 0.58);      // east lane gate
+    // ===== shrine terrace (north end) =====
+    bx(B, 0, 31.5, 24, 13, 0.5, '#cdbf9f', 12, 0, 0.4);
+    bx(B, 0, 25.2, 24, 0.8, 0.7, '#b9b3a3', 0, 0, 0.5);
+    bx(B, 0, 31.5, 12, 6.4, 4.6, '#c25b3f', 2, 0.5, 0.5);
+    bx(B, 0, 31.5, 13.6, 8.0, 0.9, INK2, 1, 5.1, 0.5);
+    bx(B, 0, 31.5, 10.0, 5.2, 0.6, '#3a2a2f', 1, 6.0, 0.5);
+    bx(B, 0, 28.26, 2.4, 0.24, 3.0, '#7a2f28', 2, 0.5, 0.5);
+    bx(B, 0, 28.24, 1.5, 0.14, 2.2, '#ffe9b8', 6, 0.6, 0.5, 1);
+    bx(B, -4.0, 28.3, 1.4, 0.14, 1.4, '#ffe9b8', 6, 2.4, 0.5, 1);
+    bx(B, 4.0, 28.3, 1.4, 0.14, 1.4, '#ffe9b8', 6, 2.4, 0.5, 1);
+    bx(B, 0, 35.2, 9.0, 1.2, 1.0, '#c9a37a', 2, 0.5, 0.5);
+    // ===== sakura canopy trees (pink layered crowns) =====
+    function sakuraTree(x, z, s) {
+      s = s || 1;
+      bx(B, x, z, 0.75 * s, 0.75 * s, 2.9 * s, '#7a5330', 2, 0, 0.7);
+      bx(B, x, z, 4.8 * s, 4.8 * s, 1.5 * s, PINK, 11, 2.6 * s, 0.5);
+      bx(B, x, z, 3.6 * s, 3.6 * s, 1.3 * s, PINK2, 11, 4.0 * s, 0.5);
+      bx(B, x, z, 2.2 * s, 2.2 * s, 1.1 * s, PINK3, 11, 5.2 * s, 0.5);
+      bx(B, x + 1.6 * s, z - 1.2 * s, 2.2 * s, 2.2 * s, 1.0 * s, PINK2, 11, 3.2 * s, 0.5);
+      bx(B, x - 1.5 * s, z + 1.3 * s, 2.0 * s, 2.0 * s, 1.0 * s, PINK, 11, 3.0 * s, 0.5);
+    }
+    [[-14, 30, 1.15], [14, 30, 1.15], [-27, 12, 1.05], [27, 12, 1.05], [-27, -12, 1.05], [27, -12, 1.05],
+     [-15, -22, 1.1], [15, -22, 1.1], [-30, 27, 1.0], [30, 27, 1.0], [-30, -27, 1.0], [30, -27, 1.0], [0, -30, 1.1], [-11, 12, 0.85], [11, 12, 0.85]].forEach(function (t) { sakuraTree(t[0], t[1], t[2]); });
+    // ===== stone lanterns (glowing warm light) =====
+    function lantern(x, z) {
+      bx(B, x, z, 0.75, 0.75, 0.45, '#a9a291', 0, 0, 0.5);
+      bx(B, x, z, 0.42, 0.42, 1.5, '#bdb6a4', 0, 0.45, 0.5);
+      bx(B, x, z, 0.8, 0.8, 0.5, '#ffe9b8', 6, 1.95, 0.5, 1);
+      bx(B, x, z, 1.05, 1.05, 0.18, '#8f897a', 0, 2.45, 0.5);
+      bx(B, x, z, 0.5, 0.5, 0.25, '#a9a291', 0, 2.63, 0.5);
+    }
+    [[-5.4, 5.2], [5.4, 5.2], [-5.4, -5.2], [5.4, -5.2], [-11, 21], [11, 21], [-30, 3], [30, 3], [-6, -20], [6, -20], [0, 27.6]].forEach(function (p) { lantern(p[0], p[1]); });
+    // ===== low mossy stone walls & wooden crates (cover) =====
+    [[-13, -8, 5.4, 1.3], [13, 8, 5.4, 1.3], [8, -13, 1.3, 5.4], [-8, 13, 1.3, 5.4],
+     [-22, -4, 1.3, 4.6], [22, 4, 1.3, 4.6], [-18, 4, 4.6, 1.3], [18, -4, 4.6, 1.3],
+     [-32, 20, 4.4, 1.3], [32, -20, 4.4, 1.3]].forEach(function (c) {
+      bx(B, c[0], c[1], c[2], c[3], 1.45, '#9aa892', 12, 0, 0.55);
+      bx(B, c[0], c[1], c[2] + 0.06, c[3] + 0.06, 0.22, MOSS, 11, 1.45, 0.5);
+    });
+    [[-19, -18], [19, 18], [19, -18], [-19, 18], [-24, 8], [24, -8]].forEach(function (p, i) {
+      crate(B, p[0], p[1], 1.8, 0, i % 2 ? '#c9a37a' : '#b98a5e');
+      if (i % 2 === 0) crate(B, p[0], p[1], 1.4, 1.8, '#d9b98f');
+    });
+    // drifting petal accents scattered over the courtyard (tiny glowing pink flakes)
+    for (var pi = 0; pi < 46; pi++) {
+      var px = ((pi * 7919) % 72) - 36, pz = ((pi * 104729) % 68) - 34;
+      bx(B, px, pz, 0.42, 0.3, 0.035, pi % 3 === 0 ? PINK3 : PINK2, 6, 0.05 + (pi % 4) * 0.015, 0.5, 1);
+    }
+    var pads = [
+      { x: -13, z: 13, r: 1.3, power: 16.5, color: PINK }, { x: 13, z: -13, r: 1.3, power: 16.5, color: PINK },
+      { x: 13, z: 13, r: 1.3, power: 16.5, color: '#7df6ff' }, { x: -13, z: -13, r: 1.3, power: 16.5, color: '#7df6ff' }
+    ];
+    addPads(B, pads, '#8a7a5c');
+    return {
+      id: 'sakura', name: '벚꽃 정원', sub: 'SAKURA GARDEN', tag: '도리이 · 연못 아치교 · 벚꽃 나무', biome: '벚꽃 정원',
+      desc: '80m 봄날의 벚꽃 정원. 진홍빛 도리이 문과 잉어 연못 위 아치교, 분홍 벚꽃 수관과 따뜻한 석등이 가득하다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#7cc4ff', horizon: '#ffe6ef', stars: 0, clouds: 0.65, sun: [0.52, 0.84], sunCol: '#fff7ea', sunPow: 1.75 },
+      fog: { color: '#ffeef3', density: 0.0016 }, light: [0.46, 0.9, 0.3],
+      mini: { floor: '#dce7d2', wall: '#d9382f', pad: '#ff8fb5', accent: '#ff9ec4' }
+    };
+  }
+
+  /* ============================== 24. NEONCITY (네온 시티) ============================== */
+  function buildNeoncity() {
+    var B = [], half = 40, H = 11;
+    var NAVY = '#2d3a66', NAVY2 = '#3a4a80', DARK = '#1c2444', INKD = '#141a30';
+    var CY = '#39e6ff', MAG = '#ff3bd4', YEL = '#ffe066', PUR = '#b26bff', GRN = '#3dffb0', WHT = '#f2f7ff';
+    shell(B, half, H, { floor: '#2a3358', floorTile: 14, floorUv: 0.32, wall: '#1c2444', wallTile: 8, cap: '#0e1428', trim: MAG, wallUv: 0.5 });
+    // neon street grid (cyan / magenta / yellow glowing lanes)
+    [[0, 'z', YEL], [-10, 'z', CY], [10, 'z', MAG], [-20, 'z', CY], [20, 'z', MAG]].forEach(function (L) {
+      bx(B, L[0], 0, 0.26, 76, 0.05, L[2], 6, 0.01, 0.5, 1);
+    });
+    [[0, 'x', YEL], [-10, 'x', CY], [10, 'x', MAG], [-20, 'x', CY], [20, 'x', MAG]].forEach(function (L) {
+      bx(B, 0, L[0], 76, 0.26, 0.05, L[2], 6, 0.01, 0.5, 1);
+    });
+    // central hologram plaza
+    bx(B, 0, 0, 12.4, 12.4, 0.04, NAVY2, 14, 0.02, 0.35);
+    bx(B, 0, 0, 12.4, 0.3, 0.06, CY, 6, 0.04, 0.5, 1);
+    bx(B, 0, 0, 0.3, 12.4, 0.06, CY, 6, 0.04, 0.5, 1);
+    bx(B, 0, 0, 2.6, 2.6, 0.45, MAG, 6, 0.02, 0.5, 1);
+    bx(B, 0, 0, 1.9, 1.9, 6.2, NAVY, 8, 0.45, 0.5);
+    bx(B, 0, 0, 2.1, 2.1, 0.45, CY, 6, 1.7, 0.5, 1);
+    bx(B, 0, 0, 2.1, 2.1, 0.45, MAG, 6, 3.4, 0.5, 1);
+    bx(B, 0, 0, 2.1, 2.1, 0.45, CY, 6, 5.0, 0.5, 1);
+    bx(B, 0, 0, 1.6, 1.6, 1.1, WHT, 6, 6.65, 0.5, 1);
+    bx(B, 0, 0, 0.7, 0.7, 1.2, MAG, 6, 7.75, 0.5, 1);
+    // ---- towers: rooftop decks at y = 5.6 (reached by pulsing jump pads + skybridges) ----
+    function tower(x, z, w, face, sign) {
+      bx(B, x, z, w, w, 5.6, NAVY, 8, 0, 0.5);
+      for (var wy = 1.1; wy < 5.0; wy += 1.5) {
+        bx(B, x, z - w / 2 - 0.06, w * 0.66, 0.12, 0.36, face, 6, wy, 0.5, 1);
+        bx(B, x, z + w / 2 + 0.06, w * 0.66, 0.12, 0.36, face, 6, wy, 0.5, 1);
+        bx(B, x - w / 2 - 0.06, z, 0.12, w * 0.66, 0.36, face, 6, wy, 0.5, 1);
+        bx(B, x + w / 2 + 0.06, z, 0.12, w * 0.66, 0.36, face, 6, wy, 0.5, 1);
+      }
+      // glowing neon border around the walkable rooftop deck (flat strips, 0.08 high)
+      bx(B, x, z - w / 2 + 0.15, w, 0.3, 0.08, face, 6, 5.6, 0.5, 1);
+      bx(B, x, z + w / 2 - 0.15, w, 0.3, 0.08, face, 6, 5.6, 0.5, 1);
+      bx(B, x - w / 2 + 0.15, z, 0.3, w, 0.08, face, 6, 5.6, 0.5, 1);
+      bx(B, x + w / 2 - 0.15, z, 0.3, w, 0.08, face, 6, 5.6, 0.5, 1);
+      // sign panel + antenna mast in corners (leaves the deck walkable)
+      bx(B, x - w / 2 + 0.3, z - w / 2 + 0.3, 0.3, 0.3, 2.6, '#0e1428', 1, 5.6, 0.5);
+      bx(B, x - w / 2 + 0.3, z - w / 2 + 0.3, 0.55, 0.55, 0.35, face, 6, 8.2, 0.5, 1);
+      bx(B, x + w / 2 - 0.3, z + w / 2 - 0.3, 0.25, 0.25, 1.5, '#0e1428', 1, 5.6, 0.5);
+      bx(B, x + w / 2 - 0.3, z + w / 2 - 0.3, 0.5, 0.5, 0.32, sign, 6, 7.1, 0.5, 1);
+    }
+    // 4 inner towers (±13, ±13)
+    tower(-13, -13, 4.6, CY, YEL); tower(13, -13, 4.6, MAG, PUR); tower(-13, 13, 4.6, MAG, CY); tower(13, 13, 4.6, CY, MAG);
+    // 8 outer roof-deck towers (±13, ±29) and (±29, ±13)
+    tower(-13, -29, 8, CY, MAG); tower(13, -29, 8, MAG, CY); tower(-13, 29, 8, MAG, CY); tower(13, 29, 8, CY, MAG);
+    tower(-29, -13, 8, CY, YEL); tower(-29, 13, 8, MAG, PUR); tower(29, -13, 8, MAG, CY); tower(29, 13, 8, CY, YEL);
+    // skybridges (deck top y = 5.6) joining inner roofs to outer roof decks
+    function skybridge(cx, cz, w, d, col) {
+      bx(B, cx, cz, w, d, 0.4, NAVY2, 14, 5.2, 0.4);
+      if (d > w) {
+        bx(B, cx - w / 2 + 0.12, cz, 0.14, d, 0.7, col, 6, 5.6, 0.5, 1);
+        bx(B, cx + w / 2 - 0.12, cz, 0.14, d, 0.7, col, 6, 5.6, 0.5, 1);
+        bx(B, cx, cz - d * 0.26, 0.6, 0.6, 5.2, NAVY, 8, 0, 0.5);
+        bx(B, cx, cz + d * 0.26, 0.6, 0.6, 5.2, NAVY, 8, 0, 0.5);
+      } else {
+        bx(B, cx, cz - d / 2 + 0.12, w, 0.14, 0.7, col, 6, 5.6, 0.5, 1);
+        bx(B, cx, cz + d / 2 - 0.12, w, 0.14, 0.7, col, 6, 5.6, 0.5, 1);
+        bx(B, cx - w * 0.26, cz, 0.6, 0.6, 5.2, NAVY, 8, 0, 0.5);
+        bx(B, cx + w * 0.26, cz, 0.6, 0.6, 5.2, NAVY, 8, 0, 0.5);
+      }
+    }
+    skybridge(-13, -20.1, 2.6, 9.8, CY); skybridge(13, -20.1, 2.6, 9.8, MAG);
+    skybridge(-13, 20.1, 2.6, 9.8, MAG); skybridge(13, 20.1, 2.6, 9.8, CY);
+    skybridge(-20.6, -13, 10.8, 2.6, CY); skybridge(-20.6, 13, 10.8, 2.6, MAG);
+    skybridge(20.6, -13, 10.8, 2.6, MAG); skybridge(20.6, 13, 10.8, 2.6, CY);
+    // tall backdrop skyline towers (decor, outside play lanes)
+    [[-13, -37, 4.2, CY], [13, -37, 4.2, MAG], [-13, 37, 4.2, MAG], [13, 37, 4.2, CY],
+     [-37, -13, 4.2, MAG], [-37, 13, 4.2, CY], [37, -13, 4.2, CY], [37, 13, 4.2, MAG]].forEach(function (t) {
+      bx(B, t[0], t[1], t[2], t[2], 10.6, DARK, 8, 0, 0.5);
+      bx(B, t[0], t[1], t[2] + 0.4, t[2] + 0.4, 0.3, t[3], 6, 10.6, 0.5, 1);
+      for (var by = 1.6; by < 9.6; by += 1.9) {
+        bx(B, t[0], t[1] - t[2] / 2 - 0.06, t[2] * 0.62, 0.12, 0.4, t[3], 6, by, 0.5, 1);
+        bx(B, t[0], t[1] + t[2] / 2 + 0.06, t[2] * 0.62, 0.12, 0.4, t[3], 6, by, 0.5, 1);
+        bx(B, t[0] - t[2] / 2 - 0.06, t[1], 0.12, t[2] * 0.62, 0.4, t[3], 6, by, 0.5, 1);
+        bx(B, t[0] + t[2] / 2 + 0.06, t[1], 0.12, t[2] * 0.62, 0.4, t[3], 6, by, 0.5, 1);
+      }
+      bx(B, t[0], t[1], 1.0, 1.0, 1.6, YEL, 6, 10.9, 0.5, 1);
+    });
+    // glowing billboards on the perimeter walls
+    var BILL = [CY, MAG, YEL, PUR, GRN];
+    for (var bi = 0; bi < 5; bi++) {
+      var bxp = -28 + bi * 14;
+      bx(B, bxp, -(half - 1.0), 9.2, 0.2, 3.0, BILL[bi % 5], 6, 5.6, 0.5, 1);
+      bx(B, bxp, (half - 1.0), 9.2, 0.2, 3.0, BILL[(bi + 2) % 5], 6, 5.6, 0.5, 1);
+      if (Math.abs(bxp) > 1) {
+        bx(B, -(half - 1.0), bxp, 0.2, 9.2, 3.0, BILL[(bi + 1) % 5], 6, 5.6, 0.5, 1);
+        bx(B, (half - 1.0), bxp, 0.2, 9.2, 3.0, BILL[(bi + 3) % 5], 6, 5.6, 0.5, 1);
+      }
+    }
+    // ground cover — neon-lit barriers & crates
+    [[-6.8, -8.0, 4.6, 1.2, CY], [6.8, 8.0, 4.6, 1.2, MAG], [8.0, -6.8, 1.2, 4.6, MAG], [-8.0, 6.8, 1.2, 4.6, CY],
+     [-22, 4.6, 1.2, 5.2, PUR], [22, -4.6, 1.2, 5.2, PUR], [4.6, 22, 5.2, 1.2, GRN], [-4.6, -22, 5.2, 1.2, GRN],
+     [-24.5, -7.5, 4.2, 1.2, YEL], [24.5, 7.5, 4.2, 1.2, YEL], [-6.0, 26, 4.6, 1.2, CY], [6.0, -26, 4.6, 1.2, MAG]].forEach(function (c) {
+      bx(B, c[0], c[1], c[2], c[3], 1.5, NAVY, 8, 0, 0.55);
+      bx(B, c[0], c[1], c[2] + 0.06, c[3] + 0.06, 0.18, c[4], 6, 1.5, 0.5, 1);
+    });
+    [[-18, 8], [18, -8], [8, 18], [-8, -18], [-30, 24], [30, -24], [-23, -22], [23, 22]].forEach(function (p, i) {
+      crate(B, p[0], p[1], 1.8, 0, i % 2 ? '#3a4a80' : '#2d3a66');
+      if (i % 3 === 0) crate(B, p[0], p[1], 1.4, 1.8, [CY, MAG, YEL][i % 3]);
+    });
+    var pads = [
+      { x: -13, z: 17.2, r: 1.3, power: 16.5, color: MAG }, { x: 13, z: -17.2, r: 1.3, power: 16.5, color: CY },
+      { x: 17.2, z: 13, r: 1.3, power: 16.5, color: CY }, { x: -17.2, z: -13, r: 1.3, power: 16.5, color: MAG },
+      { x: 13, z: 17.2, r: 1.3, power: 16.5, color: CY }, { x: -13, z: -17.2, r: 1.3, power: 16.5, color: MAG },
+      { x: -17.2, z: 13, r: 1.3, power: 16.5, color: CY }, { x: 17.2, z: -13, r: 1.3, power: 16.5, color: MAG }
+    ];
+    addPads(B, pads, '#3a4a80');
+    return {
+      id: 'neoncity', name: '네온 시티', sub: 'NEON CITY', tag: '네온 빌딩 · 스카이브리지 · 점프패드', biome: '네온 시티',
+      desc: '80m 사이버펑크 황혼의 옥상 도시. 시안·마젠타 빌보드와 12개 타워, 하늘을 잇는 스카이브리지와 점프패드가 번쩍인다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#150b3c', horizon: '#ff5fa8', stars: 0.7, clouds: 0.2, sun: [0.5, 0.74], sunCol: '#ffd1ee', sunPow: 1.5 },
+      fog: { color: '#2a1046', density: 0.0014 }, light: [0.44, 0.9, 0.3],
+      mini: { floor: '#2a3358', wall: '#39e6ff', pad: '#ff3bd4', accent: '#ffe066' }
+    };
+  }
+
   /* ============================== TRAINING RANGE ============================== */
   function buildTraining() {
     var B = [];
@@ -1760,16 +2124,20 @@ window.RA = window.RA || {};
     dojo: buildDojo(),
     orbital: buildOrbital(),
     crossroads: buildCrossroads(),
+    skycastle: buildSkycastle(),
+    sakura: buildSakura(),
+    neoncity: buildNeoncity(),
     training: buildTraining()
   };
-  RA.MAP_ORDER = ['arena', 'crossroads', 'starship', 'warehouse', 'rooftop', 'desert', 'snow', 'lava', 'playground', 'castle', 'station', 'dock', 'stadium', 'library', 'factory', 'temple', 'arcade', 'canyon', 'mall', 'dojo', 'orbital'];
+  RA.MAP_ORDER = ['arena', 'crossroads', 'starship', 'warehouse', 'rooftop', 'desert', 'snow', 'lava', 'playground', 'castle', 'station', 'dock', 'stadium', 'library', 'factory', 'temple', 'arcade', 'canyon', 'mall', 'dojo', 'orbital', 'skycastle', 'sakura', 'neoncity'];
 
   /* v6.0 — map party-size eligibility (1 = 1v1 · 2 = 2v2 · 3 = 3v3) */
   RA.MAP_SIZES = {
     arena: [1, 2, 3], crossroads: [2, 3], starship: [1, 2, 3], warehouse: [2, 3], rooftop: [1, 2],
     desert: [2, 3], snow: [1, 2, 3], lava: [1, 2], playground: [1, 2], castle: [2, 3],
     station: [1, 2], dock: [2, 3], stadium: [2, 3], library: [1, 2], factory: [2, 3],
-    temple: [1, 2, 3], arcade: [1, 2], canyon: [2, 3], mall: [2, 3], dojo: [1, 2], orbital: [2, 3]
+    temple: [1, 2, 3], arcade: [1, 2], canyon: [2, 3], mall: [2, 3], dojo: [1, 2], orbital: [2, 3],
+    skycastle: [1, 2, 3], sakura: [1, 2, 3], neoncity: [1, 2, 3]
   };
   RA.mapSizes = function (id) { return (RA.MAP_SIZES && RA.MAP_SIZES[id]) ? RA.MAP_SIZES[id] : [1, 2, 3]; };
   RA.mapSizeLabel = function (id) {
@@ -1784,7 +2152,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '7.0';
+  RA.VERSION = '8.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -1970,7 +2338,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '7.0';
+  RA.VERSION = '8.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {
@@ -2198,14 +2566,17 @@ window.RA = window.RA || {};
 
   /* ============================== RANKS ============================== */
   RA.RANKS = [
-    { id: 'bronze', name: '브론즈', sub: 'BRONZE', min: 0, color: '#cd8b52', glow: '#f0b27d' },
-    { id: 'silver', name: '실버', sub: 'SILVER', min: 200, color: '#b8c4d4', glow: '#eef4ff' },
-    { id: 'gold', name: '골드', sub: 'GOLD', min: 500, color: '#ffc93c', glow: '#fff0b0' },
-    { id: 'platinum', name: '플래티넘', sub: 'PLATINUM', min: 900, color: '#5ee6d8', glow: '#c4fff8' },
-    { id: 'diamond', name: '다이아', sub: 'DIAMOND', min: 1400, color: '#6fb8ff', glow: '#cfe9ff' },
-    { id: 'master', name: '마스터', sub: 'MASTER', min: 2000, color: '#c77dff', glow: '#f0d6ff' },
-    { id: 'champion', name: '챔피언', sub: 'CHAMPION', min: 2800, color: '#ff5c74', glow: '#ffd0d7' }
+    { id: 'bronze', name: '브론즈', sub: 'BRONZE', min: 0, color: '#cd8b52', glow: '#f0b27d', icon: '▲', tier: 1 },
+    { id: 'silver', name: '실버', sub: 'SILVER', min: 200, color: '#b8c4d4', glow: '#eef4ff', icon: '◆', tier: 2 },
+    { id: 'gold', name: '골드', sub: 'GOLD', min: 500, color: '#ffc93c', glow: '#fff0b0', icon: '★', tier: 3 },
+    { id: 'platinum', name: '플래티넘', sub: 'PLATINUM', min: 900, color: '#5ee6d8', glow: '#c4fff8', icon: '✦', tier: 4 },
+    { id: 'diamond', name: '다이아', sub: 'DIAMOND', min: 1400, color: '#6fb8ff', glow: '#cfe9ff', icon: '❖', tier: 5 },
+    { id: 'master', name: '마스터', sub: 'MASTER', min: 2000, color: '#c77dff', glow: '#f0d6ff', icon: '♛', tier: 6 },
+    { id: 'grandmaster', name: '그랜드마스터', sub: 'GRANDMASTER', min: 2800, color: '#ff5c74', glow: '#ffd0d7', icon: '♚', tier: 7 }
   ];
+  RA.RANK_BY_ID = {};
+  RA.RANKS.forEach(function (rk) { RA.RANK_BY_ID[rk.id] = rk; });
+  RA.rankById = function (id) { return RA.RANK_BY_ID[id] || RA.RANKS[0]; };
   RA.rankFor = function (rp) {
     var r = RA.RANKS[0], next = null;
     for (var i = 0; i < RA.RANKS.length; i++) {
@@ -2262,7 +2633,10 @@ window.RA = window.RA || {};
     mall: { icon: 'tm-mall', best: '3대3', theme: '쇼핑몰' },
     dojo: { icon: 'tm-dojo', best: '1대1', theme: '도장' },
     orbital: { icon: 'tm-orbital', best: '3대3', theme: '궤도' },
-    crossroads: { icon: 'tm-crossroads', best: '1대1 · 2대2 · 3대3', theme: '교차로' }
+    crossroads: { icon: 'tm-crossroads', best: '1대1 · 2대2 · 3대3', theme: '교차로' },
+    skycastle: { icon: 'tm-skycastle', best: '1대1 · 2대2 · 3대3', theme: '하늘 성채' },
+    sakura: { icon: 'tm-sakura', best: '1대1 · 2대2 · 3대3', theme: '벚꽃 정원' },
+    neoncity: { icon: 'tm-neoncity', best: '1대1 · 2대2 · 3대3', theme: '네온 시티' }
   };
 
   /* ============================== CRATES (v3 unboxing) ============================== */

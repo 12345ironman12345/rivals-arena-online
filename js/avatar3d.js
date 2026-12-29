@@ -115,6 +115,30 @@ window.RA = window.RA || {};
     var pitch = Math.max(-0.8, Math.min(0.8, o.pitch || 0));
     var armL = -stride * 0.66 + (air ? -0.55 : 0) + idle * (holding ? 0.6 : 2.2);
     var armR = holding ? (1.22 + pitch * 0.5) : (stride * 0.66 + (air ? -0.55 : 0) + idle * 2.2);
+    /* v8.0 — 4 playable emotes (R6 arm/body animation): 👋 손 흔들기 · 💃 댄스 · ✌️ 브이 · 🔥 도발 */
+    var emote = o.emote || '';
+    var et = o.emoteT != null ? o.emoteT : time;
+    if (emote === 'wave') {
+      armR = 2.72 + Math.sin(et * 11.5) * 0.34;
+      armL = -stride * 0.35 + 0.08 + Math.sin(et * 5.6) * 0.05;
+      bob += Math.abs(Math.sin(et * 5.6)) * 0.02;
+    } else if (emote === 'dance') {
+      var dph = et * 7.4;
+      armL = 2.35 + Math.sin(dph) * 0.62;
+      armR = 2.35 - Math.sin(dph) * 0.62;
+      legL = Math.sin(dph) * 0.44; legR = -Math.sin(dph) * 0.44;
+      bob += Math.abs(Math.sin(dph)) * 0.12;
+    } else if (emote === 'v') {
+      armL = 2.86 + Math.sin(et * 3.2) * 0.06;
+      armR = 2.86 - Math.sin(et * 3.2) * 0.06;
+      bob += Math.abs(Math.sin(et * 4.4)) * 0.025;
+    } else if (emote === 'taunt') {
+      var tph = et * 8.6;
+      armL = 1.55 + Math.sin(tph) * 0.5;
+      armR = 1.55 - Math.sin(tph) * 0.5;
+      legL = Math.sin(tph) * 0.22; legR = -Math.sin(tph) * 0.22;
+      bob += Math.abs(Math.sin(tph)) * 0.06;
+    }
 
     function limb(R0, cx, cy, cz, sx, sy, sz, hex, ang, pivotY, em) {
       cx *= S; cy *= S; cz *= S; sx *= S; sy *= S; sz *= S; pivotY *= S;
@@ -456,6 +480,15 @@ window.RA = window.RA || {};
       pb(0.22, 2.07, 0, 0.09, 0.30, 0.09, '#ffd34d', 1);
       pb(-0.115, 1.775, FZ - 0.006, 0.10, 0.07, 0.03, '#ffe45c', 2);
       pb(0.115, 1.775, FZ - 0.006, 0.10, 0.07, 0.03, '#ffe45c', 2);
+    }
+    if (emote) {
+      // floating emote sparks above the head so the emote reads even at a distance
+      var ecol = emote === 'taunt' ? '#ff7a3d' : (emote === 'dance' ? '#ff6fd0' : (emote === 'v' ? '#7df6ff' : '#ffe066'));
+      for (var ei = 0; ei < 3; ei++) {
+        var ea = et * 5.2 + ei * 2.094;
+        var ey2 = 2.2 + 0.12 * Math.sin(et * 6 + ei * 1.7);
+        Geo.pushBoxR(arr, R, tx, ty, tz, Math.cos(ea) * 0.34 * S, ey2 * S, Math.sin(ea) * 0.34 * S, 0.09 * S, 0.09 * S, 0.09 * S, col(ecol, 2), FLAT, 0.9);
+      }
     }
     if (owner) {
       // 👑 OWNER special look: orbiting gold crown sparks

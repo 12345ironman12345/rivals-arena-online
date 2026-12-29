@@ -497,6 +497,44 @@ window.RA = window.RA || {};
           tone({ freq: 2093, dur: 0.9, type: 'sine', gain: 0.16 * v, delay: 0.45 });
           noise({ dur: 0.8, gain: 0.12 * v, freq: 6000, to: 1800, q: 1.2, type: 'bandpass', delay: 0.1 });
           break;
+        /* ---- v8.0 combat juice & audio polish ---- */
+        case 'hitTick':
+          // crisp hitmarker tick
+          tone({ freq: 1750, to: 1350, dur: 0.022, type: 'square', gain: 0.11 * v });
+          noise({ dur: 0.016, gain: 0.1 * v, freq: 5600, to: 3000, q: 1.6, type: 'bandpass' });
+          break;
+        case 'hsDing':
+          // headshot — bright double chime
+          tone({ freq: 1980, dur: 0.06, type: 'sine', gain: 0.17 * v });
+          tone({ freq: 2960, dur: 0.14, type: 'sine', gain: 0.15 * v, delay: 0.055 });
+          tone({ freq: 3950, dur: 0.16, type: 'triangle', gain: 0.07 * v, delay: 0.055 });
+          noise({ dur: 0.04, gain: 0.08 * v, freq: 7000, to: 4200, q: 2.2, type: 'bandpass', delay: 0.01 });
+          break;
+        case 'killChime':
+          // kill confirm chime — warm rising 3-note confirm
+          [880, 1320, 1760].forEach(function (f, i) { tone({ freq: f, dur: 0.13, type: 'triangle', gain: 0.16 * v, delay: i * 0.055 }); });
+          tone({ freq: 2640, dur: 0.26, type: 'sine', gain: 0.1 * v, delay: 0.13 });
+          noise({ dur: 0.05, gain: 0.06 * v, freq: 5200, to: 2600, q: 1.6, type: 'bandpass', delay: 0.02 });
+          break;
+        case 'roundFanfare':
+          // round win fanfare — bright brass-like call
+          [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone({ freq: f, dur: i === 4 ? 0.42 : 0.14, type: 'square', gain: 0.075 * v, delay: i * 0.085 }); });
+          [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone({ freq: f, dur: i === 4 ? 0.5 : 0.18, type: 'triangle', gain: 0.13 * v, delay: i * 0.085 }); });
+          tone({ freq: 2093, dur: 0.5, type: 'sine', gain: 0.08 * v, delay: 0.45 });
+          break;
+        case 'swapClick':
+          // weapon swap — mechanical click-clack
+          tone({ freq: 720, to: 480, dur: 0.03, type: 'square', gain: 0.09 * v });
+          noise({ dur: 0.035, gain: 0.14 * v, freq: 3400, to: 1400, q: 1.5, type: 'bandpass', delay: 0.005 });
+          tone({ freq: 520, to: 360, dur: 0.035, type: 'triangle', gain: 0.09 * v, delay: 0.07 });
+          noise({ dur: 0.04, gain: 0.12 * v, freq: 2600, to: 1000, q: 1.3, type: 'bandpass', delay: 0.075 });
+          break;
+        case 'padWhoosh':
+          // jump pad — springy rising whoosh
+          noise({ dur: 0.34, gain: 0.2 * v, freq: 380, to: 3600, q: 1.1, type: 'bandpass' });
+          tone({ freq: 220, to: 1240, dur: 0.3, type: 'triangle', gain: 0.15 * v });
+          tone({ freq: 660, to: 1900, dur: 0.24, type: 'sine', gain: 0.07 * v, delay: 0.02 });
+          break;
         default:
           tone({ freq: 500, dur: 0.05, type: 'sine', gain: 0.06 * v });
       }
@@ -509,5 +547,12 @@ window.RA = window.RA || {};
       }
     }
   };
+  /* v8.0 — unlock the AudioContext cleanly on the first real user gesture (tap / click / key). */
+  function unlockOnGesture() { try { ensure(); } catch (e) {} }
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach(function (ev) {
+      try { window.addEventListener(ev, unlockOnGesture, { passive: true }); } catch (e1) { window.addEventListener(ev, unlockOnGesture, false); }
+    });
+  }
   RA.Sfx = SFX;
 })(window.RA);

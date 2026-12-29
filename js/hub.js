@@ -1,4 +1,4 @@
-/* RIVALS ARENA — v7.0 Playable Walkable 3D Lobby Hub (js/hub.js)
+/* RIVALS ARENA — v8.0 Playable Walkable 3D Lobby Hub 2.0 (js/hub.js)
    Bright Roblox-RIVALS-style plaza rendered with the existing WebGL box renderer (zero external assets).
    · Third-person orbit camera, joystick / WASD movement + jump, full collision via Core.moveXZ / supportAt
    · 4 glowing walkable portals: 배틀 게이트(1v1·2v2·3v3) · 무기고 부스 · 사격 연습장 · 랭킹보드
@@ -21,6 +21,12 @@ window.RA = window.RA || {};
     { id: 'rank', act: 'rank', x: 0, z: 12.2, r: 2.9, icon: '🏆', name: '랭킹보드', sub: '실시간 글로벌 랭킹', color: '#ffd34d', glow: '#fff3b0' }
   ];
   var BOARD = { x: 0, z: 17.2, w: 8.2, h: 4.4, y: 1.15 };
+  /* v8.0 — glowing hub jump pads (bounce high!) · target rack by the practice portal */
+  var PADS = [
+    { x: -7.6, z: -7.6, r: 1.45, power: 16.8, color: '#7df6ff' }, { x: 7.6, z: -7.6, r: 1.45, power: 16.8, color: '#ffd34d' },
+    { x: -7.6, z: 7.6, r: 1.45, power: 16.8, color: '#ffd34d' }, { x: 7.6, z: 7.6, r: 1.45, power: 16.8, color: '#7df6ff' }
+  ];
+  var RACK = { x: 15, z: 4.9 };
 
   var HUB = {
     active: false, map: null, inited: false, bound: false,
@@ -31,7 +37,8 @@ window.RA = window.RA || {};
     near: null, nearId: '',
     ch: null, joined: false, players: {}, lastSend: 0, lastPresence: 0, myMetaSig: '',
     lb: [], lbLoaded: false, lbErr: false,
-    labels: {}, portalLabels: {}, proj: { x: 0, y: 0, w: 0 }
+    labels: {}, portalLabels: {}, proj: { x: 0, y: 0, w: 0 },
+    padCd: 0, duel: { target: null, targetId: '', outgoing: null, invite: null, sentAt: 0, invTimer: 0 }
   };
   var tmpP = { x: 0, y: 0, w: 0 };
 
@@ -134,6 +141,20 @@ window.RA = window.RA || {};
     bx(B, BOARD.x - 2.4, BOARD.z - 0.35, 1.3, 0.06, 0.8, '#ff5c74', 6, BOARD.y + BOARD.h + 2.0, 0.5, 1);
     bx(B, BOARD.x + 2.4, BOARD.z + 0.2, 0.42, 0.42, 2.4, '#2b3b57', 1, BOARD.y + BOARD.h + 0.6, 0.5);
     bx(B, BOARD.x + 2.4, BOARD.z - 0.35, 1.3, 0.06, 0.8, '#2f8bff', 6, BOARD.y + BOARD.h + 2.0, 0.5, 1);
+    // v8.0 — glowing jump pads (bounce high!)
+    PADS.forEach(function (p) {
+      bx(B, p.x, p.z, 2.9, 2.9, 0.14, '#2b3b57', 1, 0, 0.6);
+      bx(B, p.x, p.z, 2.3, 2.3, 0.1, p.color, 6, 0.14, 0.5, 1);
+      bx(B, p.x, p.z, 1.3, 1.3, 0.08, '#ffffff', 6, 0.24, 0.5, 1);
+      bx(B, p.x, p.z, 0.5, 0.5, 0.06, p.color, 6, 0.32, 0.5, 1);
+    });
+    // v8.0 — compact moving target rack near the practice portal (targets animate in buildHubDyn)
+    bx(B, RACK.x, RACK.z, 6.2, 0.46, 0.34, '#2b3b57', 1, 0, 0.5);
+    bx(B, RACK.x - 2.9, RACK.z, 0.44, 0.44, 2.55, '#2b3b57', 1, 0, 0.5);
+    bx(B, RACK.x + 2.9, RACK.z, 0.44, 0.44, 2.55, '#2b3b57', 1, 0, 0.5);
+    bx(B, RACK.x, RACK.z, 6.4, 0.44, 0.3, '#2b3b57', 1, 2.55, 0.5);
+    bx(B, RACK.x, RACK.z, 5.6, 0.2, 0.14, '#00e5ff', 6, 2.85, 0.5, 1);
+    bx(B, RACK.x, RACK.z - 0.25, 5.0, 0.1, 0.1, '#ffd34d', 6, 2.6, 0.5, 1);
     // decorative low bollards around the plaza edge with glow tops
     [[-6, -14], [6, -14], [-6, 12], [6, 12], [-14, -6], [-14, 6], [14, -6], [14, 6]].forEach(function (p) {
       bx(B, p[0], p[1], 0.7, 0.7, 1.1, '#2b3b57', 1, 0, 0.5);
@@ -156,7 +177,7 @@ window.RA = window.RA || {};
   function myBadge() { try { if (RA.PVP && RA.PVP.myRole) return RA.PVP.myRole(); } catch (e) {} return ''; }
   function myAv() { try { if (RA.Avatar3D && RA.Avatar3D.myCompact) return RA.Avatar3D.myCompact(); } catch (e) {} return null; }
   function hubPayload() {
-    return { kind: 'hub', id: myCid(), pid: (RA.Supa && RA.Supa.playerId) ? RA.Supa.playerId() : '', name: hubName(), badge: myBadge(), av: myAv(), x: r2(HUB.pos.x), z: r2(HUB.pos.z) };
+    return { kind: 'hub', id: myCid(), pid: (RA.Supa && RA.Supa.playerId) ? RA.Supa.playerId() : '', name: hubName(), badge: myBadge(), av: myAv(), rk: (RA.Core && RA.Core.myRankId) ? RA.Core.myRankId() : 'bronze', x: r2(HUB.pos.x), z: r2(HUB.pos.z) };
   }
   function ensureChannel() {
     if (HUB.ch) return HUB.ch;
@@ -165,6 +186,10 @@ window.RA = window.RA || {};
     ch.on('joined', function () { HUB.joined = true; ch.syncPresence(hubPayload()); });
     ch.on('presence', onPresence);
     ch.on('b:hub_pos', onPosMsg);
+    ch.on('b:hub_emote', onHubEmote);
+    ch.on('b:hub_duel_invite', onDuelInvite);
+    ch.on('b:hub_duel_accept', onDuelAccept);
+    ch.on('b:hub_duel_decline', onDuelDecline);
     ch.on('closed', function () { HUB.joined = false; });
     ch.subscribe();
     return ch;
@@ -188,12 +213,12 @@ window.RA = window.RA || {};
       var cur = HUB.players[m.id];
       if (!cur) {
         HUB.players[m.id] = {
-          id: m.id, name: m.name || '플레이어', badge: m.badge || '', av: m.av || null,
+          id: m.id, name: m.name || '플레이어', badge: m.badge || '', av: m.av || null, rk: m.rk || 'bronze',
           x: +m.x || 0, y: 0, z: +m.z || 0, yaw: 0, tx: +m.x || 0, ty: 0, tz: +m.z || 0, tyaw: 0,
-          walk: Math.random() * 6, moving: 0, lastT: Date.now()
+          walk: Math.random() * 6, moving: 0, lastT: Date.now(), emoteId: '', emoteUntil: 0
         };
       } else {
-        cur.name = m.name || cur.name; cur.badge = m.badge || ''; if (m.av) cur.av = m.av;
+        cur.name = m.name || cur.name; cur.badge = m.badge || ''; if (m.av) cur.av = m.av; cur.rk = m.rk || cur.rk || 'bronze';
       }
     });
     Object.keys(HUB.players).forEach(function (id) { if (!seen[id]) delete HUB.players[id]; });
@@ -205,6 +230,99 @@ window.RA = window.RA || {};
     var p = HUB.players[m.id]; if (!p) return;
     p.tx = +m.x || 0; p.ty = +m.y || 0; p.tz = +m.z || 0; p.tyaw = +m.yaw || 0; p.moving = m.mv ? 1 : 0; p.lastT = Date.now();
   }
+  /* v8.0 — emote broadcast sync: remote players' avatars play the same R6 emote animation */
+  function onHubEmote(m) {
+    if (!HUB.active || !m || !m.id || m.id === myCid() || !m.em) return;
+    var p = HUB.players[m.id]; if (!p) return;
+    p.emoteId = String(m.em);
+    p.emoteUntil = Date.now() + ((RA.Emotes && RA.Emotes.DUR) ? RA.Emotes.DUR * 1000 : 3000);
+  }
+  window.addEventListener('ra:emote', function (ev) {
+    try {
+      if (!HUB.active || !HUB.ch || !HUB.joined) return;
+      var id = ev && ev.detail && ev.detail.id; if (!id) return;
+      HUB.ch.broadcast('hub_emote', { t: 'hub_emote', id: myCid(), em: id, at: Date.now() });
+    } catch (e) {}
+  });
+
+  /* ============================================================
+     v8.0 — PROXIMITY ⚔️ 1v1 DUEL INVITE (walk close → 신청 → 수락 → both pulled into a 1v1 room)
+     ============================================================ */
+  function setDuelTarget(p) {
+    var id = p ? p.id : '';
+    if (id === HUB.duel.targetId) { if (p) HUB.duel.target = p; return; }
+    HUB.duel.targetId = id; HUB.duel.target = p || null;
+    var btn = $('hubDuelBtn'); if (!btn) return;
+    if (p) {
+      btn.innerHTML = '<span class="hdb-ic">⚔️</span><span class="hdb-tx"><small>가까이 있는 플레이어</small><b>1v1 신청</b></span><em>' + escHtml(p.name) + '</em>';
+      btn.classList.remove('hidden');
+    } else btn.classList.add('hidden');
+  }
+  function sendDuelInvite() {
+    var t = HUB.duel.target;
+    if (!t || !HUB.ch || !HUB.joined) return;
+    var now = Date.now();
+    if (now - (HUB.duel.sentAt || 0) < 3500) { try { if (RA.Core && RA.Core.toast) RA.Core.toast('잠시 후 다시 신청할 수 있어요'); } catch (e) {} return; }
+    HUB.duel.sentAt = now;
+    var elig = (RA.PVP && RA.PVP.eligibleMaps) ? RA.PVP.eligibleMaps(1) : ['sakura'];
+    if (!elig.length) elig = ['sakura'];
+    var mapId = elig[Math.floor(Math.random() * elig.length)];
+    var code = (RA.PVP && RA.PVP.pairCode) ? RA.PVP.pairCode(myCid(), t.id) : '';
+    if (!code) return;
+    HUB.duel.outgoing = { code: code, mapId: mapId, to: t.id, at: now };
+    try { HUB.ch.broadcast('hub_duel_invite', { t: 'hub_duel_invite', code: code, mapId: mapId, from: myCid(), fromName: hubName(), to: t.id }); } catch (e1) {}
+    try { RA.Sfx.play('go'); } catch (e2) {}
+    try { if (RA.Core && RA.Core.toast) RA.Core.toast('⚔️ 1v1 신청을 보냈어요! 수락을 기다리는 중...'); } catch (e3) {}
+  }
+  function showDuelInviteUI() {
+    var el = $('hubDuelToast'); if (!el) return;
+    var inv = HUB.duel.invite;
+    if (!inv) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+    el.innerHTML = '<span class="hdt-ic">⚔️</span><span class="hdt-tx"><small>1v1 대결 신청</small><b>' + escHtml(inv.fromName) + '</b></span>' +
+      '<button type="button" class="hdt-btn yes" data-duel-act="accept">수락</button><button type="button" class="hdt-btn no" data-duel-act="decline">거절</button>';
+    el.classList.remove('hidden');
+    clearTimeout(HUB.duel.invTimer);
+    HUB.duel.invTimer = setTimeout(function () { if (HUB.duel.invite === inv) { HUB.duel.invite = null; showDuelInviteUI(); } }, 12000);
+  }
+  function onDuelInvite(m) {
+    if (!HUB.active || !m || !m.code || m.to !== myCid() || m.from === myCid()) return;
+    if (HUB.duel.invite && Date.now() - HUB.duel.invite.at < 6000) return;
+    HUB.duel.invite = { from: m.from, fromName: m.fromName || '플레이어', code: String(m.code).toUpperCase(), mapId: m.mapId || '', at: Date.now() };
+    showDuelInviteUI();
+    try { RA.Sfx.play('ui'); } catch (e) {}
+  }
+  function acceptDuel() {
+    var inv = HUB.duel.invite; if (!inv) return;
+    HUB.duel.invite = null; showDuelInviteUI();
+    try { HUB.ch.broadcast('hub_duel_accept', { t: 'hub_duel_accept', code: inv.code, from: myCid(), to: inv.from, mapId: inv.mapId }); } catch (e) {}
+    try { RA.Sfx.play('buy'); } catch (e1) {}
+    leaveHubToDuel(inv.code, false, inv.mapId);
+  }
+  function declineDuel() {
+    var inv = HUB.duel.invite; if (!inv) return;
+    HUB.duel.invite = null; showDuelInviteUI();
+    try { HUB.ch.broadcast('hub_duel_decline', { t: 'hub_duel_decline', from: myCid(), to: inv.from }); } catch (e) {}
+    try { RA.Sfx.play('deny'); } catch (e1) {}
+  }
+  function onDuelAccept(m) {
+    if (!HUB.active || !m || m.to !== myCid() || !m.code) return;
+    var out = HUB.duel.outgoing;
+    if (!out || out.code !== m.code) return;
+    HUB.duel.outgoing = null;
+    leaveHubToDuel(m.code, true, m.mapId || out.mapId);
+  }
+  function onDuelDecline(m) {
+    if (!HUB.active || !m || m.to !== myCid()) return;
+    HUB.duel.outgoing = null;
+    try { if (RA.Core && RA.Core.toast) RA.Core.toast('1v1 신청이 거절되었습니다'); } catch (e) {}
+  }
+  function leaveHubToDuel(code, isCreator, mapId) {
+    Hub.hardStop();
+    try { if (RA.Core && RA.Core.toLobby) RA.Core.toLobby('online'); } catch (e) {}
+    try { if (RA.Online && RA.Online.setTab) RA.Online.setTab('quick'); } catch (e2) {}
+    setTimeout(function () { try { if (RA.PVP && RA.PVP.enterDuelRoom) RA.PVP.enterDuelRoom(code, isCreator, mapId); } catch (e3) {} }, 70);
+  }
+  Hub.sendDuelInvite = sendDuelInvite;
 
   /* ============================================================
      LEADERBOARD (in-world stand data)
@@ -301,7 +419,8 @@ window.RA = window.RA || {};
       if (tmpP.x < 4 || tmpP.x > vw - 4 || tmpP.y < 4 || tmpP.y > vh - 4) { el.style.display = 'none'; return; }
       el.style.display = '';
       el.style.transform = 'translate(' + Math.round(tmpP.x) + 'px,' + Math.round(tmpP.y) + 'px) translate(-50%,-100%)';
-      var html = (p.badge === 'owner' ? '<i class="hpr-b owner">👑 OWNER</i>' : (p.badge === 'sub' ? '<i class="hpr-b sub">🛡️</i>' : '')) + '<b>' + escHtml(p.name) + '</b>';
+      var rkHtml = (RA.Core && RA.Core.rankBadge) ? RA.Core.rankBadge(p.rk || 'bronze', { name: false, size: 'sm' }) : '';
+      var html = (p.badge === 'owner' ? '<i class="hpr-b owner">👑 OWNER</i>' : (p.badge === 'sub' ? '<i class="hpr-b sub">🛡️</i>' : '')) + rkHtml + '<b>' + escHtml(p.name) + '</b>';
       if (el._h !== html) { el._h = html; el.innerHTML = html; }
     });
     // in-world leaderboard text panel (projected on the stand)
@@ -410,6 +529,15 @@ window.RA = window.RA || {};
     if (exitBtn) exitBtn.addEventListener('click', function () { try { RA.Sfx.play('ui'); } catch (e) {} Hub.exit('play'); });
     var promptBtn = $('hubPrompt');
     if (promptBtn) promptBtn.addEventListener('click', function () { if (HUB.nearId) activate(HUB.nearId); });
+    var duelBtn = $('hubDuelBtn');
+    if (duelBtn) duelBtn.addEventListener('click', function (e) { e.preventDefault(); sendDuelInvite(); });
+    var duelToast = $('hubDuelToast');
+    if (duelToast) duelToast.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-duel-act]') : null;
+      if (!b) return;
+      e.preventDefault();
+      if (b.getAttribute('data-duel-act') === 'accept') acceptDuel(); else declineDuel();
+    });
   }
 
   /* ============================================================
@@ -464,7 +592,11 @@ window.RA = window.RA || {};
     // reset spawn
     HUB.pos.x = 0; HUB.pos.y = 0; HUB.pos.z = 6.8; HUB.vel.x = 0; HUB.vel.y = 0; HUB.vel.z = 0;
     HUB.yaw = 0; HUB.pitch = -0.17; HUB.onGround = true; HUB.moving = 0; HUB.near = null; HUB.nearId = '';
-    HUB.lastTs = 0; HUB.lastSend = 0; HUB.lastPresence = 0;
+    HUB.lastTs = 0; HUB.lastSend = 0; HUB.lastPresence = 0; HUB.padCd = 0;
+    HUB.duel.target = null; HUB.duel.targetId = ''; HUB.duel.invite = null; HUB.duel.outgoing = null; HUB.duel.sentAt = 0;
+    var hdb = $('hubDuelBtn'); if (hdb) hdb.classList.add('hidden');
+    var hdt = $('hubDuelToast'); if (hdt) { hdt.classList.add('hidden'); hdt.innerHTML = ''; }
+    HUB.myMetaSig = JSON.stringify([hubName(), myBadge(), myAv(), (RA.Core && RA.Core.myRankId) ? RA.Core.myRankId() : 'bronze']);
     bindInput();
     if (!HUB.labelsBuilt) { HUB.labelsBuilt = true; buildPortalLabels(); }
     HUB.lb = []; HUB.lbLoaded = false;
@@ -472,7 +604,6 @@ window.RA = window.RA || {};
     loadLeaderboard();
     var ch = ensureChannel();
     if (ch) { try { ch.syncPresence(hubPayload()); } catch (e2) {} }
-    HUB.myMetaSig = JSON.stringify([hubName(), myBadge(), myAv()]);
     var pr = $('hubPrompt'); if (pr) pr.classList.add('hidden');
     if (RA.Chat && RA.Chat.syncChrome) { try { RA.Chat.syncChrome(); } catch (e3) {} }
     try { if (RA.Core && RA.Core.toast) {} } catch (e4) {}
@@ -485,6 +616,10 @@ window.RA = window.RA || {};
     document.body.classList.remove('in-hub');
     var hub = $('hub'); if (hub) hub.classList.add('hidden');
     var pr = $('hubPrompt'); if (pr) pr.classList.add('hidden');
+    var hdb2 = $('hubDuelBtn'); if (hdb2) hdb2.classList.add('hidden');
+    var hdt2 = $('hubDuelToast'); if (hdt2) { hdt2.classList.add('hidden'); hdt2.innerHTML = ''; }
+    HUB.duel.target = null; HUB.duel.targetId = ''; HUB.duel.invite = null;
+    if (HUB.duel.invTimer) { clearTimeout(HUB.duel.invTimer); HUB.duel.invTimer = 0; }
     if (HUB.labels) { Object.keys(HUB.labels).forEach(function (id) { var d = HUB.labels[id]; if (d && d.parentNode) d.parentNode.removeChild(d); }); HUB.labels = {}; }
   };
   Hub.exit = function (tab) {
@@ -527,6 +662,26 @@ window.RA = window.RA || {};
       if (RA.Core && RA.Core.moveXZ) RA.Core.moveXZ(HUB.map, HUB.pos, mx, mz, 0.42, 1.8, HUB.pos.y, 0.55);
       else { HUB.pos.x += mx; HUB.pos.z += mz; }
     }
+    // v8.0 — glowing jump pads bounce you high!
+    HUB.padCd = Math.max(0, (HUB.padCd || 0) - dt);
+    if (HUB.onGround && HUB.padCd <= 0 && HUB.pos.y < 1.0) {
+      for (var pd2 = 0; pd2 < PADS.length; pd2++) {
+        var pdw = PADS[pd2], pdx2 = HUB.pos.x - pdw.x, pdz2 = HUB.pos.z - pdw.z;
+        if (pdx2 * pdx2 + pdz2 * pdz2 < pdw.r * pdw.r) {
+          HUB.vel.y = pdw.power; HUB.onGround = false; HUB.padCd = 0.5;
+          try { RA.Sfx.play('padWhoosh'); } catch (ePd) {}
+          break;
+        }
+      }
+    }
+    // v8.0 — proximity ⚔️ 1v1 신청: nearest real player within 3.4m
+    var nearPl = null, nearD = 3.4;
+    Object.keys(HUB.players).forEach(function (pid) {
+      var pp = HUB.players[pid]; if (!pp) return;
+      var ddx = HUB.pos.x - pp.x, ddz = HUB.pos.z - pp.z, dd = Math.sqrt(ddx * ddx + ddz * ddz);
+      if (dd < nearD) { nearD = dd; nearPl = pp; }
+    });
+    setDuelTarget(nearPl);
     // jump + gravity
     if (HUB.jumpQueued) {
       HUB.jumpQueued = false;
@@ -579,7 +734,7 @@ window.RA = window.RA || {};
     }
     if (HUB.ch && now - HUB.lastPresence >= 1500) {
       HUB.lastPresence = now;
-      var sig = JSON.stringify([hubName(), myBadge(), myAv()]);
+      var sig = JSON.stringify([hubName(), myBadge(), myAv(), (RA.Core && RA.Core.myRankId) ? RA.Core.myRankId() : 'bronze']);
       if (sig !== HUB.myMetaSig) { HUB.myMetaSig = sig; try { HUB.ch.syncPresence(hubPayload()); } catch (e2) {} }
     }
   }
@@ -630,6 +785,43 @@ window.RA = window.RA || {};
     }
   }
 
+  /* v8.0 — Alive Hub World: drifting clouds, hot-air balloons overhead & a moving target rack */
+  function pushSkyLife(arr, time) {
+    var Geo = RA.Geo, cc = Geo.colA('#ffffff', 0);
+    for (var ci = 0; ci < 6; ci++) {
+      var ca = time * 0.016 + ci * 1.047;
+      var cr = 27 + (ci % 3) * 5;
+      var cx = Math.cos(ca) * cr, cz = Math.sin(ca) * cr, cy = 16.4 + (ci % 3) * 2.6 + Math.sin(time * 0.35 + ci) * 0.45;
+      Geo.pushBoxR(arr, null, cx, cy, cz, 0, 0, 0, 7.6, 1.5, 3.6, cc, 15, 0.6);
+      Geo.pushBoxR(arr, null, cx + 2.2, cy + 0.9, cz, 0, 0, 0, 4.2, 1.3, 2.8, cc, 15, 0.6);
+      Geo.pushBoxR(arr, null, cx - 2.4, cy + 0.55, cz + 0.4, 0, 0, 0, 3.6, 1.1, 2.4, cc, 15, 0.6);
+    }
+    var BAL = [['#ff5c8a', '#ffe066'], ['#39c6ff', '#ffffff'], ['#ffb347', '#ff6fb5']];
+    for (var bi = 0; bi < 3; bi++) {
+      var ba = -time * 0.05 + bi * 2.094 + 0.6;
+      var br = 12.5 + bi * 3.2;
+      var bxp = Math.cos(ba) * br, bzp = Math.sin(ba) * br, byp = 11.4 + bi * 1.6 + Math.sin(time * 0.8 + bi) * 0.7;
+      var c1 = BAL[bi][0], c2 = BAL[bi][1];
+      Geo.pushBoxR(arr, null, bxp, byp + 1.7, bzp, 0, 0, 0, 2.7, 1.5, 2.7, Geo.colA(c1, 0), 15, 0.85);
+      Geo.pushBoxR(arr, null, bxp, byp + 2.9, bzp, 0, 0, 0, 2.0, 1.0, 2.0, Geo.colA(c1, 0), 15, 0.85);
+      Geo.pushBoxR(arr, null, bxp, byp + 3.7, bzp, 0, 0, 0, 1.2, 0.6, 1.2, Geo.colA(c2, 0), 15, 0.85);
+      Geo.pushBoxR(arr, null, bxp, byp + 1.05, bzp, 0, 0, 0, 1.3, 0.5, 1.3, Geo.colA(c2, 1), 15, 0.85);
+      Geo.pushBoxR(arr, null, bxp, byp - 0.5, bzp, 0, 0, 0, 0.12, 2.2, 0.12, Geo.colA('#2b3b57', 0), 15, 0.85);
+      Geo.pushBoxR(arr, null, bxp, byp - 1.85, bzp, 0, 0, 0, 0.95, 0.7, 0.95, Geo.colA('#8a5a2b', 0), 15, 0.85);
+      Geo.pushBoxR(arr, null, bxp, byp - 1.45, bzp, 0, 0, 0, 1.05, 0.14, 1.05, Geo.colA(c2, 1), 15, 0.85);
+      Geo.pushBoxR(arr, null, bxp, byp - 0.95, bzp, 0, 0, 0, 0.28, 0.28, 0.28, Geo.colA(c2, 1), 15, 0.85);
+    }
+    // 3 sliding bullseye boards on the practice rack
+    for (var ti = 0; ti < 3; ti++) {
+      var tx2 = RACK.x + Math.sin(time * 1.5 + ti * 2.1) * 2.05;
+      var ty2 = 1.12 + ti * 0.46 + Math.sin(time * 2 + ti) * 0.08;
+      Geo.pushBoxR(arr, null, tx2, ty2, RACK.z - 0.05, 0, 0, 0, 0.86, 0.86, 0.1, Geo.colA('#ffffff', 0), 15, 0.85);
+      Geo.pushBoxR(arr, null, tx2, ty2, RACK.z - 0.11, 0, 0, 0, 0.68, 0.68, 0.08, Geo.colA('#ff4655', 1), 15, 0.85);
+      Geo.pushBoxR(arr, null, tx2, ty2, RACK.z - 0.17, 0, 0, 0, 0.40, 0.40, 0.08, Geo.colA('#ffffff', 1), 15, 0.85);
+      Geo.pushBoxR(arr, null, tx2, ty2, RACK.z - 0.23, 0, 0, 0, 0.16, 0.16, 0.08, Geo.colA('#ffd34d', 2), 15, 0.85);
+    }
+  }
+
   function renderHub() {
     var t = HUB.time;
     if (!r.resize()) return;
@@ -673,26 +865,31 @@ window.RA = window.RA || {};
     var arr = [];
     var Geo = RA.Geo, A3 = RA.Avatar3D;
     // own avatar (third person)
+    var emOwn = (RA.Emotes && RA.Emotes.current) ? RA.Emotes.current() : '';
     if (A3 && A3.pushFigure) {
       A3.pushFigure(arr, {
         x: HUB.pos.x, y: HUB.pos.y, z: HUB.pos.z, yaw: HUB.yaw,
-        walk: HUB.walk, moving: HUB.moving, air: !HUB.onGround, time: time,
+        walk: HUB.walk, moving: emOwn ? 0 : HUB.moving, air: !HUB.onGround, time: time,
         av: A3.myCompact(), owner: !!(RA.Core && RA.Core.isOwner && RA.Core.isOwner()),
-        team: null, weapon: null
+        team: null, weapon: null,
+        emote: emOwn, emoteT: emOwn && RA.Emotes.elapsed ? RA.Emotes.elapsed() : 0
       });
     }
-    // remote players in the hub (live nickname + cosmetics + badge)
+    // remote players in the hub (live nickname + cosmetics + badge + rank + emotes)
     Object.keys(HUB.players).forEach(function (id) {
       var p = HUB.players[id];
+      var emR = (p.emoteId && Date.now() < (p.emoteUntil || 0)) ? p.emoteId : '';
       if (A3 && A3.pushFigure) {
         A3.pushFigure(arr, {
-          x: p.x, y: p.y, z: p.z, yaw: p.yaw, walk: p.walk, moving: p.moving, air: false, time: time,
-          av: p.av, owner: p.badge === 'owner', team: null, weapon: null
+          x: p.x, y: p.y, z: p.z, yaw: p.yaw, walk: p.walk, moving: emR ? 0 : p.moving, air: false, time: time,
+          av: p.av, owner: p.badge === 'owner', team: null, weapon: null,
+          emote: emR, emoteT: emR ? (Date.now() - p.emoteUntil + ((RA.Emotes && RA.Emotes.DUR) ? RA.Emotes.DUR * 1000 : 3000)) / 1000 : 0
         });
       }
     });
     pushPortalFx(arr, time);
     pushBoardRows(arr, time);
+    pushSkyLife(arr, time);
     return new Float32Array(arr);
   }
 
@@ -704,9 +901,18 @@ window.RA = window.RA || {};
     return {
       active: HUB.active, players: Object.keys(HUB.players).length, joined: HUB.joined,
       pos: { x: HUB.pos.x, y: HUB.pos.y, z: HUB.pos.z }, near: HUB.nearId,
-      lb: HUB.lb.length, yaw: HUB.yaw, pitch: HUB.pitch, onlineN: HUB.onlineN || 1
+      lb: HUB.lb.length, yaw: HUB.yaw, pitch: HUB.pitch, onlineN: HUB.onlineN || 1,
+      duelTarget: HUB.duel.targetId || '', duelOutgoing: !!(HUB.duel.outgoing), duelInvite: !!(HUB.duel.invite),
+      emote: (RA.Emotes && RA.Emotes.current) ? RA.Emotes.current() : ''
     };
   };
+  Hub._players = function () {
+    return Object.keys(HUB.players).map(function (id) {
+      var p = HUB.players[id];
+      return { id: id, name: p.name, rk: p.rk, x: +p.x.toFixed(2), z: +p.z.toFixed(2), emote: (p.emoteId && Date.now() < p.emoteUntil) ? p.emoteId : '' };
+    });
+  };
+  Hub.pads = PADS;
   Hub.portals = PORTALS;
   RA.Hub = Hub;
 })(window.RA);

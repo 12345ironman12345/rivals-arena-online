@@ -6,7 +6,7 @@ window.RA = window.RA || {};
   var $ = function (id) { return document.getElementById(id); };
   var Core = RA.Core = {};
   var SAVE_NUMS = ['wins', 'losses', 'kills', 'deaths', 'hs', 'streak', 'best_streak', 'rp', 'coins', 'train_best', 'matches', 'sens', 'sound', 'autofire', 'top_size', 'team_size', 'online_rewards_seen'];
-  var SAVE_STRS = ['diff', 'map', 'mode', 'last_weapon'];
+  var SAVE_STRS = ['diff', 'map', 'mode', 'last_weapon', 'fav_weapon'];
   // v4.4 — Pickle '같이 쓰기' shares localStorage between every participant's phone. Device-level UI
   // state (sensitivity, sound, lobby selections, last weapon ...) must stay on THIS device only,
   // so it lives in sessionStorage instead. Account data (wallet/loadout/skins...) stays in
@@ -92,7 +92,7 @@ window.RA = window.RA || {};
      ============================================================ */
   function loadSave() {
     var s = {};
-    var defs = { wins: 0, losses: 0, kills: 0, deaths: 0, hs: 0, streak: 0, best_streak: 0, rp: 0, coins: 0, train_best: 0, matches: 0, sens: 1, sound: 1, autofire: 1, top_size: 1, team_size: 3, online_rewards_seen: 0, diff: 'normal', map: 'arena', mode: 'duel', last_weapon: 'ar' };
+    var defs = { wins: 0, losses: 0, kills: 0, deaths: 0, hs: 0, streak: 0, best_streak: 0, rp: 0, coins: 0, train_best: 0, matches: 0, sens: 1, sound: 1, autofire: 1, top_size: 1, team_size: 3, online_rewards_seen: 0, diff: 'normal', map: 'arena', mode: 'duel', last_weapon: 'ar', fav_weapon: 'ar' };
     function get(k) { var st = storeForKey(k); try { return st ? st.getItem('ra_' + k) : null; } catch (e) { return null; } }
     SAVE_NUMS.forEach(function (k) { var v = get(k); s[k] = v === null || v === '' || isNaN(parseFloat(v)) ? defs[k] : parseFloat(v); });
     // one-time starter Pickles balance (200) — enough for ONE starter item. Granted once (ra_starter_granted);
@@ -608,6 +608,107 @@ window.RA = window.RA || {};
     Core.persistKeys();
     paintWallets();
   };
+
+  /* ============================================================
+     v8.0 — RANK TIER BADGES · 7-DAY LOGIN STREAK · PLAYER STATS CARD
+     ============================================================ */
+  Core.rankBadge = function (rk, opt) {
+    var r = (typeof rk === 'string') ? RA.rankById(rk) : ((rk && rk.id) ? rk : RA.RANKS[0]);
+    opt = opt || {};
+    return '<span class="rk-badge rk-' + r.id + (opt.size ? ' ' + opt.size : '') + (opt.name === false ? ' icononly' : '') + '" style="--rc:' + r.color + ';--rg:' + r.glow + '">' +
+      '<i class="rk-ic">' + r.icon + '</i>' + (opt.name === false ? '' : '<b>' + r.name + '</b>') + '</span>';
+  };
+  Core.myRankId = function () {
+    try {
+      if (Core.isAdmin() || Core.isOwner()) return RA.RANKS[RA.RANKS.length - 1].id;
+      return RA.rankFor((G && G.save ? G.save.rp : 0)).rank.id;
+    } catch (e) { return RA.RANKS[0].id; }
+  };
+  var STREAK_REWARDS = [1, 1, 2, 2, 3, 3, 5];
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function kstToday() { var d = new Date(Date.now() + 9 * 3600 * 1000); return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()); }
+  function kstPrev(dayStr) { var p = String(dayStr).split('-'); var d = new Date(Date.UTC(+p[0], (+p[1]) - 1, +p[2])); d.setUTCDate(d.getUTCDate() - 1); return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()); }
+  Core.streakState = function () {
+    var today = kstToday();
+    var last = Core.storageGet('ra_streak_last') || '';
+    var day = parseInt(Core.storageGet('ra_streak_day') || '0', 10) || 0;
+    var claimed = (last === today);
+    var nextDay;
+    if (claimed) nextDay = day || 1;
+    else if (last && last === kstPrev(today)) nextDay = (day >= 7 ? 1 : day + 1);
+    else nextDay = 1;
+    return { today: today, last: last, day: day, claimed: claimed, nextDay: nextDay, reward: STREAK_REWARDS[nextDay - 1] || 1 };
+  };
+  Core.claimStreak = function () {
+    var st = Core.streakState();
+    if (st.claimed) { toast('오늘 출석 보상은 이미 받았어요!'); return false; }
+    Core.storageSet('ra_streak_last', st.today);
+    Core.storageSet('ra_streak_day', String(st.nextDay));
+    Core.addKeys(st.reward);
+    try { RA.Sfx.play('reward'); } catch (e) {}
+    toast('🔥 ' + st.nextDay + '일째 출석! +' + st.reward + ' 🔑');
+    renderStreak();
+    if (G && G.tab === 'quests' && RA.Core && Core.questEvent) {}
+    return true;
+  };
+  function streakHtml() {
+    var st = Core.streakState();
+    var doneDay = st.claimed ? st.day : st.nextDay - 1;
+    var h = '<div class="stk-head"><b>🔥 7일 출석</b><em><b>' + (st.claimed ? st.day : st.nextDay) + '</b>일째</em></div><div class="stk-days">';
+    for (var i = 1; i <= 7; i++) {
+      var cls = i <= doneDay ? 'done' : (i === st.nextDay ? 'today' : '');
+      h += '<div class="stk-day ' + cls + '"><i>' + (i <= doneDay ? '✓' : i) + '</i><span>+' + STREAK_REWARDS[i - 1] + '🔑</span></div>';
+    }
+    h += '</div>';
+    if (st.claimed) h += '<div class="stk-claim done">오늘 출석 완료 ✓</div>';
+    else h += '<button type="button" class="stk-claim" data-streak-claim="1"><span>오늘 출석 받기</span><em>+' + st.reward + ' 🔑</em></button>';
+    return h;
+  }
+  function renderStreak() {
+    ['lobbyStreak', 'questStreak'].forEach(function (id) {
+      var el = $(id); if (!el) return;
+      el.innerHTML = streakHtml();
+      el.classList.toggle('claimed', Core.streakState().claimed);
+    });
+  }
+  Core.renderStreak = renderStreak;
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-streak-claim]') : null;
+    if (!t) return;
+    ev.preventDefault();
+    Core.claimStreak();
+  });
+  Core.trackWeaponKill = function (wid) {
+    if (!wid || !RA.WEAPONS[wid] || (RA.isOpWeapon && RA.isOpWeapon(wid))) return;
+    var m = {}; try { m = JSON.parse(Core.storageGet('ra_weapon_kills') || '{}') || {}; } catch (e) { m = {}; }
+    m[wid] = (m[wid] || 0) + 1;
+    Core.storageSet('ra_weapon_kills', JSON.stringify(m));
+    var best = null, bv = 0;
+    Object.keys(m).forEach(function (k) { if (m[k] > bv) { bv = m[k]; best = k; } });
+    if (best && G && G.save) { G.save.fav_weapon = best; Core.saveSet('fav_weapon', best); }
+  };
+  Core.playerStats = function () {
+    var s = (G && G.save) || {};
+    var matches = s.matches || 0, wins = s.wins || 0, kills = s.kills || 0, deaths = s.deaths || 0, hs = s.hs || 0;
+    var winRate = matches ? Math.round(wins / matches * 100) : 0;
+    var kd = deaths > 0 ? (kills / deaths) : kills;
+    var hsRate = kills ? Math.round(hs / kills * 100) : 0;
+    var fav = RA.WEAPONS[s.fav_weapon] || RA.WEAPONS.ar;
+    return { matches: matches, wins: wins, winRate: winRate, kd: kd, hsRate: hsRate, kills: kills, deaths: deaths, hs: hs, bestStreak: s.best_streak || 0, fav: fav };
+  };
+  Core.playerStatsCardHtml = function () {
+    var p = Core.playerStats(), rk = displayRankInfo();
+    return '<div class="pcard" id="playerStatsCard">' +
+      '<div class="pc-head"><span class="pc-k">PLAYER CARD</span>' + Core.rankBadge(rk.rank) + '</div>' +
+      '<div class="pc-grid">' +
+        '<div class="pc-cell"><b>' + p.winRate + '%</b><span>승률</span></div>' +
+        '<div class="pc-cell"><b>' + p.kd.toFixed(2) + '</b><span>K/D</span></div>' +
+        '<div class="pc-cell"><b>' + p.hsRate + '%</b><span>헤드샷률</span></div>' +
+        '<div class="pc-cell"><b>' + p.kills + '</b><span>총 킬</span></div>' +
+        '<div class="pc-cell"><b>' + p.bestStreak + '</b><span>최고 연승</span></div>' +
+        '<div class="pc-cell wide"><b>' + p.fav.name + '</b><span>최근 주력 무기</span></div>' +
+      '</div></div>';
+  };
   Core.unlockWeapon = function (wid) {
     var w = RA.WEAPONS[wid]; if (!w) return false;
     if (RA.isOpWeapon && RA.isOpWeapon(wid)) return false; // OP weapons cannot be bought/unlocked
@@ -1004,6 +1105,7 @@ window.RA = window.RA || {};
     var dde = $('questDailyDone'); if (dde) dde.textContent = dailyDone + ' / ' + QUESTS_DAILY.length;
     var qrc = $('questReadyCount'); if (qrc) qrc.textContent = String(Core.questReadyCount());
     var qdr = $('questDailyReset'); if (qdr) qdr.textContent = 'DAILY · ' + G.quests.date + ' · 00:00 RESET';
+    renderStreak();
   }
   Core.renderQuests = renderQuests;
 
@@ -1033,7 +1135,7 @@ window.RA = window.RA || {};
     }
   };
   Core.supportAt = function (map, x, z, maxY) {
-    var boxes = map.boxes, best = 0, i, b, top;
+    var boxes = map.boxes, best = (map && map.voidFall) ? -999 : 0, i, b, top;
     for (i = 0; i < boxes.length; i++) {
       b = boxes[i]; top = b.y + b.h;
       if (top <= best || top > maxY) continue;
@@ -1104,6 +1206,14 @@ window.RA = window.RA || {};
     for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
       var x = -half + i + 0.5, z = -half + j + 0.5;
       var blocked = Math.abs(x) > half - 1.5 || Math.abs(z) > half - 1.5;
+      if (!blocked && map.navWalk) {
+        // v8.0 — floating-island maps (e.g. skycastle): only explicit walk rects are walkable ground
+        blocked = true;
+        for (var nw = 0; nw < map.navWalk.length; nw++) {
+          var rw = map.navWalk[nw];
+          if (Math.abs(x - rw.x) <= rw.w / 2 - 0.4 && Math.abs(z - rw.z) <= rw.d / 2 - 0.4) { blocked = false; break; }
+        }
+      }
       if (!blocked) {
         for (var k = 0; k < boxes.length; k++) {
           var b = boxes[k];
@@ -1305,7 +1415,7 @@ window.RA = window.RA || {};
     if (attacker && attacker.team === 0 && !target.isPlayer) target.revealT = Math.max(target.revealT || 0, 1.6);
     if (attacker && attacker.isPlayer) {
       Core.showHitmarker(isHead, target.hp <= 0, !!isBackstab);
-      RA.Sfx.play(isHead ? 'headshot' : 'hit', 0.85);
+      RA.Sfx.play(isHead ? 'hsDing' : 'hitTick', 0.85);
       var burnHit = (weaponId === 'flare' || weaponId === 'flamethrower');
       fxNumber(hx, hy + 0.25, hz, '-' + Math.round(amount), isHead ? '#FFD34D' : (burnHit ? '#FF9A3E' : '#ffffff'), isHead);
     } else if (target.isPlayer) {
@@ -1346,7 +1456,8 @@ window.RA = window.RA || {};
     if (credit && credit.isPlayer) {
       G.pstats.kills++; if (isHead) G.pstats.headshots++;
       if (G.match && G.match.ffa) updateScoreboard(); // v5.0 — keep the FFA kill counter live
-      RA.Sfx.play('kill', 0.9);
+      RA.Sfx.play('killChime', 0.9);
+      try { Core.trackWeaponKill(weaponId); } catch (eTw) {}
       G.comboN++; G.comboT = 3.1;
       Core.questEvent('kill', 1);
       if (isHead) Core.questEvent('headshot', 1);
@@ -1380,6 +1491,12 @@ window.RA = window.RA || {};
     setTimeout(function () { d.classList.add('out'); }, 4000);
     setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 4380);
   }
+  /* v8.0 — shared killfeed entry point (used by PvP death broadcasts so every client sees the same feed) */
+  Core.showKillfeed = function (kName, kTeam, vName, vTeam, wid, isHead, isMe, isBackstab) {
+    var wspec = RA.WEAPONS[wid];
+    var wicon = wspec ? wspec.icon : (wid || 'ar');
+    addKillfeed(kName || 'PLAYER', kTeam || 0, vName || 'PLAYER', vTeam || 1, wid || 'ar', wicon, wspec ? wspec.label : 'AR', !!isHead, !!isMe, !!isBackstab);
+  };
   Core.showHitmarker = function (head, kill, backstab) {
     if (!hitmarkerEl) return;
     hitmarkerEl.className = '';
@@ -1778,7 +1895,7 @@ window.RA = window.RA || {};
     } else {
       Core.showBanner(team === 0 ? 'ROUND WIN' : 'ROUND LOST', (team === 0 ? '라운드 승리' : '라운드 패배') + ' · ALPHA ' + G.match.score[0] + ' : ' + G.match.score[1] + ' OMEGA', team === 0 ? 'win' : 'lose', 2.3);
     }
-    RA.Sfx.play(team === 0 ? 'roundWin' : 'roundLose');
+    RA.Sfx.play(team === 0 ? 'roundFanfare' : 'roundLose');
     updateScoreboard();
   }
 
@@ -1990,6 +2107,7 @@ window.RA = window.RA || {};
   function openSettings(fromPause) {
     var s = G.save;
     var html = '<div class="modal-title"><div class="mt-kicker">SETTINGS</div><h2>설정</h2><p>' + (fromPause ? '일시정지됨' : 'GAME OPTIONS') + '</p></div>';
+    html += Core.playerStatsCardHtml();
     html += '<div class="set-row"><div class="sl"><b>조준 감도</b><span>마우스 · 터치 드래그 민감도</span></div><div style="display:flex;align-items:center;gap:8px"><input type="range" class="slider" id="setSens" min="0.4" max="2.4" step="0.1" value="' + s.sens + '"><span class="sens-val" id="setSensVal">' + Number(s.sens).toFixed(1) + 'x</span></div></div>';
     html += '<div class="set-row"><div class="sl"><b>사운드</b><span>효과음 켜기 / 끄기</span></div><button class="switch' + (s.sound ? ' on' : '') + '" id="swSound" aria-label="사운드"></button></div>';
     if (Core.isPcInput()) {
@@ -2053,8 +2171,8 @@ window.RA = window.RA || {};
       : '<span class="rank-rp">' + G.save.rp + ' RP</span>';
     var nextLine = admMax
       ? '관리자 모드 · 최고 티어 달성 · ∞'
-      : (next ? '다음 티어 ' + next.name + ' · ' + (next.min - G.save.rp) + ' RP 남음' : '최고 티어 달성 · CHAMPION');
-    var html = rankEmblem(rank) + '<div class="rank-info"><div class="rank-line"><b style="color:' + (admMax ? '#c9293b' : rank.glow) + '">' + rank.name + '</b><em>' + rank.sub + '</em>' + rpBadge + '</div><div class="rank-bar"><i style="width:' + pct + '%;background:linear-gradient(90deg,' + rank.color + ',' + rank.glow + ')"></i></div><div class="rank-next">' + nextLine + '</div></div>';
+      : (next ? '다음 티어 ' + next.name + ' · ' + (next.min - G.save.rp) + ' RP 남음' : '최고 티어 달성 · GRANDMASTER');
+    var html = rankEmblem(rank) + '<div class="rank-info"><div class="rank-line"><b style="color:' + (admMax ? '#c9293b' : rank.glow) + '">' + rank.name + '</b><em>' + rank.sub + '</em>' + Core.rankBadge(rank, { name: false }) + rpBadge + '</div><div class="rank-bar"><i style="width:' + pct + '%;background:linear-gradient(90deg,' + rank.color + ',' + rank.glow + ')"></i></div><div class="rank-next">' + nextLine + '</div></div>';
     $('rankCard').innerHTML = html;
     $('rankCard').style.borderColor = rank.color + '55';
     $('rankCard').classList.toggle('is-admin-max', admMax);
@@ -2242,13 +2360,16 @@ window.RA = window.RA || {};
       d.addEventListener('click', function () { G.armorySlot = slot; G.armoryCat = 'all'; G.armoryTab = 'skins'; switchTab('armory'); });
       ls.appendChild(d);
     });
-    // stats
-    var winRate = s.matches ? Math.round(s.wins / s.matches * 100) : 0;
+    // stats — v8.0 expanded player stats (승률 · K/D · 헤드샷률 · 총 킬 · 최고 연승 · 최근 주력 무기)
+    var pst = Core.playerStats();
     $('statsGrid').innerHTML =
-      '<div class="stat c"><b>' + s.wins + '</b><span>승리 · ' + winRate + '%</span></div>' +
-      '<div class="stat"><b>' + s.kills + '</b><span>총 처치</span></div>' +
-      '<div class="stat g"><b>' + s.hs + '</b><span>헤드샷</span></div>' +
-      '<div class="stat r"><b>' + s.best_streak + '</b><span>최다 연승</span></div>';
+      '<div class="stat c"><b>' + pst.winRate + '%</b><span>승률</span></div>' +
+      '<div class="stat"><b>' + pst.kd.toFixed(2) + '</b><span>K/D</span></div>' +
+      '<div class="stat g"><b>' + pst.hsRate + '%</b><span>헤드샷률</span></div>' +
+      '<div class="stat"><b>' + pst.kills + '</b><span>총 킬</span></div>' +
+      '<div class="stat r"><b>' + pst.bestStreak + '</b><span>최고 연승</span></div>' +
+      '<div class="stat w"><b>' + pst.fav.name + '</b><span>최근 주력 무기</span></div>';
+    renderStreak();
     drawShowcase();
   }
 
@@ -2951,7 +3072,7 @@ window.RA = window.RA || {};
     }
     var sc = (ent.kills || 0) * 100 + (ent.damage || 0) * 0.5 + (ent.headshots || 0) * 40;
     var tiers = [
-      { min: 500, name: '챔피언', color: '#ff5c74' }, { min: 350, name: '마스터', color: '#c77dff' },
+      { min: 500, name: '그랜드마스터', color: '#ff5c74' }, { min: 350, name: '마스터', color: '#c77dff' },
       { min: 240, name: '다이아', color: '#6fb8ff' }, { min: 160, name: '골드', color: '#ffc93c' }, { min: 80, name: '실버', color: '#b8c4d4' }
     ];
     for (var i = 0; i < tiers.length; i++) if (sc >= tiers[i].min) return tiers[i];

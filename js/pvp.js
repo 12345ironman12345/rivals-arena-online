@@ -399,7 +399,8 @@ window.RA = window.RA || {};
     return {
       mapId: (cfg.mapId && RA.MAPS && RA.MAPS[cfg.mapId]) ? cfg.mapId : 'arena',
       teamSize: clamp(parseInt(cfg.teamSize, 10) || 1, 1, 3),
-      quick: !!cfg.quick
+      quick: !!cfg.quick,
+      duel: !!cfg.duel
     };
   }
   function roomCfg() {
@@ -417,7 +418,8 @@ window.RA = window.RA || {};
     return {
       kind: 'r', id: myCid(), pid: myPid(), name: myName(),
       team: r.myTeam, creator: !!r.isCreator, cfg: hostCid === myCid() ? r.cfg : null,
-      joinedAt: r.joinedAt, badge: myRole(), av: myAvatar()
+      joinedAt: r.joinedAt, badge: myRole(), av: myAvatar(),
+      rk: (RA.Core && RA.Core.myRankId) ? RA.Core.myRankId() : 'bronze'
     };
   }
   function teamHumans(roster) {
@@ -460,6 +462,7 @@ window.RA = window.RA || {};
     ch.on('b:pvp_leave', onPvpLeaveMsg);
     ch.on('b:map_vote', onMapVoteMsg);
     ch.on('b:map_picked', onMapPickedMsg);
+    ch.on('b:emote', onEmoteMsg);
     ch.on('b:room_cfg', function (m) {
       if (!S.room || S.room.isCreator) return;
       if (m && m.cfg) { S.room.cfg = normalizeCfg(m.cfg); renderIfVisible(); }
@@ -536,7 +539,7 @@ window.RA = window.RA || {};
     var want = roomPayload();
     var metaOk = me && me.team === want.team && (!!me.creator === !!want.creator) &&
       ((JSON.stringify(me.cfg || null)) === (JSON.stringify(want.cfg || null))) &&
-      ((JSON.stringify(me.av || null)) === (JSON.stringify(want.av || null)));
+      ((JSON.stringify(me.av || null)) === (JSON.stringify(want.av || null))) && (me.rk || '') === (want.rk || '');
     if (!metaOk) r.channel.syncPresence(want);
 
     // quick match: host auto-starts when both teams have at least one human
@@ -947,6 +950,16 @@ window.RA = window.RA || {};
     }
     return null;
   }
+  /* v8.0 — live emote sync inside PvP matches (avatar3d plays the R6 emote animation) */
+  function onEmoteMsg(m) {
+    var ctx = S.matchCtx;
+    if (!ctx || !G || !m || !m.cid || m.cid === ctx.myCid) return;
+    var e = findEntByCid(m.cid);
+    if (!e) return;
+    e.emoteId = String(m.id || '');
+    e.emoteUntil = Date.now() + ((RA.Emotes && RA.Emotes.DUR) ? RA.Emotes.DUR * 1000 : 3000);
+  }
+
   function onPosMsg(m) {
     var ctx = S.matchCtx;
     if (!ctx || !G || !m || !m.id || m.id === ctx.myCid) return;
@@ -1043,11 +1056,25 @@ window.RA = window.RA || {};
     if (m.by === ctx.myCid && m.victim !== ctx.mySlot.key) {
       ctx.myKills++;
       if (G.pstats) { G.pstats.kills = (G.pstats.kills || 0) + 1; if (m.head) G.pstats.headshots = (G.pstats.headshots || 0) + 1; }
-      try { RA.Sfx.play('kill', 0.9); } catch (e1) {}
+      try { RA.Sfx.play('killChime', 0.9); } catch (e1) {}
       try { if (RA.Core && RA.Core.showCallout) RA.Core.showCallout('처치!', (m.name || 'ENEMY') + ' 격파', 1.5, 's2'); } catch (e2) {}
     }
     S.killsLog.push({ at: Date.now(), victim: m.victim, by: m.by, name: m.name || '', w: m.w || 'ar', head: !!m.head });
     if (S.killsLog.length > 40) S.killsLog.shift();
+    // v8.0 — synced killfeed: every other client shows "killer [weapon] 🎯 victim"
+    if (m.victim !== ctx.mySlot.key && RA.Core && RA.Core.showKillfeed) {
+      try {
+        var kName = (m.by === ctx.myCid) ? myName() : String(m.name || 'PLAYER');
+        var vName = 'PLAYER', kIsAI = (String(m.by || '').indexOf('bot:') === 0);
+        (ctx.slots || []).forEach(function (sl) {
+          if (sl.key === m.victim) vName = sl.name || 'PLAYER';
+          if (kIsAI && ('bot:' + sl.key) === m.by) kName = sl.name || 'AI';
+          else if (!kIsAI && sl.cid === m.by && m.by !== ctx.myCid) kName = sl.name || 'PLAYER';
+        });
+        var isMeK = (m.by === ctx.myCid);
+        RA.Core.showKillfeed(kName, isMeK ? 0 : 1, vName, (m.victim === ctx.mySlot.key) ? 0 : 1, m.w || 'ar', !!m.head, isMeK, false);
+      } catch (eKf) {}
+    }
   }
   function onRoundEndMsg(m) {
     var ctx = S.matchCtx;
@@ -1069,7 +1096,7 @@ window.RA = window.RA || {};
     try {
       RA.Core.showBanner(iWon ? 'ROUND WIN' : 'ROUND LOST',
         (iWon ? '라운드 승리' : '라운드 패배') + ' · 🔵 ' + sB + ' : ' + sR + ' 🔴', iWon ? 'win' : 'lose', 2.3);
-      RA.Sfx.play(iWon ? 'roundWin' : 'roundLose');
+      RA.Sfx.play(iWon ? 'roundFanfare' : 'roundLose');
     } catch (e1) {}
     updateChip();
   }
@@ -1101,7 +1128,7 @@ window.RA = window.RA || {};
     if (attacker && attacker.isPlayer) {
       try {
         if (RA.Core && RA.Core.showHitmarker) RA.Core.showHitmarker(!!isHead, false, false);
-        if (RA.Sfx && RA.Sfx.play) RA.Sfx.play(isHead ? 'headshot' : 'hit', 0.85);
+        if (RA.Sfx && RA.Sfx.play) RA.Sfx.play(isHead ? 'hsDing' : 'hitTick', 0.85);
         if (RA.FPS && RA.FPS.addNumber) RA.FPS.addNumber(hx, (Number(hy) || 0) + 0.25, hz, '-' + dmg, isHead ? '#FFD34D' : '#ffffff', isHead);
         if (G.pstats) G.pstats.damage = (G.pstats.damage || 0) + dmg;
       } catch (e1) {}
@@ -1427,6 +1454,7 @@ window.RA = window.RA || {};
             (mine ? ' data-pvp-act="switch" role="button" tabindex="0" title="팀 바꾸기"' : '') + '>' +
             '<span class="pvp-slot-av">' + esc(String(m.name || '?').slice(0, 1)) + '</span>' +
             '<b>' + esc(m.name || '플레이어') + '</b>' +
+            ((RA.Core && RA.Core.rankBadge) ? RA.Core.rankBadge(m.rk || 'bronze', { name: false, size: 'sm' }) : '') +
             (m.id === hostCid ? '<i class="pvp-tag host">👑</i>' : '') +
             (m.badge === 'owner' ? '<i class="pvp-tag owner">👑 OWNER</i>' : (m.badge === 'sub' ? '<i class="pvp-tag sub">🛡️</i>' : '')) +
             (mine ? '<i class="pvp-tag me">나</i>' : '') +
@@ -1439,7 +1467,7 @@ window.RA = window.RA || {};
     });
     h += '</div>';
     if (cfg.quick) {
-      h += '<div class="pvp-quick-note"><span class="live-dot"></span>' + esc('빠른 매칭 성공! 곧 경기가 자동으로 시작됩니다...') + '</div>';
+      h += '<div class="pvp-quick-note"><span class="live-dot"></span>' + esc(cfg.duel ? '⚔️ 1v1 대결 성사! 곧 경기가 자동으로 시작됩니다...' : '빠른 매칭 성공! 곧 경기가 자동으로 시작됩니다...') + '</div>';
     } else {
       // v6.0 — 🗳️ MAP VOTE: every map eligible for this room's party size + live vote % bars
       var vt = voteTally(cfg);
@@ -1476,7 +1504,7 @@ window.RA = window.RA || {};
     h += '</div>';
     h += '<div class="on-room-actions sub">';
     if (!cfg.quick) h += '<button type="button" class="on-btn ghost" data-pvp-act="switch">🔄 팀 바꾸기</button>';
-    h += '<button type="button" class="on-btn ghost small" data-pvp-act="leave">' + (cfg.quick ? '매칭 취소' : '나가기') + '</button>';
+    h += '<button type="button" class="on-btn ghost small" data-pvp-act="leave">' + (cfg.quick && !cfg.duel ? '매칭 취소' : '나가기') + '</button>';
     h += '</div>';
     if (!cfg.quick) {
       h += '<p class="on-note">' + esc('내 이름을 탭하거나 팀 바꾸기 버튼으로 BLUE/RED 자리를 옮길 수 있어요. 두 팀에 각각 최소 1명이 있어야 경기를 시작할 수 있습니다.') + '</p>';
@@ -1581,6 +1609,13 @@ window.RA = window.RA || {};
     }
   };
 
+  window.addEventListener('ra:emote', function (ev) {
+    try {
+      if (!S.matchCtx || !S.room || !S.room.channel) return;
+      var id = ev && ev.detail && ev.detail.id; if (!id) return;
+      S.room.channel.broadcast('emote', { t: 'emote', cid: myCid(), id: id, at: Date.now() });
+    } catch (e) {}
+  });
   PvP.init = function (game) {
     G = game || RA.G;
     S.ready = true;
@@ -1640,8 +1675,35 @@ window.RA = window.RA || {};
   PvP.roomCode = function () { return S.room ? S.room.code : null; };
   // v6.0 — re-publish this player's room presence (e.g. right after a 👑 owner login so the 👑 OWNER badge shows)
   PvP.refreshPresence = function () { try { if (S.room && S.room.channel && S.room.channel.joined) S.room.channel.syncPresence(roomPayload()); } catch (e) {} };
+  /* v8.0 — 3D Hub proximity ⚔️ 1v1 신청: both players are pulled straight into a 1v1 room.
+     Uses the quick-match room flow (auto-start + deterministic pair code), tagged duel for the UI. */
+  PvP.enterDuelRoom = function (code, isCreator, mapId) {
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 6) return false;
+    if (S.matchCtx) return false;
+    if (S.room) leaveRoom(true);
+    leaveQueue(true);
+    S.busy = true;
+    sfx('go');
+    setTimeout(function () {
+      S.busy = false;
+      if (S.room || S.matchCtx) return;
+      var elig = eligibleFor(1);
+      var mid = (mapId && elig.indexOf(mapId) >= 0) ? mapId : (elig.indexOf('sakura') >= 0 ? 'sakura' : (elig[0] || 'arena'));
+      if (isCreator) openRoomChannel(code, true, { mapId: mid, teamSize: 1, quick: true, duel: true }, 0);
+      else openRoomChannel(code, false, { mapId: mid, teamSize: 1, quick: true, duel: true }, 1);
+      S.notice = '';
+      sfx('buy');
+      toast(isCreator ? '⚔️ 1v1 대결 성사! 곧 경기가 시작됩니다' : '⚔️ 1v1 대결 수락! 곧 경기가 시작됩니다');
+      G = RA.G;
+      if (G) { try { if (RA.Online && RA.Online.setTab) RA.Online.setTab('quick'); } catch (e1) {} }
+      renderIfVisible();
+    }, 90);
+    return true;
+  };
   // v7.0 — shared Phoenix channel client + identity helpers for the 3D Lobby Hub (js/hub.js)
   PvP.Channel = Channel;
+  PvP.pairCode = pairCode;
   PvP.myCid = myCid;
   PvP.myName = myName;
   PvP.myRole = myRole;

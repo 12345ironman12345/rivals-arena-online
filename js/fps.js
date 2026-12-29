@@ -175,6 +175,8 @@ window.RA = window.RA || {};
     hotbarEl = document.getElementById('hotbar');
     FPS.buildHotbar();
     FPS.bind();
+    var bi = document.getElementById('btnInspect');
+    if (bi) bi.addEventListener('click', function (e) { e.preventDefault(); FPS.startInspect(); });
   };
 
   FPS.unlockedList = function () {
@@ -547,6 +549,7 @@ window.RA = window.RA || {};
       if (e.repeat) return;
       if (c === 'KeyF' && FPS.startKnifeSpin()) { e.preventDefault(); return; }
       if (c === 'KeyT') { e.preventDefault(); toggleDance(); return; } // v4.3 dance toggle (PC) — T
+      if (c === 'KeyI') { e.preventDefault(); FPS.startInspect(); return; } // v8.0 weapon inspect — I
       if (RA.Core && RA.Core.spectating && RA.Core.spectating()) {
         if (c === 'KeyQ' || c === 'KeyE' || c === 'ArrowRight' || c === 'ArrowLeft') { RA.Core.spectateNext(c === 'ArrowLeft' || c === 'KeyQ' ? -1 : 1); e.preventDefault(); return; }
       }
@@ -581,6 +584,18 @@ window.RA = window.RA || {};
     window.addEventListener('blur', function () { IN.keys = {}; IN.fire = false; IN.adsHeld = false; IN.mx = 0; IN.my = 0; mousePX = null; mousePY = null; syncAdsBtn(); });
   };
 
+  /* v8.0 — weapon inspect (🔍 button / I key): quick show-off flourish, never locks firing input */
+  FPS.INSPECT_DUR = 1.05;
+  FPS.startInspect = function () {
+    if (!G || G.screen !== 'game' || G.state !== 'playing' || G.paused) return false;
+    var p = G.ents && G.ents[0]; if (!p || !p.alive) return false;
+    if ((p.vmInspect || 0) > 0) return false;
+    p.vmInspect = FPS.INSPECT_DUR;
+    try { RA.Sfx.play('swapClick', 0.55); } catch (e) {}
+    var btn = document.getElementById('btnInspect');
+    if (btn) { btn.classList.add('on'); setTimeout(function () { btn.classList.remove('on'); }, 400); }
+    return true;
+  };
   FPS.clearInput = function () {
     IN.mx = 0; IN.my = 0; IN.lookDX = 0; IN.lookDY = 0; IN.fire = false; IN.firePressed = false; IN.fireAuto = false; IN.adsHeld = false; IN.adsLatched = false;
     IN.jump = false; IN.dash = false; IN.slide = false; IN.reload = false; IN.keys = {};
@@ -626,7 +641,7 @@ window.RA = window.RA || {};
     p.onGround = true; p.padCd = 0; p.dashCd = 0; p.dashT = 0; p.slideCd = 0; p.slideT = 0;
     p.reloading = false; p.reloadT = 0; p.reloadTotal = 1; p.fireCd = 0.35; p.boltSfx = 0;
     p.ads = 0; p.adsEased = 0; p.eyeY = EYE; p.bobPhase = 0; p.bobAmt = 0; p.camKick = 0; p.fovKick = 0; p.shake = 0; p.hurtFlash = 0;
-    p.vmRecoil = 0; p.vmRecoilV = 0; p.muzzleT = 0; p.vmEquip = 1; p.vmThrow = 0; p.vmSlash = 0; p.vmSpin = 0; p.spinCd = 0; p.autoReloadT = 0; p.recoilYaw = 0; p.stepT = 0; p.landV = 0; p.vmSwayX = 0; p.vmSwayY = 0;
+    p.vmRecoil = 0; p.vmRecoilV = 0; p.muzzleT = 0; p.vmEquip = 1; p.vmThrow = 0; p.vmSlash = 0; p.vmSpin = 0; p.spinCd = 0; p.vmInspect = 0; p.autoReloadT = 0; p.recoilYaw = 0; p.stepT = 0; p.landV = 0; p.vmSwayX = 0; p.vmSwayY = 0;
     p.pitch = 0; p.hitFlash = 0; p.revealT = 0;
     p.ammo = {};
     var allIds = RA.ALL_WEAPON_IDS || RA.WEAPON_ORDER;
@@ -674,9 +689,9 @@ window.RA = window.RA || {};
     syncAdsBtn();
     p.reloading = false; p.reloadT = 0;
     p.ads = 0; p.fireCd = Math.max(p.fireCd, 0.22);
-    p.vmEquip = 1; p.vmSlash = 0; p.vmThrow = 0; p.vmSpin = 0; p.spinCd = 0; p.pendingBurst = 0; p.dualSide = 0;
+    p.vmEquip = 1; p.vmSlash = 0; p.vmThrow = 0; p.vmSpin = 0; p.spinCd = 0; p.pendingBurst = 0; p.dualSide = 0; p.vmInspect = 0;
     if (userAction) {
-      RA.Sfx.play('click');
+      RA.Sfx.play('swapClick');
       if (G.match && !G.match.training) RA.Core.saveSet('last_weapon', wid);
     }
     RA.Core.questEvent('weapon', wid);
@@ -886,6 +901,7 @@ window.RA = window.RA || {};
     p.vmThrow = Math.max(0, p.vmThrow - dt * 2.6);
     p.vmSlash = Math.max(0, p.vmSlash - dt * 2.9);
     p.vmSpin = Math.max(0, (p.vmSpin || 0) - dt);
+    p.vmInspect = Math.max(0, (p.vmInspect || 0) - dt);
     p.spinCd = Math.max(0, (p.spinCd || 0) - dt);
     p.hitFlash = Math.max(0, (p.hitFlash || 0) - dt * 2.5);
     if (p.boltSfx > 0 && p.boltSfx - dt <= 0) RA.Sfx.play('reload', 0.6);
@@ -1039,9 +1055,9 @@ window.RA = window.RA || {};
         for (i = 0; i < map.pads.length; i++) {
           pad = map.pads[i];
           var pdx = ent.pos.x - pad.x, pdz = ent.pos.z - pad.z;
-          if (pdx * pdx + pdz * pdz < pad.r * pad.r && (ent.padCd || 0) <= 0) {
+          if (pdx * pdx + pdz * pdz < pad.r * pad.r && (ent.padCd || 0) <= 0 && (ent.pos.y || 0) < 1.0) {
             ent.vel.y = pad.power; ent.onGround = false; ent.padCd = 0.4;
-            if (isPlayer) { RA.Sfx.play('pad'); G.ents[0].fovKick = Math.max(G.ents[0].fovKick, 7); addRing(pad.x, 0.2, pad.z, 2.8, hexCol(pad.color), 0.4, 'shock'); RA.Core.questEvent('pad', 1); }
+            if (isPlayer) { RA.Sfx.play('padWhoosh'); G.ents[0].fovKick = Math.max(G.ents[0].fovKick, 7); addRing(pad.x, 0.2, pad.z, 2.8, hexCol(pad.color), 0.4, 'shock'); RA.Core.questEvent('pad', 1); }
             else addRing(pad.x, 0.2, pad.z, 2.0, hexCol(pad.color), 0.35, 'shock');
             break;
           }
@@ -1055,7 +1071,7 @@ window.RA = window.RA || {};
         ent.pos.y = sup2; ent.vel.y = 0; ent.onGround = true;
       }
     }
-    if (ent.pos.y < 0) { ent.pos.y = 0; ent.vel.y = 0; ent.onGround = true; }
+    if (!map.voidFall && ent.pos.y < 0) { ent.pos.y = 0; ent.vel.y = 0; ent.onGround = true; } // v8.0 — skycastle lets you fall into the clouds
   }
 
   /* ============================================================
@@ -1307,14 +1323,14 @@ window.RA = window.RA || {};
     tr.score += pts;
     addNumber(x, y + 0.35, z, '+' + pts + (head ? ' HS' : ''), head ? '#FFD34D' : '#ffffff', head);
     RA.Core.showHitmarker(head, false);
-    RA.Sfx.play(head ? 'headshot' : 'hit', 0.8);
+    RA.Sfx.play(head ? 'hsDing' : 'hitTick', 0.8);
     if (tg.hp <= 0 && tg.alive) {
       tg.alive = false; tg.respawnT = 1.05; tg.hp = tg.maxHp;
       tr.score += 100;
       addParts(tg.x, 1.2, tg.z, 20, [255, 170, 70], 7, 0.6, 0.08, 8);
       addRing(tg.x, 1.1, tg.z, 1.8, [255, 180, 80], 0.3, 'shock');
       addNumber(tg.x, 1.8, tg.z, 'DESTROY +100', '#FFD34D', true);
-      RA.Sfx.play('kill', 0.8);
+      RA.Sfx.play('killChime', 0.8);
     }
   };
 
@@ -2190,7 +2206,9 @@ window.RA = window.RA || {};
         walk: e.ai ? e.ai.walkPhase : 0, moving: e.ai ? clamp(e.ai.moving / 4.2, 0, 1) : 0,
         air: !e.onGround, time: time || 0, av: e.av, team: { c: team, lt: teamLt },
         flash: e.hitFlash > 0.35, slow: e.slowT > 0, burn: !!e.burn, owner: !!e.owner, boss: !!e.boss,
-        weapon: e.weapon || e.botWeapon || 'ar', pitch: e.pitch || 0, gunDark: gunDark, gunLt: gunLt
+        weapon: e.weapon || e.botWeapon || 'ar', pitch: e.pitch || 0, gunDark: gunDark, gunLt: gunLt,
+        emote: (e.emoteId && Date.now() < (e.emoteUntil || 0)) ? e.emoteId : '',
+        emoteT: (e.emoteId && Date.now() < (e.emoteUntil || 0)) ? (Date.now() - ((e.emoteUntil || 0) - 3000)) / 1000 : 0
       });
     }
   }
@@ -3146,6 +3164,23 @@ window.RA = window.RA || {};
       ox += DANCE.vmX; oy += DANCE.vmY; oz += Math.sin(DANCE.phase) * 0.018;
       rz += DANCE.vmZ; ry += DANCE.vmX * 1.8; rx += Math.sin(DANCE.phase) * 0.06;
     }
+    // v8.0 — smooth equip dip-up draw animation (extra bounce on weapon switch)
+    if (eq > 0) { oy -= eq * 0.15; rx += eq * 0.32; rz += eq * 0.18; }
+    // v8.0 — weapon inspect (I / 🔍): a quick show-off twirl, zero input lock
+    if (p.vmInspect > 0) {
+      var iq = 1 - clamp(p.vmInspect / FPS.INSPECT_DUR, 0, 1);
+      var ienv = Math.sin(iq * Math.PI);
+      ox += -0.08 * ienv; oy += 0.11 * ienv; oz += -0.05 * ienv;
+      rz += 0.85 * ienv + Math.sin(iq * Math.PI * 2) * 0.22 * ienv;
+      ry += -0.85 * ienv; rx += 0.38 * ienv;
+    }
+    // v8.0 — own emote: little first-person viewmodel groove while emoting
+    var emCur = (RA.Emotes && RA.Emotes.current) ? RA.Emotes.current() : '';
+    if (emCur) {
+      var emT = RA.Emotes.elapsed();
+      if (emCur === 'dance' || emCur === 'taunt') { ox += Math.sin(emT * 9) * 0.05; oy += Math.abs(Math.sin(emT * 9)) * 0.05; rz += Math.sin(emT * 9) * 0.16; }
+      else { ox += Math.sin(emT * 10) * 0.02; oy += 0.03; rz += Math.sin(emT * 5) * 0.1; }
+    }
     var R = Geo.mul3(Geo.rotX3(rx), Geo.mul3(Geo.rotY3(ry), Geo.rotZ3(rz)));
     var parts = VM_PARTS[p.weapon] || VM_PARTS[VM_ALIAS[p.weapon]] || VM_PARTS.ar;
     var avOut = (RA.Core && RA.Core.avatar) ? RA.Core.avatar('outfit') : null;
@@ -3361,6 +3396,7 @@ window.RA = window.RA || {};
       if (!M4.project(r.vp, W, H, fl.x, fl.y, fl.z, tmpP)) continue;
       var fk = 1 - fl.t / fl.life;
       var fr = Math.max(3, fl.size * focal / Math.max(0.5, tmpP.w));
+      if (tmpP.w < 1.3) fr = Math.min(fr, 40); // v8.0 — subtle near-camera muzzle flash (no giant screen burst)
       var g2 = ctx.createRadialGradient(tmpP.x, tmpP.y, 0, tmpP.x, tmpP.y, fr * 2.6);
       g2.addColorStop(0, 'rgba(255,250,230,' + (fk * 0.95) + ')');
       g2.addColorStop(0.3, hexToRgba(fl.color, fk * 0.8));
@@ -3375,12 +3411,16 @@ window.RA = window.RA || {};
       if (!ok1) continue;
       var ok2 = M4.project(r.vp, W, H, tr.x2, tr.y2, tr.z2, tmpP);
       if (!ok2) continue;
-      var ta = 1 - tr.t / tr.life;
-      ctx.strokeStyle = hexToRgba(tr.color, ta);
-      ctx.lineWidth = tr.w; ctx.lineCap = 'round';
-      ctx.shadowColor = tr.color; ctx.shadowBlur = 8;
+      var ta = Math.pow(1 - tr.t / tr.life, 0.75);
+      ctx.lineCap = 'round';
+      ctx.shadowColor = tr.color; ctx.shadowBlur = 10;
+      ctx.strokeStyle = hexToRgba(tr.color, ta * 0.85);
+      ctx.lineWidth = tr.w * 1.3;
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(tmpP.x, tmpP.y); ctx.stroke();
       ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (ta * 0.88).toFixed(3) + ')';
+      ctx.lineWidth = Math.max(0.7, tr.w * 0.42);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(tmpP.x, tmpP.y); ctx.stroke();
     }
     // ---- ejected shell casings ----
     for (i = 0; i < FX.shells.length; i++) {
@@ -3479,11 +3519,14 @@ window.RA = window.RA || {};
         var rel = arc.yaw - camYawV;
         var ang2 = -Math.PI / 2 + rel;
         var al2 = (1 - arc.t / arc.life);
-        ctx.strokeStyle = 'rgba(255,60,90,' + (al2 * 0.9) + ')';
-        ctx.lineWidth = 6;
-        ctx.shadowColor = 'rgba(255,40,70,.9)'; ctx.shadowBlur = 12;
-        ctx.beginPath(); ctx.arc(W / 2, H / 2, Math.min(W, H) * 0.235, ang2 - 0.3, ang2 + 0.3); ctx.stroke();
+        var rrA = Math.min(W, H) * 0.205, aA = al2 * 0.82;
+        ctx.strokeStyle = 'rgba(255,70,100,' + (aA * 0.32).toFixed(3) + ')';
+        ctx.lineWidth = 9; ctx.shadowColor = 'rgba(255,40,70,.7)'; ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, rrA, ang2 - 0.27, ang2 + 0.27); ctx.stroke();
         ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255,128,146,' + aA.toFixed(3) + ')';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, rrA, ang2 - 0.2, ang2 + 0.2); ctx.stroke();
       }
       ctx.restore();
     }

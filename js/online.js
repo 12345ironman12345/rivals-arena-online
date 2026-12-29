@@ -79,8 +79,12 @@ window.RA = window.RA || {};
 
   // Supabase leaderboard row → shape used by the leaderboard UI.
   function tierOf(rp) {
-    var r = (RA.rankFor && RA.rankFor(rp || 0).rank) || { id: 'bronze', name: '브론즈' };
-    return { id: r.id, name: r.name };
+    var r = (RA.rankFor && RA.rankFor(rp || 0).rank) || { id: 'bronze', name: '브론즈', color: '#cd8b52', glow: '#f0b27d', icon: '▲' };
+    return { id: r.id, name: r.name, color: r.color, glow: r.glow, icon: r.icon };
+  }
+  function tierBadgeHtml(tier) {
+    var tid = (tier && tier.id) || 'bronze';
+    return (RA.Core && RA.Core.rankBadge) ? RA.Core.rankBadge(tid) : esc((tier && tier.name) || '브론즈');
   }
   function mapSupaRow(p) {
     var rp = Math.max(0, parseInt(p.rp, 10) || 0);
@@ -265,7 +269,7 @@ window.RA = window.RA || {};
       '<div class="on-rank r' + (rk <= 3 ? rk : 0) + '">' + rankMedal(rk) + '</div>' +
       '<div class="on-who"><b>' + esc(p.display_name) + roleTag(p.role) + (p.is_me ? '<em class="on-me-tag">나</em>' : '') + '</b>' +
         '<span>@' + esc(p.username) + ' · RP ' + fmt(p.rp) + ' · 승리 ' + fmt(p.wins) + ' · ' + fmt(p.kills) + '킬 · K/D ' + kdText(p.kd) + '</span></div>' +
-      '<div class="on-tier tier-' + esc(tier.id) + '">' + esc(tier.name) + '</div>' +
+      '<div class="on-tier tier-' + esc(tier.id) + '">' + tierBadgeHtml(tier) + '</div>' +
       '<div class="on-num"><b>' + fmt(ps.v) + '</b><span>' + ps.l + '</span></div>' +
     '</div>';
   }
@@ -275,7 +279,7 @@ window.RA = window.RA || {};
     return '<div class="on-me-card">' +
       '<div class="on-me-rank">' + rankMedal(me.rank) + '</div>' +
       '<div class="on-me-info"><b>' + esc(me.display_name) + roleTag(me.role) + '<em class="on-me-tag">나</em></b>' +
-        '<span>@' + esc(me.username) + ' · ' + esc(tier.name) + ' · <b>#' + fmt(me.rank) + '위</b></span></div>' +
+        '<span>@' + esc(me.username) + ' · ' + tierBadgeHtml(tier) + ' · <b>#' + fmt(me.rank) + '위</b></span></div>' +
       '<div class="on-me-stats">' +
         '<span>RP <b>' + fmt(me.rp) + '</b></span><span>승리 <b>' + fmt(me.wins) + '</b></span>' +
         '<span>킬 <b>' + fmt(me.kills) + '</b></span><span>K/D <b>' + kdText(me.kd) + '</b></span>' +

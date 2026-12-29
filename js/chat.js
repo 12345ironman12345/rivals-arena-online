@@ -244,6 +244,8 @@ window.RA = window.RA || {};
     return '';
   }
   Chat.myRole = myRole;
+  function myRank() { try { return (RA.Core && RA.Core.myRankId) ? RA.Core.myRankId() : 'bronze'; } catch (e) { return 'bronze'; } }
+  Chat.myRank = myRank;
   Chat.canModerate = function () { return !!(RA.Supa && RA.Supa.isAdminSession && RA.Supa.isAdminSession()); };
   function makeId() { return myPid() + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7); }
   function tsText(at) {
@@ -267,6 +269,7 @@ window.RA = window.RA || {};
       name: typeof m.name === 'string' ? m.name.slice(0, 16) : '플레이어',
       text: text,
       role: (m.role === 'owner' || m.role === 'sub') ? m.role : '',
+      rk: (typeof m.rk === 'string' && RA.RANK_BY_ID && RA.RANK_BY_ID[m.rk]) ? m.rk : '',
       at: Number(m.at) || Date.now()
     };
     var list = S[scope];
@@ -329,7 +332,7 @@ window.RA = window.RA || {};
     var rawIn = String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, MAX_LEN);
     if (!rawIn) return false;
     var clean = Chat.filterText(rawIn); // filter on SEND too
-    var msg = { t: 'chat_msg', id: makeId(), pid: myPid(), name: myName(), text: clean, role: myRole(), at: now };
+    var msg = { t: 'chat_msg', id: makeId(), pid: myPid(), name: myName(), text: clean, role: myRole(), rk: myRank(), at: now };
     S.lastSend = now;
     var ch = scope === 'room' ? S.roomCh : ensureGlobal();
     if (ch) ch.send('chat_msg', msg);
@@ -350,6 +353,11 @@ window.RA = window.RA || {};
     var top = document.createElement('div'); top.className = 'cd-msg-top';
     if (m.role === 'owner') { var b1 = document.createElement('span'); b1.className = 'cd-badge owner'; b1.textContent = '👑 OWNER'; top.appendChild(b1); }
     else if (m.role === 'sub') { var b2 = document.createElement('span'); b2.className = 'cd-badge sub'; b2.textContent = '🛡️'; top.appendChild(b2); }
+    if (m.rk && RA.Core && RA.Core.rankBadge) {
+      var rb = document.createElement('span'); rb.className = 'cd-rk';
+      rb.innerHTML = RA.Core.rankBadge(m.rk, { name: false, size: 'sm' });
+      top.appendChild(rb);
+    }
     var nm = document.createElement('b'); nm.className = 'cd-name'; nm.textContent = m.name; top.appendChild(nm);
     var tm = document.createElement('span'); tm.className = 'cd-time'; tm.textContent = tsText(m.at); top.appendChild(tm);
     row.appendChild(top);

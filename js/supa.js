@@ -264,7 +264,7 @@ window.RA = window.RA || {};
     var h = '<div class="auth-account" style="text-align:left">';
     h += '<div class="auth-status-card admin"><div class="asc-ic">👑</div><div class="asc-info"><b>관리자 설정</b><span>공지 · 상점 배율 · 플레이어 관리</span></div><em class="auth-role-badge admin">ADMIN</em></div>';
     h += '<form class="auth-form" id="supaSetForm" autocomplete="off" novalidate style="text-align:left">';
-    h += '<label class="auth-field" for="supaNoticeText"><span>전체 공지 문구 <em>' + esc(st.notice_text.length) + ' / 160</em></span>' +
+    h += '<label class="auth-field" for="supaNoticeText"><span>전체 공지 문구 <em id="supaNoticeCount">' + esc(st.notice_text.length) + ' / 160</em></span>' +
       '<textarea id="supaNoticeText" maxlength="160" rows="2" style="width:100%;resize:vertical;font:inherit;padding:8px 10px;border-radius:10px;border:2px solid var(--ink);background:#fff;color:var(--ink)">' + esc(st.notice_text) + '</textarea></label>';
     h += '<label class="auth-field" for="supaNoticeOn" style="display:flex;align-items:center;gap:8px;flex-direction:row"><input id="supaNoticeOn" type="checkbox"' + (st.notice_enabled ? ' checked' : '') + ' style="width:18px;height:18px"><span>로비 상단에 공지 배너 표시</span></label>';
     h += '<label class="auth-field" for="supaDiscount"><span>상점 가격 배율 <em>1.00 = 정가 · 0.80 = 20% 할인 (0.10 ~ 5.00)</em></span>' +
@@ -402,6 +402,8 @@ window.RA = window.RA || {};
     var nt = $('supaNoticeText');
     if (nt) nt.addEventListener('input', function () {
       Supa.ui.settingsDraft = Supa.readDraft();
+      var cc = $('supaNoticeCount');
+      if (cc) cc.textContent = (nt.value || '').length + ' / 160';
     });
     var no = $('supaNoticeOn');
     if (no) no.addEventListener('change', function () { Supa.ui.settingsDraft = Supa.readDraft(); });

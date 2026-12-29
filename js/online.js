@@ -12,6 +12,8 @@ window.RA = window.RA || {};
   var POLL_MS = 2500;
   var STATIC_MODE = (typeof window !== 'undefined' && window.__ONLINE_MODE__ === 'static');
   var STATIC_MSG = '온라인 서버(Supabase) 연결 대기 중 · 연결되면 전 세계 랭킹 & 멀티 대결이 열려요!';
+  // Phase 2 — live Supabase online backend (global leaderboard + anonymous player sync).
+  var SUPA = !!(RA.Supa && RA.Supa.on);
 
   var S = {
     tab: 'ranking',
@@ -45,8 +47,12 @@ window.RA = window.RA || {};
   }
   function sfx(name) { try { if (RA.Sfx && RA.Sfx.play) RA.Sfx.play(name); } catch (e) {} }
   function toast(msg) { if (RA.Core && RA.Core.toast) RA.Core.toast(msg); }
-  function isLoggedIn() { return !!(RA.Auth && RA.Auth.isLoggedIn && RA.Auth.isLoggedIn()); }
+  function isLoggedIn() {
+    if (SUPA) return !!(RA.Supa.getNickname && RA.Supa.getNickname());
+    return !!(RA.Auth && RA.Auth.isLoggedIn && RA.Auth.isLoggedIn());
+  }
   function myUsername() {
+    if (SUPA) return String((RA.Supa.getNickname && RA.Supa.getNickname()) || '').toLowerCase();
     if (!isLoggedIn()) return '';
     var u = RA.Auth.currentUser ? RA.Auth.currentUser() : null;
     if (u && u.username) return String(u.username).toLowerCase();
@@ -55,11 +61,38 @@ window.RA = window.RA || {};
     return '';
   }
   function myDisplay() {
+    if (SUPA) return (RA.Supa.getNickname && RA.Supa.getNickname()) || '';
     var u = RA.Auth && RA.Auth.currentUser ? RA.Auth.currentUser() : null;
     if (u && (u.display_name || u.username)) return u.display_name || u.username;
     var a = RA.Auth && RA.Auth.currentAdmin ? RA.Auth.currentAdmin() : null;
     if (a) return a.display_name || a.username;
     return '';
+  }
+
+  // Supabase leaderboard row → shape used by the leaderboard UI.
+  function tierOf(rp) {
+    var r = (RA.rankFor && RA.rankFor(rp || 0).rank) || { id: 'bronze', name: '브론즈' };
+    return { id: r.id, name: r.name };
+  }
+  function mapSupaRow(p) {
+    var rp = Math.max(0, parseInt(p.rp, 10) || 0);
+    var k = Math.max(0, parseInt(p.kills, 10) || 0);
+    var l = Math.max(0, parseInt(p.losses, 10) || 0);
+    var w = Math.max(0, parseInt(p.wins, 10) || 0);
+    var ks = Math.max(0, parseInt(p.keys, 10) || 0);
+    var nick = String(p.nickname || '플레이어');
+    return {
+      id: p.id, username: nick, display_name: nick,
+      rp: rp, wins: w, losses: l, kills: k, keys: ks,
+      kd: l > 0 ? k / l : k, online_wins: w,
+      rank: parseInt(p.rank, 10) || 0, is_me: !!p.is_me,
+      tier: tierOf(rp), role: null, updated_at: p.updated_at
+    };
+  }
+  function supaSoonHtml(title, desc) {
+    return '<div class="panel on-panel"><div class="sec-head"><span>' + esc(title) + '</span><em>COMING SOON</em></div>' +
+      '<div class="on-empty" style="line-height:1.8;text-align:left;padding:4px 10px">' + desc + '</div>' +
+      '<div class="on-foot-note">지금은 🏆 랭킹 탭에서 전 세계 순위를 확인하고, 닉네임을 정하면 매 경기 기록이 자동으로 올라갑니다.</div></div>';
   }
 
   /* ============================================================
@@ -185,6 +218,22 @@ window.RA = window.RA || {};
   function loadLeaderboard() {
     if (S.lbLoading) return;
     S.lbLoading = true; S.lbError = '';
+    if (SUPA) {
+      RA.Supa.leaderboard(S.sort).then(function (d) {
+        S.lbLoading = false;
+        if (d && d.ok) {
+          S.lb = {
+            ok: true, total: d.total || 0,
+            leaderboard: (d.leaderboard || []).map(mapSupaRow),
+            me: d.me ? mapSupaRow(d.me) : null
+          };
+        } else {
+          S.lbError = (d && d.error) || '랭킹을 불러오지 못했습니다';
+        }
+        renderBody();
+      });
+      return;
+    }
     api('GET', 'online/leaderboard?sort=' + encodeURIComponent(S.sort)).then(function (r) {
       S.lbLoading = false;
       if (r.ok && r.data && r.data.ok) S.lb = r.data;
@@ -254,7 +303,7 @@ window.RA = window.RA || {};
       list.forEach(function (p) { h += lbRowHtml(p); });
       h += '</div>';
     }
-    h += '<div class="on-foot-note">총 ' + fmt(lb.total || 0) + '명 참가 · 루트 최고관리자 계정 제외 · ' +
+    h += '<div class="on-foot-note">총 ' + fmt(lb.total || 0) + '명 참가 · ' + (SUPA ? '온라인 랭킹 · ' : '루트 최고관리자 계정 제외 · ') +
       '<button type="button" class="on-linkbtn" data-on-act="lb-refresh">🔄 새로고침</button></div>';
     h += '</div>';
     return h;
@@ -264,6 +313,7 @@ window.RA = window.RA || {};
      CHALLENGES
      ============================================================ */
   function loadChallenges() {
+    if (SUPA) { S.ch = { ok: true, open: [], mine: [], joined: [], done: [] }; S.chError = ''; return; }
     if (S.chLoading) return;
     S.chLoading = true; S.chError = '';
     api('GET', 'online/challenges').then(function (r) {
@@ -377,6 +427,9 @@ window.RA = window.RA || {};
   }
 
   function challengesHtml() {
+    if (SUPA) {
+      return supaSoonHtml('1대1 도전장', '⚔️ <b>1대1 도전장</b> — 같은 맵·규칙으로 기록 대결<br>비동기 도전장은 다음 업데이트에서 열려요. 지금은 🌐 전 세계 랭킹이 실시간으로 동작합니다.');
+    }
     if (!isLoggedIn()) {
       return guestPanelHtml('1대1 도전장', '도전장을 만들려면 로그인이 필요합니다. 같은 맵 · 같은 규칙으로 기록을 겨루고, 이기면 +1 🔑을 받습니다. Pickle의 \'같이 쓰기 초대\'로 친구도 같은 서버에 들어옵니다.');
     }
@@ -552,6 +605,9 @@ window.RA = window.RA || {};
   }
 
   function roomsHtml() {
+    if (SUPA) {
+      return supaSoonHtml('방 코드 대결', '🎮 <b>방 코드 대결</b> — 친구와 실시간 점수 경쟁<br>방 코드 실시간 대결은 다음 업데이트에서 열려요. 지금은 🌐 전 세계 랭킹이 실시간으로 동작합니다.');
+    }
     if (!isLoggedIn()) {
       return guestPanelHtml('방 코드 대결', '방을 만들거나 6자리 코드로 입장하려면 로그인이 필요합니다. 2~8명이 같은 맵에서 동시에 쏘고 실시간 점수가 공유됩니다. 우승자에게 +1 🔑.');
     }
@@ -1069,6 +1125,14 @@ window.RA = window.RA || {};
       el.classList.remove('hidden');
       el.innerHTML = '<div class="on-guest-in"><div class="on-guest-txt"><b>🌐 온라인 서버(Supabase) 연결 대기 중</b>' +
         '<span>연결되면 전 세계 랭킹 &amp; 멀티 대결이 열려요! 지금은 플레이 탭에서 3D 아레나 · 48종 무기 · 20개 맵을 바로 즐길 수 있어요.</span></div></div>';
+      return;
+    }
+    if (SUPA) {
+      if (isLoggedIn()) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+      el.classList.remove('hidden');
+      el.innerHTML = '<div class="on-guest-in"><div class="on-guest-txt"><b>🏆 닉네임만 정하면 전 세계 랭킹에 바로 올라가요</b>' +
+        '<span>가입·로그인 없이 바로 플레이! 닉네임을 정하면 매 경기 기록(RP · 승리 · 킬)이 온라인 랭킹에 자동 저장됩니다.</span></div>' +
+        '<button type="button" class="on-btn primary" data-on-act="login">닉네임 설정</button></div>';
       return;
     }
     if (isLoggedIn()) { el.classList.add('hidden'); el.innerHTML = ''; return; }

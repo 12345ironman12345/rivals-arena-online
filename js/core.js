@@ -250,6 +250,13 @@ window.RA = window.RA || {};
     }
   };
   Core.loadConfig = function () {
+    // Phase 2 — Supabase: global notice + shop price multiplier come from public.app_settings.
+    if (window.RA.Supa && RA.Supa.on) {
+      return RA.Supa.loadConfig().then(function (cfg) {
+        if (cfg) Core.applyConfig(cfg);
+        return Core.config;
+      }).catch(function () { return Core.config; });
+    }
     if (typeof fetch !== 'function' || (typeof window !== 'undefined' && window.__ONLINE_MODE__ === 'static')) return Promise.resolve(Core.config);
     return fetch('api/config', { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.ok) Core.applyConfig(d);
@@ -1604,6 +1611,13 @@ window.RA = window.RA || {};
     html += '<div class="modal-actions"><button class="mbtn" data-act="lobby">로비로</button><button class="mbtn primary" data-act="rematch">재대결</button></div>';
     openModal(html);
     RA.Sfx.play(win ? 'matchWin' : 'matchLose');
+    // Phase 2 — Supabase: push career stats to the global leaderboard (auto, no login).
+    if (window.RA.Supa && RA.Supa.on) {
+      try {
+        if (RA.Supa.hasNickname()) RA.Supa.syncFromSave(s);
+        else if (!window.__raNickNudge) { window.__raNickNudge = 1; toast('닉네임을 정하면 전 세계 랭킹에 기록이 올라가요 · 온라인 탭'); }
+      } catch (eSync) {}
+    }
   }
   Core.finishMatch = finishMatch;
 

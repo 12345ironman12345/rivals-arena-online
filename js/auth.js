@@ -157,6 +157,7 @@ window.RA = window.RA || {};
   Auth.isRoot = function () { return !!(S.admin && (S.admin.is_root || S.admin.role === 'admin')); };
   Auth.isLoggedIn = function () { return !!(S.admin || S.user); };
   Auth.statusLabel = function () {
+    if (window.RA.Supa && RA.Supa.on) return RA.Supa.getNickname() || '게스트';
     if (S.admin) return S.admin.role === 'subadmin' ? '⭐ 부관리자 ∞' : '👑 ADMIN ∞';
     if (S.user) return S.user.display_name || S.user.username || '로그인됨';
     return '게스트';
@@ -784,6 +785,13 @@ window.RA = window.RA || {};
   function renderAuthModal() {
     var card = $('authCard');
     if (!card) return;
+    // Phase 2 — Supabase online: nickname profile + admin settings modal.
+    if (window.RA.Supa && RA.Supa.on) {
+      RA.Supa.adminPw = null; RA.Supa.ui.players = null; RA.Supa.ui.settingsDraft = null;
+      RA.Supa.ui.view = 'player'; RA.Supa.ui.msg = ''; RA.Supa.ui.msgCls = '';
+      RA.Supa.renderModal(card);
+      return;
+    }
     var hasSession = !!(S.admin || S.user);
     var account = (S.view === 'account' && hasSession);
     var html = '<div class="ra-modal-head"><div><div class="rm-kicker">RIVALS ARENA · ACCOUNT</div><h2>' + (account ? '내 계정' : '계정') + '</h2></div>' +
@@ -1736,6 +1744,9 @@ window.RA = window.RA || {};
 
     refreshButtons();
     paintNetStatus();
+
+    // Phase 2 — Supabase online backend: boot the Supabase layer instead of the old Flask API.
+    if (window.RA.Supa && RA.Supa.on) { try { RA.Supa.boot(); } catch (eSupa) {} return; }
 
     // Probe backend (shows the offline badge truthfully) and restore normal user session.
     api('GET', 'load').then(function (r) {

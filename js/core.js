@@ -1,0 +1,3329 @@
+/* RIVALS ARENA — Core: state, progression, UI, round flow, physics & AI helpers */
+window.RA = window.RA || {};
+(function (RA) {
+  'use strict';
+  var G = null, r = null, lastTs = 0;
+  var $ = function (id) { return document.getElementById(id); };
+  var Core = RA.Core = {};
+  var SAVE_NUMS = ['wins', 'losses', 'kills', 'deaths', 'hs', 'streak', 'best_streak', 'rp', 'coins', 'train_best', 'matches', 'sens', 'sound', 'autofire', 'top_size', 'team_size', 'online_rewards_seen'];
+  var SAVE_STRS = ['diff', 'map', 'mode', 'last_weapon'];
+  // v4.4 — Pickle '같이 쓰기' shares localStorage between every participant's phone. Device-level UI
+  // state (sensitivity, sound, lobby selections, last weapon ...) must stay on THIS device only,
+  // so it lives in sessionStorage instead. Account data (wallet/loadout/skins...) stays in
+  // localStorage exactly as before, but the server profile is the authority while logged in.
+  // v4.5 — CRITICAL: in Pickle '같이 쓰기' ANY localStorage write makes the app reload every other
+  // participant's open page (they get kicked out of the room / match). While an account session
+  // is active (logged-in user or admin) the account data already lives on the server (api/sync /
+  // admin API), so every ra_* write goes to THIS device's sessionStorage instead and localStorage
+  // is never written at all (0 writes). Guests only (not logged in) keep localStorage.
+  var DEVICE_KEYS = ['sens', 'sound', 'autofire', 'top_size', 'team_size', 'diff', 'map', 'mode', 'last_weapon'];
+  var accountSessionLatch = false; // sticky for this page session once an account/admin session was active
+  function isAccountSession() {
+    var A = RA.Auth;
+    if (A) {
+      try {
+        if ((A.isAdmin && A.isAdmin()) || (A.isLoggedIn && A.isLoggedIn())) { accountSessionLatch = true; return true; }
+      } catch (e) {}
+    }
+    return accountSessionLatch;
+  }
+  Core.isAccountSession = isAccountSession;
+  function isDeviceKeyFull(key) {
+    var k = String(key == null ? '' : key);
+    if (k.indexOf('ra_') === 0) k = k.slice(3);
+    return DEVICE_KEYS.indexOf(k) >= 0;
+  }
+  function storeForKey(key) {
+    var isDevice = DEVICE_KEYS.indexOf(key) >= 0;
+    try { return (isDevice || isAccountSession()) ? window.sessionStorage : window.localStorage; } catch (e) { return null; }
+  }
+  Core.isDeviceKey = function (key) { return DEVICE_KEYS.indexOf(key) >= 0; };
+  // Direct storage helpers used everywhere instead of localStorage.setItem/removeItem/getItem.
+  // While logged in / admin: sessionStorage ONLY (never shared localStorage → 0 localStorage writes).
+  Core.storageSet = function (key, val) {
+    try {
+      var st = (isDeviceKeyFull(key) || isAccountSession()) ? window.sessionStorage : window.localStorage;
+      st.setItem(key, String(val));
+    } catch (e) {}
+  };
+  Core.storageRemove = function (key) {
+    try {
+      var st = (isDeviceKeyFull(key) || isAccountSession()) ? window.sessionStorage : window.localStorage;
+      st.removeItem(key);
+    } catch (e) {}
+  };
+  Core.storageGet = function (key) {
+    try {
+      if (isDeviceKeyFull(key) || isAccountSession()) return window.sessionStorage.getItem(key);
+      return window.localStorage.getItem(key);
+    } catch (e) { return null; }
+  };
+  var STARTER_PICKLES = 0, STARTER_KEYS = 5;
+  var SKIN_W = RA.WEAPON_ORDER.slice();
+
+  /* ---- v3.6 4-slot match loadout (1 주무기 · 2 보조무기 · 3 근접무기 · 4 유틸리티) ---- */
+  var SLOT_IDS = ['primary', 'secondary', 'melee', 'utility'];
+  function defaultLoadout() {
+    var d = RA.DEFAULT_LOADOUT || { primary: 'ar', secondary: 'pistol', melee: 'knife', utility: 'grenade' };
+    return { primary: d.primary, secondary: d.secondary, melee: d.melee, utility: d.utility };
+  }
+  function sanitizeLoadout(raw, unlockedFn) {
+    var out = defaultLoadout();
+    if (raw && typeof raw === 'object') {
+      SLOT_IDS.forEach(function (slot) {
+        var wid = raw[slot];
+        if (typeof wid !== 'string' || !RA.WEAPONS[wid] || RA.slotOf(wid) !== slot) return;
+        if (unlockedFn && !unlockedFn(wid)) return;
+        out[slot] = wid;
+      });
+    }
+    return out;
+  }
+
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function hexCol(hex) { return RA.Geo.colA(hex, 0); }
+  function shuffle(arr) { var a = arr.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+  /* ============================================================
+     SAVE / STORAGE (individual keys, written only on user action)
+     ============================================================ */
+  function loadSave() {
+    var s = {};
+    var defs = { wins: 0, losses: 0, kills: 0, deaths: 0, hs: 0, streak: 0, best_streak: 0, rp: 0, coins: 0, train_best: 0, matches: 0, sens: 1, sound: 1, autofire: 1, top_size: 1, team_size: 3, online_rewards_seen: 0, diff: 'normal', map: 'arena', mode: 'duel', last_weapon: 'ar' };
+    function get(k) { var st = storeForKey(k); try { return st ? st.getItem('ra_' + k) : null; } catch (e) { return null; } }
+    SAVE_NUMS.forEach(function (k) { var v = get(k); s[k] = v === null || v === '' || isNaN(parseFloat(v)) ? defs[k] : parseFloat(v); });
+    // one-time starter Pickles balance (200) — enough for ONE starter item. Granted once (ra_starter_granted);
+    // kept in memory until the first spend/earn persists ra_coins, so page load alone never writes storage.
+    s.starter_granted = get('starter_granted') === '1' ? 1 : 0;
+    if (!s.starter_granted) {
+      s.coins = (s.coins || 0) + STARTER_PICKLES;
+      s._starterPending = 1;
+    }
+    // keys balance + one-time 10 starter keys (ra_keys_starter_granted) — nothing written to storage on fresh load
+    var kv = get('keys');
+    s.keys = kv === null || kv === '' || isNaN(parseFloat(kv)) ? 0 : Math.max(0, parseInt(kv, 10) || 0);
+    s.keys_granted = get('keys_starter_granted') === '1' ? 1 : 0;
+    if (!s.keys_granted) { s.keys += STARTER_KEYS; s._keysPending = 1; }
+    // unlocked weapons (non-starter ids persisted as a JSON array under ra_unlocked_weapons)
+    s.unlocked = {};
+    try {
+      var ul = JSON.parse(get('unlocked_weapons') || '[]');
+      if (Array.isArray(ul)) ul.forEach(function (w) { if (RA.WEAPONS[w] && !(RA.isOpWeapon && RA.isOpWeapon(w))) s.unlocked[w] = 1; });
+    } catch (e2) {}
+    // 4-slot loadout (ra_loadout JSON: { primary, secondary, melee, utility })
+    // OP (admin-only) weapons are NEVER restored from localStorage: sanitized back to defaults on load.
+    var loRaw = null;
+    try { loRaw = JSON.parse(get('loadout') || 'null'); } catch (eLo) { loRaw = null; }
+    s.loadout = sanitizeLoadout(loRaw, function (wid) { return !(RA.isOpWeapon && RA.isOpWeapon(wid)) && (RA.STARTER_WEAPONS.indexOf(wid) >= 0 || !!s.unlocked[wid]); });
+    SAVE_STRS.forEach(function (k) { var v = get(k); s[k] = v === null || v === '' ? defs[k] : v; });
+    if (!RA.DIFFS[s.diff]) s.diff = 'normal';
+    if (!RA.MAPS[s.map] || s.map === 'training') s.map = 'arena';
+    if (!RA.MODES[s.mode]) s.mode = 'duel';
+    if (s.mode === 'one10') s.mode = 'duel'; // admin-only mode: never restored from storage
+    if (!RA.WEAPONS[s.last_weapon] || (RA.isOpWeapon && RA.isOpWeapon(s.last_weapon))) s.last_weapon = 'ar';
+    s.top_size = clamp(Math.round(s.top_size) || 1, 1, 5);
+    s.team_size = clamp(Math.round(s.team_size) || 3, 2, 5);
+    s.sens = clamp(s.sens || 1, 0.4, 2.4);
+    RA.SKINS.forEach(function (sk) {
+      var v = get('skin_own_' + sk.id);
+      s['skin_own_' + sk.id] = sk.id === 'classic' || v === '1' ? 1 : 0;
+    });
+    SKIN_W.forEach(function (wid) {
+      var v = get('skin_' + wid);
+      s['skin_' + wid] = (v && RA.SKIN_BY_ID[v] && s['skin_own_' + v]) ? v : 'classic';
+    });
+    // (v3.5) admin mode now lives ONLY in an in-memory server session (see js/auth.js)
+    // and is never restored from localStorage. Legacy ra_admin keys are wiped on boot.
+    // avatar customization: individual keys ra_av_head / ra_av_outfit / ra_av_face + ra_av_own_{kind}_{id}
+    ['head', 'outfit', 'face'].forEach(function (k) {
+      var list = RA.AVATAR[k + 's'], byId = RA.AVATAR[k + 's_BY_ID'];
+      list.forEach(function (it) {
+        var v = get('av_own_' + k + '_' + it.id);
+        s['av_own_' + k + '_' + it.id] = (it.price === 0 || v === '1') ? 1 : 0;
+      });
+      var cur = get('av_' + k);
+      s['av_' + k] = (cur && byId[cur] && s['av_own_' + k + '_' + cur]) ? cur : list[0].id;
+    });
+    return s;
+  }
+  Core.saveSet = function (key, val) {
+    G.save[key] = val;
+    var st = storeForKey(key);
+    try {
+      if (st) st.setItem('ra_' + key, String(val));
+      if (key === 'coins' && G.save._starterPending) {
+        Core.storageSet('ra_starter_granted', '1');
+        G.save.starter_granted = 1; delete G.save._starterPending;
+      }
+    } catch (e) {}
+    if (RA.Auth && RA.Auth.markDirty) RA.Auth.markDirty();
+  };
+  Core.isAdmin = function () { return !!(RA.Auth && RA.Auth.isAdmin && RA.Auth.isAdmin()); };
+  // v4.1 — in-game 👑 cheat access: manager-tab session OR a regular-login account
+  // whose server role is subadmin/admin. A plain 'user' account never qualifies.
+  Core.canCheat = function () { return !!(RA.Auth && RA.Auth.canCheat && RA.Auth.canCheat()); };
+
+  /* ============================================================
+     GLOBAL CONFIG — announcement banner + live shop pricing
+     ============================================================ */
+  function cloneConfig(cfg) {
+    var a = (cfg && cfg.announcement) || {};
+    var m = Number(cfg && cfg.price_multiplier);
+    if (!(m === m) || m < 0.1 || m > 5.0) m = 1;
+    return {
+      announcement: {
+        enabled: !!a.enabled,
+        text: typeof a.text === 'string' ? a.text : '',
+        updated_at: Math.max(0, parseInt(a.updated_at, 10) || 0)
+      },
+      price_multiplier: Math.round(m * 100) / 100
+    };
+  }
+  Core.config = cloneConfig({});
+  Core.priceMultiplier = function () { return cloneConfig(Core.config).price_multiplier; };
+  Core.priceOf = function (base) {
+    base = Math.max(0, Number(base) || 0);
+    if (base <= 0) return 0;
+    var m = Core.priceMultiplier();
+    if (m === 1) return Math.round(base);
+    return Math.max(1, Math.round(base * m));
+  };
+  Core.priceTag = function (base) {
+    var m = Core.priceMultiplier();
+    if (m === 1) return '';
+    if (m < 1) return Math.round((1 - m) * 100) + '% 할인';
+    return String(Math.round(m * 100) / 100) + '×';
+  };
+  Core.priceLabelHtml = function (base, adm) {
+    var m = Core.priceMultiplier();
+    var eff = Core.priceOf(base);
+    var tagCls = m < 1 ? 'sale' : 'up';
+    var out = '';
+    if (adm) {
+      if (m !== 1) out += '<span class="price-old">' + Math.max(0, Number(base) || 0) + '</span>';
+      out += '<span class="price-num">' + eff + '</span><em class="adm-free">∞</em>';
+      if (m !== 1) out += '<em class="price-tag ' + tagCls + '">' + Core.priceTag(base) + '</em>';
+      return out;
+    }
+    if (m !== 1) {
+      out += '<span class="price-old">' + Math.max(0, Number(base) || 0) + '</span><span class="price-num">' + eff + '</span><em class="price-tag ' + tagCls + '">' + Core.priceTag(base) + '</em>';
+      return out;
+    }
+    return '<span class="price-num">' + eff + '</span>';
+  };
+  function paintAnnouncement() {
+    var a = Core.config.announcement || {};
+    var txt = typeof a.text === 'string' ? a.text.trim() : '';
+    var show = !!(a.enabled && txt);
+    var nodes = document.querySelectorAll('[data-ann]');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (!show) { el.classList.add('hidden'); el.innerHTML = ''; continue; }
+      var key = 'ra_ann_dismiss_' + (a.updated_at || 0);
+      var dismissed = false;
+      try { dismissed = sessionStorage.getItem(key) === '1'; } catch (e) {}
+      if (dismissed) { el.classList.add('hidden'); continue; }
+      el.classList.remove('hidden');
+      el.innerHTML = '<span class="ann-tag">📢 전체 공지</span><span class="ann-text"></span><button type="button" class="ann-x" aria-label="공지 닫기">✕</button>';
+      var tx = el.querySelector('.ann-text');
+      if (tx) tx.textContent = txt;
+      var xb = el.querySelector('.ann-x');
+      if (xb) xb.addEventListener('click', (function (k) {
+        return function () {
+          try { sessionStorage.setItem(k, '1'); } catch (e) {}
+          paintAnnouncement();
+        };
+      })(key));
+    }
+  }
+  Core.paintAnnouncement = paintAnnouncement;
+  Core.applyConfig = function (cfg) {
+    Core.config = cloneConfig(cfg);
+    paintAnnouncement();
+    if (!G) return;
+    if (G.screen === 'lobby') {
+      if (G.tab === 'armory') renderArmory();
+      else if (G.tab === 'play') renderLobby();
+    }
+  };
+  Core.loadConfig = function () {
+    if (typeof fetch !== 'function' || (typeof window !== 'undefined' && window.__ONLINE_MODE__ === 'static')) return Promise.resolve(Core.config);
+    return fetch('api/config', { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok) Core.applyConfig(d);
+      return Core.config;
+    }).catch(function () { return Core.config; });
+  };
+
+  /* ============================================================
+     ADMIN COMBAT CHEATS — strictly OFF by default, admin session only,
+     explicitly toggled by the admin, always reset on logout / match start.
+     ============================================================ */
+  function freshCheats() { return { godMode: false, oneShot: false, infiniteAmmo: false, speed: 1, jump: 1 }; }
+  Core.adminCheats = freshCheats();
+  Core.resetAdminCheats = function () {
+    Core.adminCheats = freshCheats();
+    var dr = $('adminCheatDrawer');
+    if (dr) dr.classList.add('hidden');
+    syncAdminCheatUI();
+    if (Core.syncCursor) Core.syncCursor();
+  };
+  Core.cheatActive = function (key) {
+    if (!Core.canCheat()) return false;
+    return !!Core.adminCheats[key];
+  };
+  Core.cheatSpeed = function () {
+    if (!Core.canCheat()) return 1;
+    var v = Number(Core.adminCheats.speed);
+    if (!(v === v) || v < 1) return 1;
+    return v > 2.5 ? 2.5 : v;
+  };
+  Core.cheatJump = function () {
+    if (!Core.canCheat()) return 1;
+    var v = Number(Core.adminCheats.jump);
+    if (!(v === v) || v < 1) return 1;
+    return v > 2.2 ? 2.2 : v;
+  };
+  function syncAdminCheatUI() {
+    var btn = $('adminCheatBtn'), dr = $('adminCheatDrawer');
+    var allowed = Core.canCheat() && G && G.screen === 'game';
+    if (!allowed) {
+      if (dr) dr.classList.add('hidden');
+      if (btn) { btn.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); }
+      return;
+    }
+    var sv = Core.cheatSpeed(), jv = Core.cheatJump();
+    if (btn) {
+      btn.classList.remove('hidden');
+      var anyOn = !!(Core.adminCheats.godMode || Core.adminCheats.oneShot || Core.adminCheats.infiniteAmmo || sv > 1 || jv > 1);
+      btn.classList.toggle('has-on', anyOn);
+      btn.setAttribute('aria-expanded', dr && !dr.classList.contains('hidden') ? 'true' : 'false');
+    }
+    if (!dr) return;
+    var toggles = dr.querySelectorAll('[data-cheat-toggle]');
+    for (var i = 0; i < toggles.length; i++) {
+      var t = toggles[i], key = t.getAttribute('data-cheat-toggle');
+      var on = !!Core.adminCheats[key];
+      t.classList.toggle('on', on);
+      t.setAttribute('aria-pressed', on ? 'true' : 'false');
+      var lab = t.querySelector('i');
+      if (lab) lab.textContent = on ? 'ON' : 'OFF';
+    }
+    var sp = $('cheatSpeed'), spv = $('cheatSpeedVal'), jp = $('cheatJump'), jpv = $('cheatJumpVal');
+    if (sp && document.activeElement !== sp) sp.value = String(sv);
+    if (spv) spv.textContent = sv.toFixed(1) + '×';
+    if (jp && document.activeElement !== jp) jp.value = String(jv);
+    if (jpv) jpv.textContent = jv.toFixed(1) + '×';
+    var st = $('acdStatus');
+    if (st) {
+      var cnt = (Core.adminCheats.godMode ? 1 : 0) + (Core.adminCheats.oneShot ? 1 : 0) + (Core.adminCheats.infiniteAmmo ? 1 : 0) + (sv > 1 ? 1 : 0) + (jv > 1 ? 1 : 0);
+      st.textContent = cnt ? ('ON ' + cnt) : '모두 OFF';
+      st.classList.toggle('on', cnt > 0);
+    }
+  }
+  Core.syncAdminCheatUI = syncAdminCheatUI;
+  Core.openAdminCheatDrawer = function (open) {
+    var dr = $('adminCheatDrawer'), btn = $('adminCheatBtn');
+    if (!dr) return;
+    if (open && Core.canCheat() && RA.Auth && RA.Auth.refreshProfile) { try { RA.Auth.refreshProfile(); } catch (eRp) {} }
+    if (!open || !Core.canCheat() || !G || G.screen !== 'game') {
+      dr.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+      if (Core.syncCursor) Core.syncCursor();
+      return;
+    }
+    dr.classList.remove('hidden');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+    syncAdminCheatUI();
+    if (Core.syncCursor) Core.syncCursor();
+  };
+  Core.healPlayer = function () {
+    if (!Core.canCheat() || !G || !G.match || G.screen !== 'game') return false;
+    var p = G.ents && G.ents[0];
+    if (!p || !p.alive) return false;
+    p.hp = p.maxHp || 150;
+    toast('HP ' + p.hp + ' 회복');
+    return true;
+  };
+  Core.killAllEnemies = function () {
+    if (!Core.canCheat() || !G || !G.match || G.screen !== 'game' || G.state !== 'playing' || G.match.training) return 0;
+    var p = G.ents && G.ents[0];
+    if (!p) return 0;
+    var list = G.ents.slice(), killed = 0;
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (!e || e.isPlayer || e.team !== 1 || !e.alive) continue;
+      Core.damageEnt(e, Math.max(9999, (e.hp || e.maxHp || 150) + 1), p, false, p.weapon || 'ar', e.pos.x, (e.pos.y || 0) + 1.2, e.pos.z, false, false);
+      if (!e.alive) killed++;
+    }
+    if (killed) toast('적 ' + killed + '명 즉시 처치');
+    return killed;
+  };
+  // ---- PC (keyboard + mouse) fair-play input mode ----
+  // On PC, auto-aim / aim-assist / auto-fire are STRICTLY OFF. Touch devices keep
+  // the optional autofire toggle. Last input type wins (mouse/keyboard => PC mode).
+  Core.isPcInput = function () {
+    var b = document.body.classList;
+    return b.contains('pc-input') || !b.contains('touch');
+  };
+  Core.pcManualOnly = function () { return Core.isPcInput(); };
+  Core.isAutoFireAllowed = function () {
+    return !!(G && G.save && G.save.autofire) && !Core.isPcInput();
+  };
+  Core.authChanged = function () {
+    Core.sanitizeOpAccess();
+    paintWallets();
+    syncAdminCheatUI();
+    if (G.tab === 'armory') renderArmory();
+    else if (G.tab === 'quests') renderQuests();
+    else if (G.tab === 'online') { if (RA.Online && RA.Online.refresh) { try { RA.Online.refresh(); } catch (e) {} } }
+    else if (G.screen === 'lobby') renderLobby();
+    if (picker.open) renderPicker();
+    if (!$('modal').classList.contains('hidden') && $('modalCard').dataset.fromPause !== undefined) {
+      openSettings($('modalCard').dataset.fromPause === '1');
+    }
+    if (RA.Auth && RA.Auth.refreshButtons) RA.Auth.refreshButtons();
+  };
+  Core.avatar = function (kind) {
+    var list = RA.AVATAR[kind + 's'], byId = RA.AVATAR[kind + 's_BY_ID'];
+    return (byId && byId[G.save['av_' + kind]]) || list[0];
+  };
+  function walletText() { return Core.canCheat() ? '∞' : String(G.save.coins); }
+  function paintWallets() {
+    var t = walletText();
+    ['coinCount', 'coinCount2', 'coinCount3', 'coinCount4', 'coinCount5'].forEach(function (id) { var el = $(id); if (el) el.textContent = t; });
+    var kt = Core.canCheat() ? '∞' : String(G.save.keys);
+    ['keyCount', 'keyCount2', 'keyCount3', 'keyCount4', 'keyCount5'].forEach(function (id) { var el = $(id); if (el) el.textContent = kt; });
+    document.body.classList.toggle('is-admin', Core.isAdmin());
+    // v4.2 — ∞ wallet / free shop benefits also apply to logged-in subadmins (canCheat)
+    document.body.classList.toggle('is-cheat', Core.canCheat());
+    updateQuestBadge();
+  }
+  Core.paintWallets = paintWallets;
+
+  /* ============================================================
+     KEYS & UNLOCKABLE WEAPONS
+     ============================================================ */
+  Core.isWeaponUnlocked = function (wid) {
+    // OP weapons are NEVER unlocked by keys/server saves: usable only while Core.canCheat() is true.
+    if (RA.isOpWeapon && RA.isOpWeapon(wid)) return Core.canCheat();
+    if (RA.STARTER_WEAPONS.indexOf(wid) >= 0) return true;
+    return !!(G && G.save && G.save.unlocked && G.save.unlocked[wid]);
+  };
+  // v4.2 — drop every OP weapon from equipped loadout / unlocks / live match the moment the
+  // admin or subadmin role is gone (logout, account switch, demotion). Also drops the
+  // admin-only 1대10 mode back to 1대1 duel.
+  Core.sanitizeOpAccess = function () {
+    if (!G || !G.save) return false;
+    var allowed = Core.canCheat(), changed = false, dft = defaultLoadout();
+    SLOT_IDS.forEach(function (slot) {
+      var wid = G.save.loadout && G.save.loadout[slot];
+      if (wid && RA.isOpWeapon && RA.isOpWeapon(wid) && !allowed) { G.save.loadout[slot] = dft[slot]; changed = true; }
+    });
+    if (G.save.unlocked) {
+      Object.keys(G.save.unlocked).forEach(function (wid) {
+        if (RA.isOpWeapon && RA.isOpWeapon(wid)) { delete G.save.unlocked[wid]; changed = true; }
+      });
+    }
+    if (RA.isOpWeapon && RA.isOpWeapon(G.save.last_weapon) && !allowed) { G.save.last_weapon = 'ar'; changed = true; }
+    if (changed) {
+      try { Core.storageSet('ra_loadout', JSON.stringify(G.save.loadout)); } catch (e) {}
+      try { Core.storageSet('ra_unlocked_weapons', JSON.stringify(Object.keys(G.save.unlocked || {}))); } catch (e2) {}
+      try { storeForKey('last_weapon').setItem('ra_last_weapon', G.save.last_weapon); } catch (e3) {}
+      if (RA.Auth && RA.Auth.markDirty) RA.Auth.markDirty();
+      if (RA.FPS && RA.FPS.buildHotbar) { try { RA.FPS.buildHotbar(); } catch (e4) {} }
+    }
+    // live match: if the player is holding an OP weapon without permission, swap to the primary slot
+    if (!allowed && G.ents && G.ents[0] && RA.isOpWeapon && RA.isOpWeapon(G.ents[0].weapon)) {
+      var repl = (G.save.loadout && G.save.loadout.primary) || 'ar';
+      if (RA.isOpWeapon(repl)) repl = 'ar';
+      G.ents[0].weapon = repl;
+      if (RA.FPS && RA.FPS.updateHotbar) { try { RA.FPS.updateHotbar(); } catch (e5) {} }
+    }
+    // admin-only mode 1대10: hidden & reset to 1대1 duel when no admin session remains
+    if (!Core.isAdmin()) {
+      if (G.sel && G.sel.mode === 'one10') { G.sel.mode = 'duel'; try { storeForKey('mode').setItem('ra_mode', 'duel'); } catch (e6) {} changed = true; }
+      if (G.match && G.match.raid && G.screen === 'game') {
+        try { toLobby('play'); } catch (e7) {}
+      }
+    }
+    return changed;
+  };
+  /* ---- v3.6 4-slot loadout API ---- */
+  Core.SLOT_IDS = SLOT_IDS;
+  Core.defaultLoadout = defaultLoadout;
+  Core.sanitizeLoadout = sanitizeLoadout;
+  Core.slotMeta = function (slot) { return (RA.SLOT_BY_ID && RA.SLOT_BY_ID[slot]) || { id: slot, key: '', name: slot, en: '', icon: 'i-ar', def: 'ar' }; };
+  Core.loadout = function () { return (G && G.save && G.save.loadout) ? G.save.loadout : defaultLoadout(); };
+  Core.loadoutWeapons = function () {
+    var lo = Core.loadout();
+    return SLOT_IDS.map(function (slot) { return lo[slot]; });
+  };
+  Core.persistLoadout = function () {
+    try { Core.storageSet('ra_loadout', JSON.stringify(G.save.loadout)); } catch (e) {}
+    if (RA.Auth && RA.Auth.markDirty) RA.Auth.markDirty();
+  };
+  Core.setLoadout = function (raw, opts) {
+    if (!G || !G.save) return;
+    G.save.loadout = sanitizeLoadout(raw, Core.isWeaponUnlocked);
+    if (opts && opts.persist === false) return;
+    Core.persistLoadout();
+    if (RA.FPS && RA.FPS.buildHotbar) RA.FPS.buildHotbar();
+    if (G.tab === 'armory') renderArmory(); else if (G.screen === 'lobby') renderLobby();
+  };
+  Core.equipToSlot = function (wid, silent) {
+    if (!G || !G.save || !RA.WEAPONS[wid]) return false;
+    if (!Core.isWeaponUnlocked(wid)) { RA.Sfx.play('deny'); toast('열쇠로 먼저 해금해야 장착할 수 있습니다'); return false; }
+    var slot = RA.slotOf(wid);
+    var changed = G.save.loadout[slot] !== wid;
+    if (changed) { G.save.loadout[slot] = wid; Core.persistLoadout(); }
+    if (RA.FPS && RA.FPS.buildHotbar) RA.FPS.buildHotbar();
+    if (G.tab === 'armory') renderArmory(); else if (G.screen === 'lobby') renderLobby();
+    if (!silent) {
+      if (changed) { RA.Sfx.play('equip'); toast(Core.slotMeta(slot).name + ' 장착 · ' + RA.WEAPONS[wid].name); }
+      else RA.Sfx.play('ui');
+    }
+    return true;
+  };
+  Core.persistKeys = function () {
+    try {
+      Core.storageSet('ra_keys', String(G.save.keys));
+      if (G.save._keysPending) { Core.storageSet('ra_keys_starter_granted', '1'); G.save.keys_granted = 1; delete G.save._keysPending; }
+    } catch (e) {}
+    if (RA.Auth && RA.Auth.markDirty) RA.Auth.markDirty();
+  };
+  Core.addKeys = function (n) {
+    G.save.keys = Math.max(0, (G.save.keys || 0) + n);
+    Core.persistKeys();
+    paintWallets();
+  };
+  Core.unlockWeapon = function (wid) {
+    var w = RA.WEAPONS[wid]; if (!w) return false;
+    if (RA.isOpWeapon && RA.isOpWeapon(wid)) return false; // OP weapons cannot be bought/unlocked
+    if (Core.isWeaponUnlocked(wid)) return true;
+    var cost = Core.priceOf(w.keyCost || 0);
+    if (!Core.canCheat()) {
+      if ((G.save.keys || 0) < cost) { RA.Sfx.play('deny'); toast('열쇠가 부족합니다 · ' + (cost - (G.save.keys || 0)) + '개 더 필요'); return false; }
+      G.save.keys -= cost;
+    }
+    G.save.unlocked[wid] = 1;
+    Core.persistKeys();
+    try { Core.storageSet('ra_unlocked_weapons', JSON.stringify(Object.keys(G.save.unlocked))); } catch (e) {}
+    if (RA.Auth && RA.Auth.markDirty) RA.Auth.markDirty();
+    if (RA.FPS && RA.FPS.buildHotbar) RA.FPS.buildHotbar();
+    paintWallets();
+    RA.Sfx.play('unlock');
+    toast('🔑 ' + w.name + ' 해금 완료!' + (Core.canCheat() ? ' (관리자 ∞ 해금)' : ''));
+    return true;
+  };
+
+  /* ============================================================
+     v4.0 — MATCH-START 4-SLOT LOADOUT PICKER ("판마다 고르기")
+     Opens before every match (1v1 · 3v3 · top-down · online · training).
+     Pre-filled with ra_loadout so jumping straight in takes one tap.
+     ============================================================ */
+  var picker = { open: false, slot: 'primary', draft: null, ctx: null, opOnly: false };
+  function pickerUnlocked(wid) { return Core.isWeaponUnlocked(wid) || (Core.canCheat() && !(RA.isOpWeapon && RA.isOpWeapon(wid))); }
+  function rateText(w) {
+    if (!w.interval || !isFinite(w.interval) || w.interval <= 0) return '∞';
+    var v = 1 / w.interval;
+    return v >= 10 ? Math.round(v) + '/s' : v.toFixed(1) + '/s';
+  }
+  function pickerStatChips(w) {
+    var dmg = String(w.dmg) + ((w.pellets || 1) > 1 ? '×' + w.pellets : '');
+    var thirdLbl, thirdVal;
+    if (w.melee) { thirdLbl = '사거리'; thirdVal = Number(w.range || 0).toFixed(1) + 'm'; }
+    else if (w.grenade) { thirdLbl = '범위'; thirdVal = w.annihilator ? '전체' : Number(w.radius || 0).toFixed(1) + 'm'; }
+    else { thirdLbl = '탄창'; thirdVal = w.mag === Infinity ? '∞' : String(w.mag); }
+    return '<span class="mlp-w-stats">' +
+      '<span><i>데미지</i><b>' + dmg + '</b></span>' +
+      '<span><i>연사</i><b>' + rateText(w) + '</b></span>' +
+      '<span><i>' + thirdLbl + '</i><b>' + thirdVal + '</b></span>' +
+    '</span>';
+  }
+  function pickerMetaText() {
+    var sel = G.sel;
+    var oc = (RA.Online && RA.Online.pendingMatch) ? RA.Online.pendingMatch : null;
+    var mapId = sel.mode === 'train' ? 'training' : sel.map;
+    var mapName = (RA.MAPS[mapId] && RA.MAPS[mapId].name) || '아레나';
+    if (sel.mode === 'train') return '사격 훈련장 · 60초 에임 트레이닝';
+    if (oc) {
+      var om = oc.mode === '3v3' ? '3대3' : '1대1';
+      if (oc.kind === 'room') return '온라인 방 ' + (oc.code || '') + ' · ' + om + ' · ' + mapName;
+      return '온라인 1대1 도전장 · ' + (oc.targetKills ? oc.targetKills + '킬 목표 · ' : '') + mapName;
+    }
+    var modeName = '전투';
+    if (sel.mode === 'duel') modeName = '1대1 듀얼';
+    else if (sel.mode === 'team') modeName = Core.teamLabel(sel.teamSize || 3) + ' 팀전';
+    else if (sel.mode === 'ffa') modeName = '개인전 FFA · 나 vs AI 5명';
+    else if (sel.mode === 'boss') modeName = '메가 보스전 · 1대1 레이드';
+    else if (sel.mode === 'one10') modeName = '👑 1대10 무쌍';
+    else if (sel.mode === 'top') modeName = '탑뷰 아레나 · ' + Core.teamLabel(sel.topSize || 1);
+    return modeName + ' · ' + mapName + ' · ' + ((RA.DIFFS[sel.diff] && RA.DIFFS[sel.diff].name) || '보통');
+  }
+  Core.teamLabel = function (n) { n = clamp(Math.round(n) || 1, 1, 10); return n + '대' + n; };
+  function renderPicker() {
+    if (!picker.open || !picker.draft) return;
+    var slotsEl = $('mlpSlots'), poolEl = $('mlpPool');
+    if (!slotsEl || !poolEl) return;
+    var draft = picker.draft;
+    var meta0 = $('mlpMeta');
+    if (meta0) meta0.textContent = pickerMetaText();
+    var sh = '';
+    SLOT_IDS.forEach(function (slot) {
+      var sm = Core.slotMeta(slot), wid = draft[slot], w = RA.WEAPONS[wid];
+      sh += '<button type="button" class="mlp-slot' + (picker.slot === slot ? ' active' : '') + '" role="tab" aria-selected="' + (picker.slot === slot) + '" data-slot="' + slot + '">' +
+        '<span class="mlp-slot-k">' + (sm.key || '') + '</span>' +
+        '<span class="mlp-slot-name">' + (sm.name || slot) + '</span>' +
+        '<span class="mlp-slot-weap"><svg class="ic"><use href="#i-' + ((w && w.icon) || sm.icon || 'ar') + '"></use></svg><b>' + ((w && w.name) || '-') + '</b></span>' +
+      '</button>';
+    });
+    slotsEl.innerHTML = sh;
+    var cur = picker.slot;
+    var smCur = Core.slotMeta(cur);
+    var pt = $('mlpPoolTitle');
+    var canOp = Core.canCheat();
+    var weapons = RA.weaponsInSlot ? RA.weaponsInSlot(cur) : RA.WEAPON_ORDER.filter(function (wid) { return RA.slotOf(wid) === cur; });
+    if (!canOp) weapons = weapons.filter(function (wid) { return !(RA.isOpWeapon && RA.isOpWeapon(wid)); });
+    var opFilterBtn = $('mlpOpFilter');
+    if (opFilterBtn) {
+      opFilterBtn.classList.toggle('hidden', !canOp);
+      opFilterBtn.classList.toggle('active', !!(canOp && picker.opOnly));
+      opFilterBtn.setAttribute('aria-pressed', (canOp && picker.opOnly) ? 'true' : 'false');
+    }
+    var totalWeapons = weapons.length;
+    if (canOp && picker.opOnly) weapons = weapons.filter(function (wid) { return RA.isOpWeapon(wid); });
+    var unlockedN = 0, lockedN = 0;
+    var ph = '';
+    weapons.forEach(function (wid) {
+      var w = RA.WEAPONS[wid]; if (!w) return;
+      var unlocked = pickerUnlocked(wid);
+      var sel = draft[cur] === wid;
+      var isOp = !!(RA.isOpWeapon && RA.isOpWeapon(wid));
+      if (unlocked) unlockedN++; else lockedN++;
+      var cost = Core.priceOf(w.keyCost || 0);
+      var lockHtml = unlocked ? '' : ('<span class="mlp-w-lock" aria-label="잠김 · 열쇠 ' + cost + '개"><svg class="ic"><use href="#i-lock"></use></svg><svg class="ic key"><use href="#i-key"></use></svg><b>' + cost + '</b></span>');
+      var admHtml = isOp ? '<span class="mlp-w-op">👑 전용</span>' : ((Core.canCheat() && !Core.isWeaponUnlocked(wid)) ? '<span class="mlp-w-adm">ADMIN ∞</span>' : '');
+      ph += '<button type="button" class="mlp-w' + (sel ? ' selected' : '') + (unlocked ? '' : ' locked') + (isOp ? ' op-weapon' : '') + '" data-w="' + wid + '" aria-pressed="' + sel + '"' + (unlocked ? '' : ' aria-disabled="true"') + '>' +
+        lockHtml + admHtml +
+        '<span class="mlp-w-ic"><svg class="ic"><use href="#i-' + w.icon + '"></use></svg></span>' +
+        '<span class="mlp-w-name">' + w.name + '</span>' +
+        pickerStatChips(w) +
+      '</button>';
+    });
+    poolEl.innerHTML = ph;
+    if (pt) pt.textContent = (smCur.key ? smCur.key + ' ' : '') + (smCur.name || cur) + ' · ' + totalWeapons + '종';
+    var note = $('mlpPoolNote');
+    if (note) {
+      if (canOp) note.textContent = '관리자 모드 · 일반 ' + (RA.WEAPON_ORDER ? RA.WEAPON_ORDER.length : 48) + '종 + 👑 전용 ' + (RA.OP_WEAPON_ORDER ? RA.OP_WEAPON_ORDER.length : 9) + '종 선택 가능 (∞)';
+      else if (lockedN > 0) note.textContent = '해금 ' + unlockedN + '종 · 잠긴 무기 ' + lockedN + '종은 열쇠로 해금';
+      else note.textContent = '보유 무기 ' + unlockedN + '종 모두 선택 가능';
+    }
+  }
+  Core.openMatchLoadout = function (opts) {
+    opts = opts || {};
+    if (!G || !G.save) return;
+    Core.sanitizeOpAccess();
+    var base = defaultLoadout();
+    SLOT_IDS.forEach(function (slot) {
+      var wid = G.save.loadout && G.save.loadout[slot];
+      if (wid && RA.WEAPONS[wid] && RA.slotOf(wid) === slot && pickerUnlocked(wid)) base[slot] = wid;
+    });
+    picker.open = true; picker.slot = 'primary'; picker.draft = base; picker.ctx = { opts: opts }; picker.opOnly = false;
+    renderPicker();
+    var m = $('matchLoadoutModal'); if (m) m.classList.remove('hidden');
+    document.body.classList.add('mlp-open');
+    if (Core.syncCursor) Core.syncCursor();
+    RA.Sfx.play('equip');
+  };
+  function closePickerUI() {
+    picker.open = false; picker.ctx = null;
+    var m = $('matchLoadoutModal'); if (m) m.classList.add('hidden');
+    document.body.classList.remove('mlp-open');
+    if (Core.syncCursor) Core.syncCursor();
+  }
+  Core.cancelMatchLoadout = function () {
+    if (!picker.open) return;
+    var ctx = picker.ctx;
+    closePickerUI();
+    RA.Sfx.play('ui');
+    if (ctx && ctx.opts && typeof ctx.opts.onCancel === 'function') { ctx.opts.onCancel(); return; }
+    if (RA.Online && RA.Online.pendingMatch && RA.Online.cancelPendingMatch) { RA.Online.cancelPendingMatch(); return; }
+    if (G.screen !== 'lobby') { toLobby(G.tab === 'online' ? 'online' : 'play'); }
+    else { renderLobby(); }
+  };
+  Core.confirmMatchLoadout = function () {
+    if (!picker.open || !picker.draft) return;
+    var draft = picker.draft;
+    // Admin mode unlocks every standard weapon (∞): persist the unlock silently before equipping.
+    // OP weapons are NEVER written to G.save.unlocked — they unlock live from Core.canCheat() only.
+    if (Core.canCheat()) {
+      var changedUnlock = false;
+      SLOT_IDS.forEach(function (slot) {
+        var wid = draft[slot];
+        if (wid && RA.WEAPONS[wid] && !(RA.isOpWeapon && RA.isOpWeapon(wid)) && !Core.isWeaponUnlocked(wid)) { G.save.unlocked[wid] = 1; changedUnlock = true; }
+      });
+      if (changedUnlock) {
+        try { Core.storageSet('ra_unlocked_weapons', JSON.stringify(Object.keys(G.save.unlocked))); } catch (e) {}
+        if (RA.Auth && RA.Auth.markDirty) RA.Auth.markDirty();
+      }
+    }
+    // Persist the chosen 4-slot loadout (ra_loadout + account sync) — next match defaults to it,
+    // but the picker still pops up every single match ("판마다 고르기").
+    Core.setLoadout(draft, { persist: true });
+    var ctx = picker.ctx;
+    closePickerUI();
+    RA.Sfx.play('go');
+    if (ctx && ctx.opts && typeof ctx.opts.onConfirm === 'function') { ctx.opts.onConfirm(); return; }
+    Core.startMatch({ fromPicker: true });
+  };
+  Core.pickerState = function () {
+    return { open: picker.open, slot: picker.slot, draft: picker.draft ? JSON.parse(JSON.stringify(picker.draft)) : null };
+  };
+
+  /* ============================================================
+     QUESTS (daily + milestones, persisted under ra_quests)
+     ============================================================ */
+  var QUESTS_DAILY = [
+    { id: 'd_kill5', icon: 'i-target', color: 'red', title: '적 5명 처치', goal: 5, pickles: 0, keys: 1, event: 'kill' },
+    { id: 'd_hs3', icon: 'i-bolt', color: 'blue', title: '헤드샷 3회', goal: 3, pickles: 0, keys: 1, event: 'headshot' },
+    { id: 'd_backstab', icon: 'i-knife', color: 'purple', title: '칼찌(뒤치기) 1회', goal: 1, pickles: 0, keys: 1, event: 'backstab' },
+    { id: 'd_win', icon: 'i-crown', color: '', title: '1대1 또는 3대3 1승', goal: 1, pickles: 0, keys: 1, event: 'win' },
+    { id: 'd_pad5', icon: 'i-bolt', color: 'green', title: '점프패드 5회 사용', goal: 5, pickles: 0, keys: 1, event: 'pad' },
+    { id: 'd_weap3', icon: 'i-store', color: 'blue', title: '무기 3종 이상 사용하기', goal: 3, pickles: 0, keys: 1, event: 'weapon' }
+  ];
+  var QUESTS_MILES = [
+    { id: 'm_train15', icon: 'm-train', color: 'green', title: '사격 훈련장 15점 달성', goal: 15, pickles: 0, keys: 2, event: 'train' },
+    { id: 'm_maps4', icon: 'i-home', color: 'blue', title: '서로 다른 맵 4곳 플레이', goal: 4, pickles: 0, keys: 2, event: 'map' },
+    { id: 'm_kill25', icon: 'i-target', color: 'red', title: '적 25명 처치', goal: 25, pickles: 0, keys: 2, event: 'kill' },
+    { id: 'm_buy1', icon: 'i-store', color: '', title: '스킨 또는 아바타 1개 구매', goal: 1, pickles: 0, keys: 2, event: 'purchase' }
+  ];
+  function todayStr() { var d = new Date(); function p2(n) { return n < 10 ? '0' + n : '' + n; } return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  function blankQuests() {
+    var q = { date: todayStr(), daily: {}, miles: {}, maps: [], weapons: [], rangeKeyDate: '' };
+    QUESTS_DAILY.forEach(function (d) { q.daily[d.id] = { p: 0, claimed: 0 }; });
+    QUESTS_MILES.forEach(function (d) { q.miles[d.id] = { p: 0, claimed: 0 }; });
+    return q;
+  }
+  function loadQuests() {
+    var q = null;
+    try { q = JSON.parse(Core.storageGet('ra_quests') || 'null'); } catch (e) { q = null; }
+    if (!q || typeof q !== 'object') q = blankQuests();
+    if (!q.daily) q.daily = {}; if (!q.miles) q.miles = {};
+    if (!Array.isArray(q.maps)) q.maps = []; if (!Array.isArray(q.weapons)) q.weapons = [];
+    QUESTS_DAILY.forEach(function (d) { if (!q.daily[d.id]) q.daily[d.id] = { p: 0, claimed: 0 }; });
+    QUESTS_MILES.forEach(function (d) { if (!q.miles[d.id]) q.miles[d.id] = { p: 0, claimed: 0 }; });
+    if (q.date !== todayStr()) { // daily reset on local calendar day change (saved only on next progress/claim)
+      q.date = todayStr();
+      QUESTS_DAILY.forEach(function (d) { q.daily[d.id] = { p: 0, claimed: 0 }; });
+      q.weapons = [];
+    }
+    return q;
+  }
+  function saveQuests() {
+    try { Core.storageSet('ra_quests', JSON.stringify(G.quests)); } catch (e) {}
+    if (RA.Auth && RA.Auth.markDirty) RA.Auth.markDirty();
+  }
+  function questDef(id) {
+    for (var i = 0; i < QUESTS_DAILY.length; i++) if (QUESTS_DAILY[i].id === id) return { def: QUESTS_DAILY[i], st: G.quests.daily[id], kind: 'daily' };
+    for (var j = 0; j < QUESTS_MILES.length; j++) if (QUESTS_MILES[j].id === id) return { def: QUESTS_MILES[j], st: G.quests.miles[id], kind: 'miles' };
+    return null;
+  }
+  function bumpQuest(id, val, mode) {
+    var qd = questDef(id); if (!qd || !qd.st) return false;
+    var goal = qd.def.goal, p0 = qd.st.p || 0, p1;
+    if (mode === 'max') p1 = Math.max(p0, Math.min(goal, val));
+    else p1 = Math.min(goal, p0 + val);
+    if (p1 === p0) return false;
+    qd.st.p = p1;
+    if (p0 < goal && p1 >= goal) RA.Sfx.play('quest', 0.8);
+    return true;
+  }
+  Core.questEvent = function (type, val) {
+    if (!G || !G.quests) return;
+    var q = G.quests, changed = false;
+    if (type === 'kill') { changed = bumpQuest('d_kill5', val || 1) || changed; changed = bumpQuest('m_kill25', val || 1) || changed; }
+    else if (type === 'headshot') changed = bumpQuest('d_hs3', val || 1) || changed;
+    else if (type === 'backstab') changed = bumpQuest('d_backstab', 1, 'max') || changed;
+    else if (type === 'win') changed = bumpQuest('d_win', 1, 'max') || changed;
+    else if (type === 'pad') changed = bumpQuest('d_pad5', val || 1) || changed;
+    else if (type === 'weapon' && val) {
+      if (q.weapons.indexOf(val) < 0) { q.weapons.push(val); changed = true; bumpQuest('d_weap3', q.weapons.length, 'max'); }
+    }
+    else if (type === 'map' && val) {
+      if (q.maps.indexOf(val) < 0) { q.maps.push(val); changed = true; bumpQuest('m_maps4', q.maps.length, 'max'); }
+    }
+    else if (type === 'train') changed = bumpQuest('m_train15', val || 0, 'max') || changed;
+    else if (type === 'purchase') changed = bumpQuest('m_buy1', 1, 'max') || changed;
+    if (changed) { saveQuests(); refreshQuestUI(); }
+  };
+  Core.questReadyCount = function () {
+    if (!G || !G.quests) return 0;
+    var n = 0;
+    QUESTS_DAILY.forEach(function (d) { var st = G.quests.daily[d.id]; if (st && !st.claimed && st.p >= d.goal) n++; });
+    QUESTS_MILES.forEach(function (d) { var st = G.quests.miles[d.id]; if (st && !st.claimed && st.p >= d.goal) n++; });
+    return n;
+  };
+  Core.claimQuest = function (id) {
+    var qd = questDef(id); if (!qd || !qd.st) return false;
+    var d = qd.def, st = qd.st;
+    if (st.claimed) return false;
+    if ((st.p || 0) < d.goal) { RA.Sfx.play('deny'); return false; }
+    st.claimed = 1;
+    // v3.5 economy: quests reward Keys ONLY — never free Pickles.
+    Core.addKeys(d.keys || 0);
+    saveQuests();
+    RA.Sfx.play('reward');
+    toast('퀘스트 보상 수령! +' + (d.keys || 0) + ' 🔑');
+    refreshQuestUI();
+    return true;
+  };
+  function updateQuestBadge() {
+    if (!G || !G.quests) return;
+    var el = $('questBadge'); if (!el) return;
+    var n = Core.questReadyCount();
+    el.textContent = n > 99 ? '99+' : String(n);
+    el.classList.toggle('hidden', n <= 0);
+  }
+  function refreshQuestUI() {
+    updateQuestBadge();
+    if (G && G.tab === 'quests') renderQuests();
+  }
+  function renderQuests() {
+    if (!G || !G.quests) return;
+    paintWallets();
+    var dailyEl = $('questDaily'), milesEl = $('questMiles');
+    if (!dailyEl || !milesEl) return;
+    function cardHtml(d, st) {
+      var done = (st.p || 0) >= d.goal, claimed = !!st.claimed;
+      var pct = clamp((st.p || 0) / d.goal * 100, 0, 100).toFixed(0);
+      var cls = 'quest-card' + (claimed ? ' claimed' : (done ? ' ready' : ''));
+      var iconCls = 'qc-icon' + (d.color ? ' ' + d.color : '');
+      var btn = claimed ? '<div class="qc-claim"><b>완료!</b></div>'
+        : (done ? '<div class="qc-claim" data-claim="' + d.id + '"><b>보상 받기</b></div>'
+          : '<div class="qc-claim"><b>' + Math.min(st.p || 0, d.goal) + ' / ' + d.goal + '</b></div>');
+      return '<div class="' + cls + '" data-qid="' + d.id + '">' +
+        '<div class="' + iconCls + '"><svg class="ic"><use href="#' + d.icon + '"></use></svg></div>' +
+        '<div class="qc-main"><div class="qc-title"><b>' + d.title + '</b><span class="qc-prog-txt">' + Math.min(st.p || 0, d.goal) + ' / ' + d.goal + '</span></div>' +
+        '<div class="qc-bar"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="qc-rewards"><span class="qc-rw key"><svg class="ic"><use href="#i-key"></use></svg>+' + (d.keys || 0) + ' 🔑</span></div></div>' + btn + '</div>';
+    }
+    var h = '', dailyDone = 0;
+    QUESTS_DAILY.forEach(function (d) { var st = G.quests.daily[d.id]; if (st.claimed) dailyDone++; h += cardHtml(d, st); });
+    dailyEl.innerHTML = h;
+    h = '';
+    QUESTS_MILES.forEach(function (d) { h += cardHtml(d, G.quests.miles[d.id]); });
+    milesEl.innerHTML = h;
+    var dde = $('questDailyDone'); if (dde) dde.textContent = dailyDone + ' / ' + QUESTS_DAILY.length;
+    var qrc = $('questReadyCount'); if (qrc) qrc.textContent = String(Core.questReadyCount());
+    var qdr = $('questDailyReset'); if (qdr) qdr.textContent = 'DAILY · ' + G.quests.date + ' · 00:00 RESET';
+  }
+  Core.renderQuests = renderQuests;
+
+  /* ============================================================
+     PHYSICS / RAYCAST / NAV HELPERS
+     ============================================================ */
+  function circleRect(cx, cz, radius, b) {
+    var nx = clamp(cx, b.x - b.w / 2, b.x + b.w / 2), nz = clamp(cz, b.z - b.d / 2, b.z + b.d / 2);
+    var dx = cx - nx, dz = cz - nz;
+    return dx * dx + dz * dz < radius * radius;
+  }
+  Core.moveXZ = function (map, pos, dx, dz, radius, height, feetY, stepH) {
+    var boxes = map.boxes, i, b;
+    if (dx) {
+      pos.x += dx;
+      for (i = 0; i < boxes.length; i++) {
+        b = boxes[i];
+        if (b.y + b.h > feetY + stepH && b.y < feetY + height && circleRect(pos.x, pos.z, radius, b)) { pos.x -= dx; break; }
+      }
+    }
+    if (dz) {
+      pos.z += dz;
+      for (i = 0; i < boxes.length; i++) {
+        b = boxes[i];
+        if (b.y + b.h > feetY + stepH && b.y < feetY + height && circleRect(pos.x, pos.z, radius, b)) { pos.z -= dz; break; }
+      }
+    }
+  };
+  Core.supportAt = function (map, x, z, maxY) {
+    var boxes = map.boxes, best = 0, i, b, top;
+    for (i = 0; i < boxes.length; i++) {
+      b = boxes[i]; top = b.y + b.h;
+      if (top <= best || top > maxY) continue;
+      if (Math.abs(x - b.x) <= b.w / 2 + 0.26 && Math.abs(z - b.z) <= b.d / 2 + 0.26) best = top;
+    }
+    return best;
+  };
+  function rayAABB(ox, oy, oz, dx, dy, dz, x0, y0, z0, x1, y1, z1) {
+    var tmin = 0.0001, tmax = 1e9, t1, t2, tt;
+    if (Math.abs(dx) < 1e-8) { if (ox < x0 || ox > x1) return -1; }
+    else { t1 = (x0 - ox) / dx; t2 = (x1 - ox) / dx; if (t1 > t2) { tt = t1; t1 = t2; t2 = tt; } tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); if (tmin > tmax) return -1; }
+    if (Math.abs(dy) < 1e-8) { if (oy < y0 || oy > y1) return -1; }
+    else { t1 = (y0 - oy) / dy; t2 = (y1 - oy) / dy; if (t1 > t2) { tt = t1; t1 = t2; t2 = tt; } tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); if (tmin > tmax) return -1; }
+    if (Math.abs(dz) < 1e-8) { if (oz < z0 || oz > z1) return -1; }
+    else { t1 = (z0 - oz) / dz; t2 = (z1 - oz) / dz; if (t1 > t2) { tt = t1; t1 = t2; t2 = tt; } tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); if (tmin > tmax) return -1; }
+    return tmin > 0.0001 ? tmin : -1;
+  }
+  Core.raycastWorld = function (map, ox, oy, oz, dx, dy, dz, maxT) {
+    var boxes = map.boxes, best = maxT, hit = null, i, b, t;
+    for (i = 0; i < boxes.length; i++) {
+      b = boxes[i];
+      t = rayAABB(ox, oy, oz, dx, dy, dz, b.x - b.w / 2, b.y, b.z - b.d / 2, b.x + b.w / 2, b.y + b.h, b.z + b.d / 2);
+      if (t > 0 && t < best) { best = t; hit = { t: t, box: b }; }
+    }
+    return hit;
+  };
+  Core.hasLOS = function (map, ax, ay, az, bx, by, bz) {
+    var dx = bx - ax, dy = by - ay, dz = bz - az;
+    var d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d < 0.05) return true;
+    return !Core.raycastWorld(map, ax, ay, az, dx / d, dy / d, dz / d, d - 0.15);
+  };
+  Core.rayEnt = function (e, ox, oy, oz, dx, dy, dz) {
+    var px = e.pos.x, py = e.pos.y, pz = e.pos.z;
+    var S = e.boss ? 2.4 : 1; // v5.0 — MEGA BOSS hitbox scaled to its 2.4x model
+    var tb = rayAABB(ox, oy, oz, dx, dy, dz, px - 0.42 * S, py, pz - 0.42 * S, px + 0.42 * S, py + 1.46 * S, pz + 0.42 * S);
+    var th = rayAABB(ox, oy, oz, dx, dy, dz, px - 0.25 * S, py + 1.46 * S, pz - 0.25 * S, px + 0.25 * S, py + 1.92 * S, pz + 0.25 * S);
+    var best = -1, head = false;
+    if (th > 0) { best = th; head = true; }
+    if (tb > 0 && (best < 0 || tb < best)) { best = tb; head = false; }
+    return best > 0 ? { t: best, head: head } : null;
+  };
+  Core.rayTarget = function (tg, ox, oy, oz, dx, dy, dz) {
+    var tb = rayAABB(ox, oy, oz, dx, dy, dz, tg.x - 0.42, 0, tg.z - 0.42, tg.x + 0.42, 1.46, tg.z + 0.42);
+    var th = rayAABB(ox, oy, oz, dx, dy, dz, tg.x - 0.25, 1.46, tg.z - 0.25, tg.x + 0.25, 1.92, tg.z + 0.25);
+    var best = -1, head = false;
+    if (th > 0) { best = th; head = true; }
+    if (tb > 0 && (best < 0 || tb < best)) { best = tb; head = false; }
+    return best > 0 ? { t: best, head: head } : null;
+  };
+  Core.pointSolid = function (map, x, y, z, r) {
+    var boxes = map.boxes, i, b;
+    for (i = 0; i < boxes.length; i++) {
+      b = boxes[i];
+      if (b.h <= 0.25) continue;
+      if (x > b.x - b.w / 2 - r && x < b.x + b.w / 2 + r && z > b.z - b.d / 2 - r && z < b.z + b.d / 2 + r && y - r < b.y + b.h && y + r > b.y) return true;
+    }
+    return false;
+  };
+
+  // ---- navigation grid & A* ----
+  function buildNav(map) {
+    if (map._nav) return map._nav;
+    var half = Math.min(map.half, 24);
+    var N = Math.floor(half * 2);
+    var grid = new Uint8Array(N * N);
+    var boxes = map.boxes;
+    for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
+      var x = -half + i + 0.5, z = -half + j + 0.5;
+      var blocked = Math.abs(x) > half - 1.5 || Math.abs(z) > half - 1.5;
+      if (!blocked) {
+        for (var k = 0; k < boxes.length; k++) {
+          var b = boxes[k];
+          if (b.h <= 0.25) continue;
+          if (b.y + b.h > 0.56 && b.y < 1.3 && Math.abs(x - b.x) < b.w / 2 + 0.5 && Math.abs(z - b.z) < b.d / 2 + 0.5) { blocked = true; break; }
+        }
+      }
+      grid[j * N + i] = blocked ? 1 : 0;
+    }
+    map._nav = { N: N, half: half, grid: grid };
+    return map._nav;
+  }
+  function cellOf(nav, x, z) { return [clamp(Math.floor(x + nav.half), 0, nav.N - 1), clamp(Math.floor(z + nav.half), 0, nav.N - 1)]; }
+  function nearestFree(nav, ix, iz) {
+    if (!nav.grid[iz * nav.N + ix]) return ix + iz * nav.N;
+    for (var r = 1; r < 12; r++) {
+      var best = -1, bd = 1e9;
+      for (var dz = -r; dz <= r; dz++) for (var dx = -r; dx <= r; dx++) {
+        if (Math.abs(dx) !== r && Math.abs(dz) !== r) continue;
+        var x = ix + dx, z = iz + dz;
+        if (x < 0 || z < 0 || x >= nav.N || z >= nav.N) continue;
+        if (!nav.grid[z * nav.N + x]) { var d = dx * dx + dz * dz; if (d < bd) { bd = d; best = z * nav.N + x; } }
+      }
+      if (best >= 0) return best;
+    }
+    return -1;
+  }
+  function gridWalk(nav, fromIdx, to) {
+    var N = nav.N, grid = nav.grid;
+    var x0 = fromIdx % N, z0 = Math.floor(fromIdx / N);
+    var x1 = clamp(Math.floor(to.x + nav.half), 0, N - 1), z1 = clamp(Math.floor(to.z + nav.half), 0, N - 1);
+    var steps = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0)) * 2 + 1;
+    if (!steps) return true;
+    for (var i = 0; i <= steps; i++) {
+      var t = i / steps;
+      var fx = x0 + 0.5 + (x1 - x0) * t, fz = z0 + 0.5 + (z1 - z0) * t;
+      var cx = Math.floor(fx), cz = Math.floor(fz);
+      if (cx < 0 || cz < 0 || cx >= N || cz >= N || grid[cz * N + cx]) return false;
+    }
+    return true;
+  }
+  Core.findPath = function (map, sx, sz, tx, tz) {
+    var nav = buildNav(map), N = nav.N, grid = nav.grid;
+    var si = cellOf(nav, sx, sz), ti = cellOf(nav, tx, tz);
+    var s = nearestFree(nav, si[0], si[1]), g = nearestFree(nav, ti[0], ti[1]);
+    if (s < 0 || g < 0) return null;
+    if (s === g) return [{ x: tx, z: tz }];
+    var open = [s], came = {}, gScore = {}, fScore = {};
+    gScore[s] = 0; fScore[s] = 0;
+    var gx = g % N, gz = Math.floor(g / N);
+    var closed = new Uint8Array(N * N);
+    var found = false, guard = 0;
+    while (open.length && guard++ < 1500) {
+      var bi = 0, bf = 1e9;
+      for (var oi = 0; oi < open.length; oi++) { var fo = fScore[open[oi]]; if (fo < bf) { bf = fo; bi = oi; } }
+      var cur = open.splice(bi, 1)[0];
+      if (cur === g) { found = true; break; }
+      closed[cur] = 1;
+      var cxp = cur % N, czp = Math.floor(cur / N);
+      for (var dz = -1; dz <= 1; dz++) for (var dx = -1; dx <= 1; dx++) {
+        if (!dx && !dz) continue;
+        var nx = cxp + dx, nz = czp + dz;
+        if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
+        var ni = nz * N + nx;
+        if (grid[ni] || closed[ni]) continue;
+        if (dx && dz && (grid[czp * N + nx] || grid[nz * N + cxp])) continue;
+        var step = (dx && dz) ? 1.414 : 1;
+        var tg = gScore[cur] + step;
+        if (gScore[ni] === undefined || tg < gScore[ni]) {
+          gScore[ni] = tg; came[ni] = cur;
+          fScore[ni] = tg + Math.abs(nx - gx) + Math.abs(nz - gz);
+          open.push(ni);
+        }
+      }
+    }
+    if (!found) return null;
+    var cells = [], c = g;
+    while (c !== s) { cells.push(c); c = came[c]; if (c === undefined) return null; }
+    cells.reverse();
+    var pts = cells.map(function (ci) { return { x: -nav.half + (ci % N) + 0.5, z: -nav.half + Math.floor(ci / N) + 0.5 }; });
+    var out = [], anchor = s, idx = 0;
+    while (idx < pts.length) {
+      var far = idx;
+      for (var j = pts.length - 1; j > idx; j--) { if (gridWalk(nav, anchor, pts[j])) { far = j; break; } }
+      out.push(pts[far]);
+      anchor = cells[far];
+      idx = far + 1;
+    }
+    out.push({ x: tx, z: tz });
+    return out;
+  };
+  Core.navDebug = function () { return buildNav(G.map); };
+
+  /* ============================================================
+     STATUS EFFECTS (burn DoT / freeze slow / knockback)
+     ============================================================ */
+  Core.applyBurn = function (target, attacker, weaponId, burn) {
+    if (!target || !target.alive || !burn) return;
+    var dur = burn.ticks * burn.interval;
+    var cur = target.burn;
+    if (cur && cur.t > dur * 0.5 && cur.dmg >= burn.tick) { cur.owner = attacker || cur.owner; return; }
+    target.burn = { t: dur, tickT: burn.interval, interval: burn.interval, dmg: burn.tick, owner: attacker || null, weaponId: weaponId || 'flare' };
+  };
+  Core.applySlow = function (target, mul, time) {
+    if (!target || !target.alive) return;
+    target.slowT = Math.max(target.slowT || 0, time || 1.8);
+    target.slowMul = Math.min(target.slowMul || 1, mul || 0.6);
+  };
+  Core.knockback = function (target, fromX, fromZ, power) {
+    if (!target || !target.alive || !power) return;
+    var dx = target.pos.x - fromX, dz = target.pos.z - fromZ, d = Math.sqrt(dx * dx + dz * dz) || 1;
+    var ux = dx / d, uz = dz / d;
+    if (target.ai) {
+      target.ai.knockT = 0.26; target.ai.knockX = ux * power; target.ai.knockZ = uz * power;
+      target.ai.dashT = 0; target.ai.velX = ux * power; target.ai.velZ = uz * power;
+      if (target.onGround && power > 8) { target.vel.y = Math.max(target.vel.y || 0, 3.6); target.onGround = false; }
+    } else if (target.vel) { target.vel.x += ux * power; target.vel.z += uz * power; }
+  };
+  Core.updateStatuses = function (dt) {
+    if (!G || !G.match) return;
+    for (var i = 0; i < G.ents.length; i++) {
+      var e = G.ents[i];
+      if (e.slowT > 0) { e.slowT -= dt; if (e.slowT <= 0) { e.slowT = 0; e.slowMul = 1; } }
+      if (e.burn && e.burn.t > 0) {
+        e.burn.t -= dt; e.burn.tickT -= dt;
+        while (e.burn.tickT <= 0 && e.alive) {
+          e.burn.tickT += e.burn.interval;
+          if (G.state !== 'playing') break;
+          Core.damageEnt(e, e.burn.dmg, e.burn.owner, false, e.burn.weaponId, e.pos.x, e.pos.y + 1.4, e.pos.z);
+        }
+        if (e.burn.t <= 0) e.burn = null;
+      }
+    }
+  };
+
+  /* ============================================================
+     COMBAT
+     ============================================================ */
+  function fxNumber(x, y, z, text, color, big) {
+    if (G.topdown) { if (RA.TD.addNumber) RA.TD.addNumber(x, z, text, color, big); }
+    else RA.FPS.addNumber(x, y, z, text, color, big);
+  }
+  function fxArc(ax, az) { if (G.topdown) RA.TD.addArc(ax, az); else RA.FPS.addArc(ax, az); }
+
+  Core.damageEnt = function (target, amount, attacker, isHead, weaponId, hx, hy, hz, isExplosion, isBackstab) {
+    if (!target || !target.alive || !G.match) return;
+    if (G.state !== 'playing') return;
+    if (attacker && attacker !== target && attacker.team === target.team) return;
+    // Admin cheat (gated by verified admin session): God Mode blocks all damage to the player.
+    if (target.isPlayer && Core.cheatActive('godMode')) { target.hitFlash = Math.max(target.hitFlash || 0, 0.5); return; }
+    // Admin cheat: One-Shot — the player's weapons deal instant lethal damage to enemy bots.
+    if (attacker && attacker.isPlayer && !target.isPlayer && Core.cheatActive('oneShot')) {
+      amount = Math.max(amount, (target.hp || 0) + 1, target.maxHp || 150, 9999);
+    }
+    amount = Math.max(0, amount);
+    if (amount <= 0) return;
+    target.hp -= amount; target.hitFlash = 1;
+    if (target.ai) { target.ai.alertT = 2.5; } // taking damage wakes a bot out of its rear blind spot
+    if (hx === undefined) { hx = target.pos.x; hy = target.pos.y + 1.2; hz = target.pos.z; }
+    if (attacker) { attacker.damage = (attacker.damage || 0) + amount; if (attacker.isPlayer) G.pstats.damage += amount; }
+    if (attacker && attacker.team === 0 && !target.isPlayer) target.revealT = Math.max(target.revealT || 0, 1.6);
+    if (attacker && attacker.isPlayer) {
+      Core.showHitmarker(isHead, target.hp <= 0, !!isBackstab);
+      RA.Sfx.play(isHead ? 'headshot' : 'hit', 0.85);
+      var burnHit = (weaponId === 'flare' || weaponId === 'flamethrower');
+      fxNumber(hx, hy + 0.25, hz, '-' + Math.round(amount), isHead ? '#FFD34D' : (burnHit ? '#FF9A3E' : '#ffffff'), isHead);
+    } else if (target.isPlayer) {
+      var p = G.ents[0];
+      p.hurtFlash = Math.min(0.85, Math.max(p.hurtFlash || 0, 0.42) + 0.14);
+      RA.Sfx.play('hurt', 0.8);
+      if (attacker && attacker !== target) fxArc(attacker.pos.x, attacker.pos.z);
+      fxNumber(hx, hy + 0.25, hz, '-' + Math.round(amount), '#ff6b81', false);
+    }
+    if (target.hp <= 0) { target.hp = 0; killEnt(target, attacker, isHead, weaponId, isBackstab); }
+  };
+
+  function killEnt(target, attacker, isHead, weaponId, isBackstab) {
+    if (!target.alive) return;
+    target.alive = false; target.deaths = (target.deaths || 0) + 1;
+    if (target.isPlayer) G.pstats.deaths++;
+    var credit = (attacker && attacker !== target) ? attacker : null;
+    if (credit) { credit.kills = (credit.kills || 0) + 1; if (isHead) credit.headshots = (credit.headshots || 0) + 1; }
+    var wspec = RA.WEAPONS[weaponId];
+    var wname = ({ grenade: 'FRAG', katana: 'KATANA', knife: 'KNIFE', sniper: 'SNIPER', shotgun: 'SHOTGUN', ar: 'AR', smg: 'SMG', revolver: 'REVOLVER', minigun: 'MINIGUN', bow: 'BOW', rpg: 'RPG', railgun: 'RAILGUN' })[weaponId] || (wspec && wspec.label) || 'AR';
+    var wicon = wspec ? wspec.icon : 'grenade';
+    var killerName = credit ? credit.name : 'FRAG', killerTeam = credit ? credit.team : 1;
+    if (credit !== null || (wspec && wspec.grenade) || weaponId === 'grenade' || weaponId === 'rpg' || weaponId === 'plasma_rpg') {
+      addKillfeed(killerName, killerTeam, target.name, target.team, weaponId || 'ar', wicon, wname, isHead, !!(credit && credit.isPlayer), !!isBackstab);
+    }
+    if (G.topdown) RA.TD.fxBotDeath(target, target.team === 0 ? '#3aa0ff' : '#ff4655');
+    else RA.FPS.fxBotDeath(target, target.team === 0 ? '#3aa0ff' : '#ff4655');
+    if (target.isPlayer) {
+      RA.Sfx.play('death');
+      if (!G.topdown) RA.FPS.clearInput();
+      if (RA.FPS && RA.FPS.stopDance) RA.FPS.stopDance(); // v4.3: no dancing while down
+      syncSpectate();
+    } else if (G.spectate && G.spectate.active && G.spectate.target === target) {
+      syncSpectate(); // followed ally fell → auto-switch to the next alive ally (or fall back)
+      refreshSpectateUI(true);
+    }
+    if (credit && credit.isPlayer) {
+      G.pstats.kills++; if (isHead) G.pstats.headshots++;
+      if (G.match && G.match.ffa) updateScoreboard(); // v5.0 — keep the FFA kill counter live
+      RA.Sfx.play('kill', 0.9);
+      G.comboN++; G.comboT = 3.1;
+      Core.questEvent('kill', 1);
+      if (isHead) Core.questEvent('headshot', 1);
+      var left = 0; for (var i = 0; i < G.ents.length; i++) if (G.ents[i].team === 1 && G.ents[i].alive) left++;
+      var wipe = left === 0 && (G.match.teamSize >= 2 || G.match.raid);
+      if (G.comboN === 2) { Core.showCallout('DOUBLE KILL', '더블 킬', 1.7, 's2'); Core.showKillstreak('더블 킬!', 'DOUBLE KILL', 'ks2', 1.5); RA.Sfx.play('streak2', 0.85); }
+      else if (G.comboN === 3) { Core.showCallout(wipe ? 'TRIPLE KILL' : 'TRIPLE KILL', wipe ? '트리플 킬 · 에이스!' : '트리플 킬', 1.9, 's3'); Core.showKillstreak('트리플 킬!', wipe ? 'TRIPLE KILL · ACE' : 'TRIPLE KILL', 'ks3', 1.7); RA.Sfx.play('streak3', 0.9); }
+      else if (G.comboN === 4) { Core.showCallout('QUADRA KILL', softQuadSub(), 2.1, 's4'); Core.showKillstreak('쿼드라 킬!', 'QUADRA KILL', 'ks4', 1.9); RA.Sfx.play('streak4', 0.95); }
+      else if (G.comboN >= 5) { Core.showCallout('RAMPAGE!', '연속 처치 폭주 · ' + G.comboN + ' KILL', 2.3, 's5'); Core.showKillstreak('언스토퍼블!', 'UNSTOPPABLE · ' + G.comboN + ' KILL', 'ks5', 2.1); RA.Sfx.play('streak5', 1); }
+    }
+  }
+  function softQuadSub() { return '쿼드라 킬 · 4연속 처치'; }
+
+  /* ============================================================
+     DOM FEEDBACK
+     ============================================================ */
+  var bannerEl, calloutEl, hitmarkerEl, killfeedEl, hmTimer = null;
+  var cdEl, cdNumEl, cdSubEl, cdHideTimer = null, cdToken = 0;
+  var ksEl, ksTxtEl, ksSubEl, wsTimer = null, wsHideTimer = null;
+  function addKillfeed(kName, kTeam, vName, vTeam, wid, wicon, wname, isHead, isMe, isBackstab) {
+    if (!killfeedEl) return;
+    var d = document.createElement('div');
+    d.className = 'kf-item' + (isMe ? ' me' : '') + (isHead ? ' kf-head' : '') + (isBackstab ? ' kf-back' : '');
+    var badge = isBackstab ? '<span class="kf-back-b"><svg class="ic"><use href="#i-dagger"></use></svg>BACKSTAB</span>'
+      : (isHead ? '<span class="kf-star"><svg class="ic"><use href="#i-star"></use></svg>HS</span>' : '');
+    d.innerHTML = '<span class="kf-name ' + (kTeam === 0 ? 't0' : 't1') + '">' + kName + '</span>' +
+      '<span class="kf-weap"><svg class="ic"><use href="#i-' + (wicon || 'ar') + '"></use></svg></span>' + badge +
+      '<span class="kf-name ' + (vTeam === 0 ? 't0' : 't1') + '">' + vName + '</span>';
+    killfeedEl.appendChild(d);
+    while (killfeedEl.children.length > 3) killfeedEl.removeChild(killfeedEl.firstChild);
+    setTimeout(function () { d.classList.add('out'); }, 4000);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 4380);
+  }
+  Core.showHitmarker = function (head, kill, backstab) {
+    if (!hitmarkerEl) return;
+    hitmarkerEl.className = '';
+    void hitmarkerEl.offsetWidth;
+    hitmarkerEl.className = 'show' + (head ? ' hs' : '') + (kill ? ' kill' : '') + (backstab ? ' bs' : '');
+    var kf = document.getElementById('killFlash');
+    if (kf && (head || kill || backstab)) {
+      kf.className = 'layer ' + (backstab ? 'bs' : (kill && !head ? 'kill' : 'hs')) + ' on';
+      setTimeout(function () { if (kf) kf.classList.remove('on'); }, 70);
+    }
+    // v4.0 subtle radial hit flash on every hit (gold for headshot, crimson for kill/backstab)
+    var hf = document.getElementById('hitFlash');
+    if (hf) {
+      hf.className = 'layer on' + (kill || backstab ? ' kill' : (head ? ' hs' : ''));
+      clearTimeout(Core._hfT);
+      Core._hfT = setTimeout(function () { if (hf) hf.className = 'layer'; }, 70);
+    }
+    clearTimeout(hmTimer);
+    hmTimer = setTimeout(function () { if (hitmarkerEl) hitmarkerEl.className = ''; }, 140);
+  };
+  /* ---- v4.0 compact killstreak banner (더블 킬! · 트리플 킬! · 언스토퍼블!) ---- */
+  Core.showKillstreak = function (main, sub, cls, dur) {
+    if (!ksEl) return;
+    ksTxtEl.textContent = main;
+    ksSubEl.textContent = sub || '';
+    ksEl.className = '';
+    void ksEl.offsetWidth;
+    ksEl.className = 'show ' + (cls || '');
+    G.killstreakT = dur || 1.5;
+  };
+  /* ---- v4.0 3 · 2 · 1 · 시작! countdown overlay ---- */
+  Core.showCountdown = function (num, sub, go) {
+    if (!cdEl) return;
+    clearTimeout(cdHideTimer);
+    cdToken++;
+    cdNumEl.textContent = String(num);
+    if (cdSubEl) cdSubEl.textContent = sub || '';
+    cdEl.classList.remove('hidden', 'go', 'pop');
+    void cdEl.offsetWidth;
+    cdEl.classList.add('pop');
+    if (go) {
+      cdEl.classList.add('go');
+      var tk = cdToken;
+      cdHideTimer = setTimeout(function () { if (tk === cdToken) Core.hideCountdown(); }, 720);
+    }
+  };
+  Core.hideCountdown = function () {
+    if (!cdEl) return;
+    clearTimeout(cdHideTimer);
+    cdEl.classList.add('hidden');
+    cdEl.classList.remove('pop', 'go');
+  };
+  /* ---- v4.0 quick weapon switch toast + hotbar pulse ---- */
+  Core.showWeaponSwitch = function (wid) {
+    var w = RA.WEAPONS[wid]; if (!w) return;
+    var el = $('weaponToast'); if (!el) return;
+    var slot = RA.slotOf(wid), sm = Core.slotMeta(slot);
+    var kEl = $('weaponToastKey'), nEl = $('weaponToastName');
+    if (kEl) kEl.textContent = sm.key || '';
+    if (nEl) nEl.textContent = w.name;
+    clearTimeout(wsTimer); clearTimeout(wsHideTimer);
+    el.classList.remove('hidden', 'show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    wsTimer = setTimeout(function () { el.classList.remove('show'); wsHideTimer = setTimeout(function () { el.classList.add('hidden'); }, 220); }, 950);
+  };
+  /* ============================================================
+     v4.2 — GENERALIZED MODE LABELS (1대1 / 2대2 ~ 5대5 / 1대10)
+     ============================================================ */
+  Core.modeLabel = function (m) {
+    if (!m) return '전투';
+    if (m.training) return '훈련장';
+    if (m.raid) return '1대10 무쌍';
+    if (m.boss) return '메가 보스전';
+    if (m.ffa) return '개인전 FFA';
+    if (m.mode === 'duel') return '1대1 듀얼';
+    if (m.mode === 'top') return '탑뷰 아레나 ' + Core.teamLabel(m.teamSize || 1);
+    if (m.mode === 'team') return Core.teamLabel(m.teamSize || 3) + ' 팀전';
+    return '전투';
+  };
+  Core.showBanner = function (main, sub, cls, dur) {
+    if (!bannerEl) return;
+    $('bannerMain').textContent = main;
+    $('bannerSub').textContent = sub || '';
+    bannerEl.className = '';
+    void bannerEl.offsetWidth;
+    bannerEl.className = 'show pop ' + (cls || '');
+    G.bannerT = dur || 1.5;
+  };
+  /* ============================================================
+     v4.2 — ☢️ 초토화 (OP_ANNIHILATOR) — 0.45s warning then map-wide 999 dmg
+     to every living enemy bot (allies & player untouched; training dummies cleared)
+     ============================================================ */
+  Core.tickAnnihilator = function (dt) {
+    if (!G || !G.annihilator) return;
+    var a = G.annihilator;
+    a.t -= dt;
+    if (a.t > 0) return;
+    G.annihilator = null;
+    var p = G.ents && G.ents[0];
+    if (!p) return;
+    var owner = a.owner || p;
+    var killed = 0;
+    for (var i = 0; i < G.ents.length; i++) {
+      var e = G.ents[i];
+      if (!e || !e.alive || e.team === 0) continue; // enemies only: player + allies are safe
+      Core.damageEnt(e, 999, owner, false, 'op_annihilator', e.pos.x, (e.pos.y || 0) + 1.2, e.pos.z, true);
+      if (!e.alive) killed++;
+    }
+    if (G.match && G.match.training && G.targets) {
+      for (var t = 0; t < G.targets.length; t++) {
+        var tg = G.targets[t];
+        if (!tg.alive) continue;
+        if (!G.topdown && RA.FPS && RA.FPS.hitTarget) RA.FPS.hitTarget(tg, 9999, false, tg.x, 1.3, tg.z);
+        else { tg.alive = false; tg.hp = 0; tg.respawnT = 1.05; }
+      }
+    }
+    p.shake = Math.min(2.2, (p.shake || 0) + 1.7);
+    if (G.topdown && RA.TD && RA.TD.fxAnnihilator) { try { RA.TD.fxAnnihilator(); } catch (e1) {} }
+    else if (RA.FPS && RA.FPS.fxAnnihilator) { try { RA.FPS.fxAnnihilator(); } catch (e2) {} }
+    Core.showCallout('☢️ 초토화', '생존한 적 ' + killed + '명 소멸', 2.2, 's4');
+    toast('☢️ 초토화 발동! 적 ' + killed + '명 초토화');
+    return killed;
+  };
+  Core.showCallout = function (main, sub, dur, cls) {
+    if (!calloutEl) return;
+    $('calloutMain').textContent = main;
+    $('calloutSub').textContent = sub || '';
+    calloutEl.className = '';
+    void calloutEl.offsetWidth;
+    calloutEl.className = 'show' + (cls ? ' ' + cls : '');
+    G.calloutT = dur || 1.6;
+  };
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('toast'); if (!el) return;
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1900);
+  }
+  Core.toast = toast;
+
+  /* ============================================================
+     ENTITIES & MATCH FLOW
+     ============================================================ */
+  function makePlayer() {
+    return {
+      id: 0, isPlayer: true, team: 0, name: 'YOU', botWeapon: 'ar',
+      pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, spawn: { x: 0, z: 0, yaw: 0 }, yaw: 0, pitch: 0,
+      hp: 150, maxHp: 150, alive: true, kills: 0, deaths: 0, headshots: 0, damage: 0,
+      weapon: 'ar', ammo: { ar: 30, sniper: 5, shotgun: 6 }, grenades: 1, fireCd: 0, reloading: false, reloadTotal: 1, reloadT: 0,      ads: 0, adsEased: 0, eyeY: 1.62, onGround: true, bobAmt: 0, bobPhase: 0, dashCd: 0, dashT: 0, slideCd: 0, slideT: 0, padCd: 0,
+      vmRecoil: 0, vmEquip: 0, vmThrow: 0, vmSlash: 0, camKick: 0, fovKick: 0, shake: 0, hurtFlash: 0, hitFlash: 0, revealT: 0, recoilYaw: 0
+    };
+  }
+  function makeBot(team, name, botWeapon, sx, sz, yaw) {
+    return {
+      id: 0, isPlayer: false, team: team, name: name, botWeapon: botWeapon,
+      pos: { x: sx, y: 0, z: sz }, vel: { x: 0, y: 0, z: 0 }, spawn: { x: sx, z: sz, yaw: yaw }, spawnYaw: yaw, yaw: yaw, pitch: 0,
+      hp: 150, maxHp: 150, alive: true, kills: 0, deaths: 0, headshots: 0, damage: 0,
+      onGround: true, ai: null, hitFlash: 0, revealT: 0, padCd: 0
+    };
+  }
+
+  function buildEntities() {
+    var m = G.match, map = G.map, ents = [];
+    var p = makePlayer();
+    var ps = Core.spawnPoint(map, 0, 0);
+    p.spawn = { x: ps.x, z: ps.z, yaw: ps.yaw };
+    p.pos.x = ps.x; p.pos.z = ps.z; p.pos.y = 0; p.yaw = ps.yaw; p.pitch = 0;
+    ents.push(p);
+    if (m.training) { G.ents = ents; return; }
+    var names = shuffle(RA.BOT_NAMES), ni = 0;
+    var eW = ['ar', 'sniper', 'shotgun', 'ar', 'katana', 'knife', 'smg', 'revolver', 'minigun', 'bow', 'rpg', 'railgun',
+      'pistol', 'burst', 'deagle', 'crossbow', 'flare', 'freeze', 'hammer', 'plasma', 'dual', 'db', 'auto_shot', 'lmg',
+      'sniper_auto', 'axe', 'flamethrower', 'laser', 'silenced', 'tac_ar', 'ak', 'p90', 'ump', 'pump', 'sawed', 'rail_pistol',
+      'ice_staff', 'plasma_rpg', 'shuriken', 'baseball'];
+    // v5.0 — 개인전 FFA: player vs 5 bots, every bot on its own team (free-for-all: bots fight each other too)
+    if (m.ffa) {
+      for (var f = 0; f < 5; f++) {
+        var fp2 = Core.spawnPoint(map, 1, f);
+        var fw2 = f === 0 ? pick(['ar', 'smg', 'shotgun', 'carbine', 'pistol', 'tac_ar']) : (f === 1 ? pick(['sniper', 'scout', 'hunting', 'lmg', 'rail_pistol']) : pick(['ar', 'shotgun', 'vector', 'knife', 'katana', 'machete', 'striker', 'pistol', 'ump', 'p90']));
+        var fb = makeBot(1 + f, names[ni++ % names.length], fw2, fp2.x, fp2.z, fp2.yaw);
+        ents.push(fb);
+      }
+      G.ents = ents; return;
+    }
+    // v5.0 — 메가 보스전: one giant boss AI vs the player
+    if (m.boss) {
+      var bp2 = Core.spawnPoint(map, 1, 0);
+      var boss = makeBot(1, 'MEGA TITAN', 'boss_cannon', bp2.x, bp2.z, bp2.yaw);
+      boss.boss = true;
+      var hpK = ({ easy: 0.7, normal: 1, hard: 1.35, pro: 1.7 })[m.diff] || 1;
+      boss.maxHp = Math.round(1200 * hpK); boss.hp = boss.maxHp;
+      ents.push(boss);
+      G.ents = ents; return;
+    }
+    // generalized team sizes: teamSize N (1..5) => player + (N-1) ally bots vs N enemy bots;
+    // admin-only 1대10 (raid) => player only (0 allies) vs 10 enemy bots.
+    var allyBots = m.raid ? 0 : Math.max(0, (m.teamSize || 1) - 1);
+    var enemyBots = m.raid ? 10 : (m.teamSize || 1);
+    // allies (team 0)
+    for (var i = 0; i < allyBots; i++) {
+      var sp = Core.spawnPoint(map, 0, i + 1);
+      var aw = i === 0 ? 'ar' : pick(['sniper', 'shotgun', 'smg', 'ar', 'tac_ar', 'p90', 'ump', 'pump', 'lmg', 'plasma', 'laser']);
+      ents.push(makeBot(0, RA.ALLY_NAMES[i % RA.ALLY_NAMES.length], aw, sp.x, sp.z, sp.yaw));
+    }
+    // enemies (team 1)
+    for (var k = 0; k < enemyBots; k++) {
+      var ep = Core.spawnPoint(map, 1, k);
+      var ew = k === 0 ? pick(['ar', 'ar', 'shotgun', 'sniper', 'smg', 'revolver', 'bow', 'pistol', 'burst', 'deagle', 'crossbow', 'flare', 'freeze', 'plasma', 'dual', 'pump', 'silenced', 'tac_ar', 'ak', 'p90', 'ump', 'shuriken']) : (k === 1 ? pick(['sniper', 'ar', 'shotgun', 'minigun', 'railgun', 'lmg', 'sniper_auto', 'db', 'auto_shot', 'sawed', 'laser', 'rail_pistol', 'ice_staff']) : pick(['ar', 'katana', 'knife', 'shotgun', 'rpg', 'hammer', 'axe', 'baseball', 'flamethrower', 'plasma_rpg', 'plasma', 'dual']));
+      if (enemyBots === 1) ew = pick(eW);
+      ents.push(makeBot(1, names[ni++ % names.length], ew, ep.x, ep.z, ep.yaw));
+    }
+    G.ents = ents;
+  }
+
+  // v4.2 — safe spawn points for up to 10 bots per team on every map.
+  // The first 3 use the map's authored spawn list; extras fan out on a clear grid
+  // stepping inward from the spawn line (never overlapping, never inside a solid box).
+  Core.spawnPoint = function (map, team, idx) {
+    var list = (map && map.spawns && map.spawns[team]) || [];
+    if (idx < list.length && list[idx]) return { x: list[idx].x, z: list[idx].z, yaw: list[idx].yaw };
+    var base = list[0] || (team === 0 ? { x: -19.2, z: 0, yaw: Math.PI / 2 } : { x: 19.2, z: 0, yaw: -Math.PI / 2 });
+    var inward = base.x < 0 ? 1 : -1;
+    var half = (map && map.half) || 23;
+    var cols = [0, 2.5, 5.0, 7.5];
+    var rows = [0, -2.9, 2.9, -5.8, 5.8, -8.7, 8.7];
+    var cands = [];
+    for (var ci = 0; ci < cols.length; ci++) {
+      for (var ri = 0; ri < rows.length; ri++) {
+        var z = base.z + rows[ri];
+        if (Math.abs(z) > half - 1.6) continue;
+        var x = base.x + inward * cols[ci];
+        if (Math.abs(x) > half - 1.1) continue;
+        cands.push({ x: x, z: z, yaw: base.yaw, ai: Math.round(Math.abs(rows[ri]) * 10), ci: ci, ri: ri });
+      }
+    }
+    cands.sort(function (a, b) { return (a.ai - b.ai) || (a.ci - b.ci) || (a.ri - b.ri); });
+    var pool = [];
+    var allAuth = [];
+    if (map && map.spawns) { allAuth = (map.spawns[0] || []).concat(map.spawns[1] || []); }
+    cands.forEach(function (c) {
+      for (var u = 0; u < allAuth.length; u++) {
+        var dx = c.x - allAuth[u].x, dz = c.z - allAuth[u].z;
+        if (dx * dx + dz * dz < 4.0) return; // keep >= 2m from every authored spawn (both teams)
+      }
+      if (Core.pointSolid(map, c.x, 1.0, c.z, 0.6)) return;
+      pool.push(c);
+    });
+    var pickIdx = Math.max(0, idx - list.length);
+    var p = pool[Math.min(pool.length - 1, pickIdx)] || { x: base.x + inward * 2.5, z: base.z, yaw: base.yaw };
+    return { x: p.x, z: p.z, yaw: p.yaw };
+  };
+
+  function respawnAll() {
+    for (var i = 0; i < G.ents.length; i++) {
+      var e = G.ents[i];
+      e.pos.x = e.spawn.x; e.pos.z = e.spawn.z; e.pos.y = 0;
+      e.vel.x = 0; e.vel.y = 0; e.vel.z = 0;
+      e.yaw = e.isPlayer ? e.spawn.yaw : e.spawn.yaw; e.spawnYaw = e.spawn.yaw; e.pitch = 0;
+      e.hp = e.maxHp; e.alive = true; e.onGround = true; e.revealT = 0; e.hitFlash = 0;
+    }
+  }
+
+  Core.startMatch = function (opts) {
+    opts = opts || {};
+    // v4.2 — never let an injected / stale OP weapon or admin-only mode slip into a match.
+    Core.sanitizeOpAccess();
+    if (G.sel.mode === 'one10' && !Core.isAdmin()) G.sel.mode = 'duel';
+    // v4.0 — every new match pops the 4-slot loadout picker first ("판마다 고르기").
+    // `fromPicker` is set by Core.confirmMatchLoadout; `skipPicker` is only for test hooks.
+    if (!opts.fromPicker && !opts.skipPicker) { Core.openMatchLoadout(opts); return; }
+    closePickerUI();
+    var sel = G.sel;
+    if (sel.teamSize == null) sel.teamSize = G.save.team_size || 3;
+    sel.teamSize = clamp(Math.round(sel.teamSize) || 3, 2, 5);
+    sel.topSize = clamp(Math.round(sel.topSize) || 1, 1, 5);
+    var oc = (RA.Online && RA.Online.pendingMatch) ? RA.Online.pendingMatch : null;
+    var mode = sel.mode, top = mode === 'top', training = mode === 'train', raid = mode === 'one10';
+    if (raid && !Core.isAdmin()) { raid = false; mode = sel.mode = 'duel'; }
+    var ffa = mode === 'ffa', boss = mode === 'boss';
+    var teamSize = training ? 1 : (top ? sel.topSize : (mode === 'team' ? sel.teamSize : 1));
+    var mapId = training ? 'training' : sel.map;
+    G.map = RA.MAPS[mapId]; G.mapId = mapId; G.topdown = top;
+    Core.questEvent('map', mapId);
+    G.online = oc ? { kind: oc.kind, code: oc.code, targetKills: oc.targetKills || 0, timeLimitS: oc.timeLimitS || 60 } : null;
+    G.match = { mode: mode, top: top, training: training, raid: raid, ffa: ffa, boss: boss, teamSize: teamSize, enemyCount: raid ? 10 : (ffa ? 5 : (boss ? 1 : teamSize)), diff: sel.diff, mapId: mapId, firstTo: oc ? 99 : (boss ? 1 : 5), killGoal: ffa ? 5 : 0, score: [0, 0], round: 1, over: false, forcedLoss: false };
+    G.annihilator = null;
+    G.spectate = null; if (document.body) document.body.classList.remove('spectating'); var spb0 = $('spectateBar'); if (spb0) spb0.classList.add('hidden'); spUiKey = '';
+    G.pstats = { kills: 0, deaths: 0, headshots: 0, damage: 0 };
+    G.comboN = 0; G.comboT = 0; G.paused = false; G.state = training ? 'playing' : 'countdown'; G.countdown = 3.0;
+    G.projectiles = []; G.bannerT = 0; G.calloutT = 0; G.killstreakT = 0;
+    Core.hideCountdown();
+    var ksEl1 = $('killstreak'); if (ksEl1) ksEl1.className = '';
+    var wtEl1 = $('weaponToast'); if (wtEl1) { wtEl1.classList.add('hidden'); wtEl1.classList.remove('show'); }
+    var rrEl1 = $('reloadRing'); if (rrEl1) rrEl1.classList.add('hidden');
+    var hfEl1 = $('hitFlash'); if (hfEl1) hfEl1.className = 'layer';
+    var mfEl1 = $('muzzleFlash'); if (mfEl1) mfEl1.className = 'layer';
+    G.targets = [];
+    if (training) {
+      G.targets = (G.map.targets || []).map(function (t) {
+        return { x: t.x, baseZ: t.z, z: t.z, range: t.range, type: t.type, amp: t.amp || 0, speed: t.speed || 0, dir: 1, hp: 80, maxHp: 80, alive: true, respawnT: 0, yaw: -Math.PI / 2, hitFlash: 0 };
+      });
+    }
+    buildEntities();
+    Core.resetAdminCheats();
+    G.screen = 'game';
+    document.body.classList.add('in-game');
+    $('lobby').classList.add('hidden'); $('armory').classList.add('hidden');
+    var qs0 = $('quests'); if (qs0) qs0.classList.add('hidden');
+    var onl0 = $('online'); if (onl0) onl0.classList.add('hidden');
+    $('hud').classList.remove('hidden');
+    $('killfeed').innerHTML = ''; $('banner').className = ''; $('callout').className = ''; $('reloadBar').classList.add('hidden');
+    $('deathNote').classList.remove('show');
+    var touch = $('touch'); touch.classList.toggle('td', top); touch.classList.toggle('training', training);
+    if (top) {
+      if (r && r.hideCanvas) r.hideCanvas();
+      $('fx').classList.add('hidden'); $('td').classList.remove('hidden');
+      RA.TD.loadMap(G.map);
+    } else {
+      $('td').classList.add('hidden');
+      if (r && r.showCanvas) r.showCanvas();
+      $('fx').classList.remove('hidden');
+      RA.FPS.loadMap(G.map);
+    }
+    $('trainHud').classList.toggle('hidden', !training);
+    $('btnInfinite').classList.toggle('hidden', !training);
+    $('hud').classList.toggle('training', training);
+    $('hud').classList.toggle('td', top);
+    $('btnInfinite').classList.add('on');
+    Core.syncAdminCheatUI();
+    if (Core.syncCursor) Core.syncCursor();
+    if (oc && RA.Online && RA.Online.onMatchStart) { try { RA.Online.onMatchStart(oc); } catch (eOn) {} }
+    startRound();
+    lastTs = 0;
+  };
+
+  function startRound() {
+    respawnAll();
+    Core.resetSpectate();
+    G.projectiles = [];
+    G.annihilator = null;
+    G.comboN = 0; G.comboT = 0;
+    hideScoreboard();
+    $('killfeed').innerHTML = '';
+    $('banner').className = '';
+    Core.hideCountdown();
+    var ksR = $('killstreak'); if (ksR) ksR.className = '';
+    G.killstreakT = 0;
+    if (G.topdown) RA.TD.startRound(); else RA.FPS.startRound();
+    G.state = G.match.training ? 'playing' : 'countdown';
+    G.countdown = 3.0; G.roundResultShown = false; G._lastCount = null;
+    updateScoreboard();
+    if (G.match.training) {
+      Core.showBanner('훈련 시작', '60초 · 표적을 격파하라', 'go', 1.4);
+      RA.Sfx.play('go');
+      showHint('표적의 머리(금색)를 노리면 헤드샷 보너스! 1~4 키 · Q/E · 휠로 4칸 로드아웃 무기 교체');
+    } else if (G.match.round === 1) {
+      showHint(Core.isPcInput() ? 'WASD 이동 · 마우스 조준 · 좌클릭 사격 · 우클릭 ADS · Space 점프 · Shift 대시 · C 슬라이드 · R 재장전 · Tab 전적표 · T 댄스 · 1~4 또는 Q/E · 휠로 로드아웃 무기 교체' : '왼쪽 드래그 이동 · 오른쪽 드래그 조준 · 오른쪽 사격 버튼으로 발사 · 하단 4칸 핫바로 로드아웃 무기 교체');
+    }
+  }
+  function updateScoreboard() {
+    if (!G.match) return;
+    var a = G.match.score[0], b = G.match.score[1];
+    $('scoreA').textContent = a;
+    $('scoreB').textContent = b;
+    var pa = $('pipsA'), pb = $('pipsB'), i;
+    if (pa) for (i = 0; i < pa.children.length; i++) pa.children[i].classList.toggle('on', i < Math.min(5, a));
+    if (pb) for (i = 0; i < pb.children.length; i++) pb.children[i].classList.toggle('on', i < Math.min(5, b));
+    var ta = $('tagA'), tb = $('tagB');
+    var multi = G.match.teamSize > 1 || G.match.raid;
+    if (ta) ta.textContent = G.match.boss ? 'YOU' : (multi ? 'ALPHA' : 'YOU');
+    if (tb) tb.textContent = G.match.boss ? 'BOSS' : (multi ? 'OMEGA' : 'ENEMY');
+    if (G.match.training) { $('hudRound').textContent = 'TRAINING'; $('hudMode').textContent = '60 SEC'; }
+    else if (G.match.boss) { $('hudRound').textContent = 'BOSS RAID'; $('hudMode').textContent = 'MEGA TITAN'; }
+    else if (G.match.ffa) { $('hudRound').textContent = 'ROUND ' + G.match.round; $('hudMode').textContent = 'FFA ' + Math.min(G.match.killGoal || 5, G.pstats ? G.pstats.kills : 0) + '/' + (G.match.killGoal || 5) + ' KILL'; }
+    else {
+      $('hudRound').textContent = 'ROUND ' + G.match.round;
+      var ts2 = G.match.teamSize;
+      $('hudMode').textContent = G.match.raid ? '1V10 RAMPAGE' : (G.match.top ? 'TOP ' + ts2 + 'V' + ts2 : (ts2 > 1 ? ts2 + 'V' + ts2 + ' TEAM' : 'SOLO DUEL'));
+    }
+  }
+
+  function roundWin(team) {
+    if (G.state !== 'playing') return;
+    G.match.score[team]++;
+    G.state = 'roundend'; G.stateTimer = G.online ? 1.3 : 2.5;
+    G.match.over = G.match.score[team] >= G.match.firstTo;
+    if (G.match.boss) {
+      Core.showBanner(team === 0 ? 'BOSS DOWN' : 'DEFEATED', team === 0 ? '메가 보스 격파! · 열쇠 보상 획득' : '메가 보스에게 패배...', team === 0 ? 'win' : 'lose', 2.3);
+    } else if (G.match.ffa) {
+      Core.showBanner(team === 0 ? 'ROUND WIN' : 'ROUND LOST', (team === 0 ? '라운드 승리' : '라운드 패배') + ' · YOU ' + G.match.score[0] + ' : ' + G.match.score[1] + ' BOT', team === 0 ? 'win' : 'lose', 2.3);
+    } else {
+      Core.showBanner(team === 0 ? 'ROUND WIN' : 'ROUND LOST', (team === 0 ? '라운드 승리' : '라운드 패배') + ' · ALPHA ' + G.match.score[0] + ' : ' + G.match.score[1] + ' OMEGA', team === 0 ? 'win' : 'lose', 2.3);
+    }
+    RA.Sfx.play(team === 0 ? 'roundWin' : 'roundLose');
+    updateScoreboard();
+  }
+
+  function finishMatch(forcedLoss) {
+    var m = G.match, p = G.pstats, s = G.save;
+    var win = forcedLoss ? false : m.score[0] >= m.firstTo;
+    var diff = RA.DIFFS[m.diff];
+    // career stats
+    s.wins += win ? 1 : 0; s.losses += win ? 0 : 1; s.matches += 1;
+    s.kills += p.kills; s.deaths += p.deaths; s.hs += p.headshots;
+    if (win) { s.streak += 1; if (s.streak > s.best_streak) s.best_streak = s.streak; } else s.streak = 0;
+    var oldRp = s.rp, newRp = Math.max(0, oldRp + (win ? diff.rpWin : diff.rpLoss));
+    var rpDelta = newRp - oldRp;
+    var admNow = Core.isAdmin();
+    var oldRank = RA.rankFor(oldRp), newRank = RA.rankFor(newRp);
+    // MVP
+    var mvp = null, best = -1e9;
+    G.ents.forEach(function (e) { var sc = e.kills * 100 + e.damage * 0.5 + e.headshots * 40 - e.deaths * 15; if (sc > best) { best = sc; mvp = e; } });
+    var mvpIsPlayer = !!(mvp && mvp.isPlayer);
+    var keysEarned = (win && !m.training) ? 1 : 0;
+    s.rp = newRp;
+    Core.saveSet('wins', s.wins); Core.saveSet('losses', s.losses); Core.saveSet('matches', s.matches);
+    Core.saveSet('kills', s.kills); Core.saveSet('deaths', s.deaths); Core.saveSet('hs', s.hs);
+    Core.saveSet('streak', s.streak); Core.saveSet('best_streak', s.best_streak);
+    Core.saveSet('rp', s.rp);
+    if (keysEarned) { Core.addKeys(keysEarned); Core.questEvent('win', 1); }
+    G.state = 'matchend'; G.paused = false; m.over = true;
+    if (RA.FPS && RA.FPS.stopDance) RA.FPS.stopDance(); // v4.3: dance ends with the match
+    Core.resetSpectate();
+    exitPointerLock();
+    var tierUp = !admNow && newRank.index > oldRank.index, tierDown = !admNow && newRank.index < oldRank.index;
+    var modeName = Core.modeLabel(m);
+    var firstTxt = m.boss ? (win ? 'BOSS RAID · 메가 보스 격파' : 'BOSS RAID') : (m.ffa ? ('5선승 · 선착 ' + (m.killGoal || 5) + '킬') : ('FIRST TO ' + m.firstTo));
+    var html = '';
+    html += '<div class="modal-title ' + (win ? 'win' : 'lose') + '"><div class="mt-kicker">MATCH ' + (forcedLoss ? 'FORFEIT' : 'COMPLETE') + ' · ' + modeName.toUpperCase() + '</div><h2>' + (win ? 'VICTORY' : 'DEFEAT') + '</h2><p>' + (win ? '승리! · ' : '패배 · ') + G.map.name + ' · ' + firstTxt + (forcedLoss ? ' · 기권' : '') + '</p></div>';
+    html += '<div class="score-big"><span class="s0">' + m.score[0] + '</span><i>:</i><span class="s1">' + m.score[1] + '</span></div>';
+    if (mvp) html += '<div class="mvb-row"><span class="mvp-badge">★ MVP</span><span class="mvp-name">' + mvp.name + (mvpIsPlayer ? '' : ' · BOT') + ' · ' + mvp.kills + '킬 ' + mvp.headshots + 'HS</span></div>';
+    html += '<div class="prog-row">';
+    html += '<div class="prog-box"><div class="pb-ic gold"><svg class="ic"><use href="#i-key"></use></svg></div><div><span>획득 열쇠</span><b class="gold">+' + keysEarned + ' 🔑</b></div></div>';
+    html += '<div class="prog-box"><div class="pb-ic"><b style="font-family:\'Barlow Condensed\';font-size:14px">RP</b></div><div><span>' + (admNow ? maxRank().name + ' 랭크 · 만렙 MAX' : newRank.rank.name + ' 랭크') + '</span><b class="' + (rpDelta >= 0 ? 'up' : 'down') + '">' + (rpDelta >= 0 ? '+' : '') + rpDelta + ' RP</b></div></div>';
+    html += '</div>';
+    if (tierUp) html += '<div class="tier-up">▲ 티어 승급 — ' + newRank.rank.name + ' 달성!</div>';
+    else if (tierDown) html += '<div class="tier-up" style="background:rgba(255,59,92,.1);border-color:rgba(255,59,92,.4);color:#ffa6b4">▼ 티어 하락 — ' + newRank.rank.name + '</div>';
+    html += '<div class="sum-stats">';
+    html += '<div class="sum-stat k"><b>' + p.kills + '</b><span>처치</span></div>';
+    html += '<div class="sum-stat d"><b>' + p.deaths + '</b><span>사망</span></div>';
+    html += '<div class="sum-stat h"><b>' + p.headshots + '</b><span>헤드샷</span></div>';
+    html += '<div class="sum-stat"><b>' + Math.round(p.damage) + '</b><span>피해량</span></div>';
+    html += '</div>';
+    html += '<div class="modal-actions"><button class="mbtn" data-act="lobby">로비로</button><button class="mbtn primary" data-act="rematch">재대결</button></div>';
+    openModal(html);
+    RA.Sfx.play(win ? 'matchWin' : 'matchLose');
+  }
+  Core.finishMatch = finishMatch;
+
+  Core.finishTraining = function () {
+    if (!G.match || !G.match.training || G.state === 'matchend') return;
+    var tr = G.train, s = G.save;
+    var score = Math.round(tr.score);
+    var acc = tr.shots ? Math.round(tr.hits / tr.shots * 100) : 0;
+    var newBest = score > s.train_best;
+    if (newBest) { s.train_best = score; Core.saveSet('train_best', score); }
+    Core.questEvent('train', score);
+    var rangeKeys = 0;
+    var keyBonus = '';
+    if (score >= 15 && G.quests && G.quests.rangeKeyDate !== todayStr()) {
+      G.quests.rangeKeyDate = todayStr();
+      saveQuests();
+      Core.addKeys(1);
+      rangeKeys = 1;
+      keyBonus = '<div class="tier-up">🔑 훈련장 15점 돌파 보너스 +1 열쇠!</div>';
+    }
+    G.state = 'matchend';
+    if (RA.FPS && RA.FPS.stopDance) RA.FPS.stopDance(); // v4.3: dance ends with the match
+    exitPointerLock();
+    var html = '';
+    html += '<div class="modal-title win"><div class="mt-kicker">TRAINING COMPLETE · 60 SEC</div><h2>훈련 종료</h2><p>' + (newBest ? 'NEW RECORD!' : '훈련 결과') + '</p></div>';
+    html += '<div class="score-big"><span class="s0">' + score + '</span><i>PTS</i></div>';
+    html += '<div class="prog-row">';
+    html += '<div class="prog-box"><div class="pb-ic gold"><svg class="ic"><use href="#i-key"></use></svg></div><div><span>획득 열쇠</span><b class="gold">+' + rangeKeys + ' 🔑</b></div></div>';
+    html += '<div class="prog-box"><div class="pb-ic"><svg class="ic"><use href="#i-target"></use></svg></div><div><span>최고 기록</span><b class="up">' + s.train_best + ' PTS</b></div></div>';
+    html += '</div>';
+    html += '<div class="sum-stats">';
+    html += '<div class="sum-stat k"><b>' + acc + '%</b><span>명중률</span></div>';
+    html += '<div class="sum-stat h"><b>' + tr.hits + '</b><span>명중</span></div>';
+    html += '<div class="sum-stat"><b>' + tr.shots + '</b><span>발사</span></div>';
+    html += '<div class="sum-stat"><b>' + score + '</b><span>점수</span></div>';
+    html += '</div>';
+    html += keyBonus;
+    html += '<div class="modal-actions"><button class="mbtn" data-act="lobby">로비로</button><button class="mbtn primary" data-act="retryTrain">다시 도전</button></div>';
+    openModal(html);
+    RA.Sfx.play('matchWin');
+  };
+
+  function exitPointerLock() {
+    try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+  }
+
+  function toLobby(tab) {
+    closeModal();
+    if (picker.open) closePickerUI();
+    var toOnline = tab === 'online';
+    G.screen = 'lobby'; G.state = 'lobby'; G.paused = false;
+    document.body.classList.remove('in-game');
+    Core.resetAdminCheats();
+    hideScoreboard();
+    Core.hideCountdown();
+    G.killstreakT = 0;
+    $('hud').classList.add('hidden'); $('touch').classList.remove('td');
+    $('lobby').classList.toggle('hidden', toOnline); $('armory').classList.add('hidden'); $('quests').classList.add('hidden');
+    var onlEl = $('online'); if (onlEl) onlEl.classList.toggle('hidden', !toOnline);
+    $('banner').className = ''; $('callout').className = ''; $('killfeed').innerHTML = '';
+    var ksL = $('killstreak'); if (ksL) ksL.className = '';
+    var wtL = $('weaponToast'); if (wtL) { wtL.classList.add('hidden'); wtL.classList.remove('show'); }
+    var rrL = $('reloadRing'); if (rrL) rrL.classList.add('hidden');
+    var hfL = $('hitFlash'); if (hfL) hfL.className = 'layer';
+    var mfL = $('muzzleFlash'); if (mfL) mfL.className = 'layer';
+    $('deathNote').classList.remove('show'); $('scope').classList.add('hidden');
+    $('vignette').style.opacity = 0;
+    var haL0 = $('hurtArc'); if (haL0) haL0.style.opacity = 0;
+    exitPointerLock();
+    RA.FPS.clearInput(); RA.FPS.resetFX();
+    if (RA.TD) RA.TD.resetFX();
+    if (toOnline) {
+      switchTab('online', true);
+    } else {
+      renderLobby();
+      switchTab('play', true);
+    }
+    Core.loadConfig();
+    Core.syncCursor();
+  }
+  Core.toLobby = toLobby;
+
+  /* ---- v4.5 PC 3D 전투 중 마우스 커서 숨김 ---- */
+  // body.paused / body.topdown / body.fps-cursor-hide are recomputed from the live state
+  // whenever the match, pause, modal, drawer or scoreboard changes. CSS hides the cursor
+  // only while body has `pc-input in-game fps-cursor-hide` and is not paused / top-down.
+  function anyOverlayOpen() {
+    var ids = ['modal', 'matchLoadoutModal', 'adminConsole', 'authOverlay', 'crateOverlay', 'adminCheatDrawer'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = $(ids[i]);
+      if (el && !el.classList.contains('hidden')) return true;
+    }
+    return false;
+  }
+  Core.syncCursor = function () {
+    var body = document.body; if (!body) return;
+    var b = body.classList;
+    var inGame = !!(G && G.screen === 'game' && b.contains('in-game'));
+    var paused = !!(inGame && G.paused);
+    var top = !!(inGame && G.topdown);
+    b.toggle('paused', paused);
+    b.toggle('topdown', top);
+    var hide = !!(inGame && b.contains('pc-input') && !paused && !top &&
+      G.state !== 'matchend' && !anyOverlayOpen());
+    b.toggle('fps-cursor-hide', hide);
+  };
+
+  function forfeit() {
+    closeModal();
+    G.paused = false;
+    if (G.online && RA.Online && RA.Online.forfeitMatch) { RA.Online.forfeitMatch(); return; }
+    if (G.match && G.match.training) { toLobby(); return; }
+    if (G.match) { finishMatch(true); }
+  }
+
+  /* ============================================================
+     MODALS
+     ============================================================ */
+  function openModal(html) {
+    var card = $('modalCard');
+    card.innerHTML = html;
+    $('modal').classList.remove('hidden');
+    if (Core.syncCursor) Core.syncCursor();
+  }
+  function closeModal() {
+    $('modal').classList.add('hidden');
+    $('modalCard').innerHTML = '';
+    if (Core.syncCursor) Core.syncCursor();
+  }
+  function togglePause() {
+    if (G.screen !== 'game') return;
+    if (G.state === 'matchend') return;
+    if (G.paused) { G.paused = false; closeModal(); lastTs = 0; return; }
+    G.paused = true;
+    exitPointerLock();
+    if (!G.topdown) RA.FPS.clearInput();
+    if (RA.FPS && RA.FPS.stopDance) RA.FPS.stopDance(); // v4.3: pause ends the dance (FPS & top-down)
+    var isOn = !!G.online;
+    var modeName = isOn ? (G.online.kind === 'room' ? '온라인 방 대결' : '온라인 도전장') : Core.modeLabel(G.match);
+    var html = '<div class="modal-title"><div class="mt-kicker">PAUSED</div><h2>일시정지</h2><p>' + modeName + ' · ' + G.map.name + '</p></div>';
+    html += '<div class="modal-actions"><button class="mbtn" data-act="forfeit">' + (G.match.training ? '훈련 종료' : (isOn ? '기권 · 포기' : '기권 · 로비로')) + '</button><button class="mbtn primary" data-act="resume">계속하기</button></div>';
+    html += '<button class="mbtn" style="width:100%;margin-top:8px" data-act="openSettings">설정</button>';
+    openModal(html);
+  }
+  function openSettings(fromPause) {
+    var s = G.save;
+    var html = '<div class="modal-title"><div class="mt-kicker">SETTINGS</div><h2>설정</h2><p>' + (fromPause ? '일시정지됨' : 'GAME OPTIONS') + '</p></div>';
+    html += '<div class="set-row"><div class="sl"><b>조준 감도</b><span>마우스 · 터치 드래그 민감도</span></div><div style="display:flex;align-items:center;gap:8px"><input type="range" class="slider" id="setSens" min="0.4" max="2.4" step="0.1" value="' + s.sens + '"><span class="sens-val" id="setSensVal">' + Number(s.sens).toFixed(1) + 'x</span></div></div>';
+    html += '<div class="set-row"><div class="sl"><b>사운드</b><span>효과음 켜기 / 끄기</span></div><button class="switch' + (s.sound ? ' on' : '') + '" id="swSound" aria-label="사운드"></button></div>';
+    if (Core.isPcInput()) {
+      html += '<div class="set-row"><div class="sl"><b>PC 수동 조준</b><span>키보드 · 마우스에서는 오토 조준과 자동 사격이 꺼집니다</span></div><span class="pc-badge" id="pcManualBadge">PC 수동 조준 · 오토 OFF</span></div>';
+    } else {
+      html += '<div class="set-row"><div class="sl"><b>자동 사격</b><span>조준선에 적이 들어오면 자동으로 사격</span></div><button class="switch' + (s.autofire ? ' on' : '') + '" id="swAuto" aria-label="자동 사격"></button></div>';
+    }
+    // v3.5 account status / login / admin console entry (admin is server-session only)
+    var authLbl = (RA.Auth && RA.Auth.statusLabel) ? RA.Auth.statusLabel() : '게스트';
+    var loggedIn = !!(RA.Auth && RA.Auth.isLoggedIn && RA.Auth.isLoggedIn());
+    var isAdmNow = Core.isAdmin();
+    html += '<div class="set-admin' + (isAdmNow ? ' on' : '') + '" id="setAccountBox"><div class="adm-state"><div class="sl"><b><svg class="ic"><use href="#i-users"></use></svg>내 계정</b><span>현재 상태 · <span id="setAcctStatus">' + authLbl + '</span></span></div>';
+    if (isAdmNow) html += '<button class="adm-btn" id="setAdminConsoleBtn">관리자 콘솔</button>';
+    html += '</div><div class="set-acct-row"><button class="adm-btn" id="setAuthBtn">' + (isAdmNow ? '계정 · 관리자' : '로그인 · 회원가입') + '</button>';
+    if (loggedIn) html += '<button class="adm-btn off" id="setLogoutBtn">로그아웃</button>';
+    html += '</div></div>';
+    html += '<div class="set-keys"><b>WASD</b> 이동 · <b>마우스</b> 조준(오토 OFF) · <b>좌클릭</b> 사격 · <b>우클릭</b> ADS<br><b>Space</b> 점프 · <b>Shift</b> 대시 · <b>C</b> 슬라이드 · <b>R</b> 재장전 · <b>Q/E · 휠</b> 4칸 순환 · <b>1~4</b> 로드아웃 무기</div>';
+    html += '<div class="modal-actions"><button class="mbtn primary" data-act="closeSettings" data-from="' + (fromPause ? '1' : '0') + '">완료</button></div>';
+    openModal(html);
+    var sl = $('setSens');
+    function paint() { var v = parseFloat(sl.value); sl.style.setProperty('--p', ((v - 0.4) / 2.0 * 100) + '%'); $('setSensVal').textContent = v.toFixed(1) + 'x'; }
+    paint();
+    sl.addEventListener('input', function () { paint(); G.save.sens = parseFloat(sl.value); Core.saveSet('sens', G.save.sens); });
+    $('swSound').addEventListener('click', function () { var v = G.save.sound ? 0 : 1; G.save.sound = v; Core.saveSet('sound', v); RA.Sfx.setEnabled(!!v); this.classList.toggle('on', !!v); if (v) RA.Sfx.play('ui'); });
+    var swAuto = $('swAuto');
+    if (swAuto) swAuto.addEventListener('click', function () { var v = G.save.autofire ? 0 : 1; G.save.autofire = v; Core.saveSet('autofire', v); this.classList.toggle('on', !!v); RA.Sfx.play('ui'); });
+    var setAuthBtn = $('setAuthBtn');
+    if (setAuthBtn) setAuthBtn.addEventListener('click', function () { RA.Sfx.play('ui'); if (RA.Auth) RA.Auth.openModal(); });
+    var setConsoleBtn = $('setAdminConsoleBtn');
+    if (setConsoleBtn) setConsoleBtn.addEventListener('click', function () { RA.Sfx.play('ui'); if (RA.Auth) RA.Auth.openConsole(); });
+    var setLogoutBtn = $('setLogoutBtn');
+    if (setLogoutBtn) setLogoutBtn.addEventListener('click', function () { RA.Sfx.play('ui'); if (RA.Auth) RA.Auth.logout(); });
+    $('modalCard').dataset.fromPause = fromPause ? '1' : '0';
+  }
+  function closeSettingsResume() {
+    var from = $('modalCard').dataset.fromPause === '1';
+    closeModal();
+    if (from && G.screen === 'game' && G.paused) togglePause(); // show pause menu again
+    else if (from) { G.paused = false; lastTs = 0; }
+  }
+
+  /* ============================================================
+     LOBBY / ARMORY UI
+     ============================================================ */
+  function rankEmblem(rank) {
+    return '<div class="rank-emblem"><svg viewBox="0 0 60 60"><path d="M30 3l23 12v26L30 57 7 41V15z" fill="' + rank.color + '" fill-opacity=".2" stroke="' + rank.color + '" stroke-width="2.4"/><path d="M30 10l17 9v19l-17 9-17-9V19z" fill="none" stroke="' + rank.glow + '" stroke-width="1.4" opacity=".7"/><path d="M30 19l3.2 6.6 7.3 1-5.3 5.1 1.3 7.3L30 35.5 23.5 39l1.3-7.3-5.3-5.1 7.3-1z" fill="' + rank.color + '"/></svg></div>';
+  }
+  function maxRank() { return RA.RANKS[RA.RANKS.length - 1]; }
+  // Admin mode is ALWAYS displayed as the highest tier (만렙) without touching the stored RP.
+  function displayRankInfo() {
+    if (Core.isAdmin()) return { rank: maxRank(), next: null, index: RA.RANKS.length - 1, adminMax: true };
+    return RA.rankFor(G.save.rp);
+  }
+  Core.displayRankInfo = displayRankInfo;
+  function renderRankCard() {
+    var rk = displayRankInfo(), rank = rk.rank, next = rk.next, admMax = !!rk.adminMax;
+    var pct = 100;
+    if (next) pct = clamp((G.save.rp - rank.min) / (next.min - rank.min) * 100, 0, 100);
+    var rpBadge = admMax
+      ? '<span class="rank-rp is-max"><svg class="ic"><use href="#i-crown"></use></svg>만렙 MAX</span>'
+      : '<span class="rank-rp">' + G.save.rp + ' RP</span>';
+    var nextLine = admMax
+      ? '관리자 모드 · 최고 티어 달성 · ∞'
+      : (next ? '다음 티어 ' + next.name + ' · ' + (next.min - G.save.rp) + ' RP 남음' : '최고 티어 달성 · CHAMPION');
+    var html = rankEmblem(rank) + '<div class="rank-info"><div class="rank-line"><b style="color:' + (admMax ? '#c9293b' : rank.glow) + '">' + rank.name + '</b><em>' + rank.sub + '</em>' + rpBadge + '</div><div class="rank-bar"><i style="width:' + pct + '%;background:linear-gradient(90deg,' + rank.color + ',' + rank.glow + ')"></i></div><div class="rank-next">' + nextLine + '</div></div>';
+    $('rankCard').innerHTML = html;
+    $('rankCard').style.borderColor = rank.color + '55';
+    $('rankCard').classList.toggle('is-admin-max', admMax);
+  }
+
+  function drawMapPreview(cv, map) {
+    var W = 320, H = 200;
+    cv.width = W; cv.height = H;
+    var c = cv.getContext('2d');
+    var mini = map.mini || {}, sky = map.sky || {};
+    var g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, sky.top || '#4aa8f0'); g.addColorStop(0.55, sky.horizon || '#dff4ff'); g.addColorStop(1, mini.floor || '#dbe9f5');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    var sx = W * (sky.sun ? sky.sun[0] : 0.8), sy = H * 0.22;
+    var sg = c.createRadialGradient(sx, sy, 2, sx, sy, 42);
+    sg.addColorStop(0, 'rgba(255,250,210,.95)'); sg.addColorStop(0.4, 'rgba(255,246,190,.55)'); sg.addColorStop(1, 'rgba(255,246,190,0)');
+    c.fillStyle = sg; c.fillRect(sx - 44, sy - 44, 88, 88);
+    if ((sky.clouds || 0) > 0.1) {
+      c.fillStyle = 'rgba(255,255,255,.85)';
+      [[50, 34, 22], [72, 28, 16], [250, 44, 18], [268, 40, 13]].forEach(function (cl) { c.beginPath(); c.arc(cl[0], cl[1], cl[2], 0, 6.3); c.fill(); });
+    }
+    var half = map.id === 'training' ? 32 : map.half;
+    var sc = Math.min((W - 40) / (half * 2), (H * 0.66) / (half * 2));
+    var oy = H * 0.3;
+    function X(wx) { return W / 2 + wx * sc; }
+    function Y(wz) { return oy + H * 0.34 + wz * sc; }
+    c.fillStyle = 'rgba(20,40,70,.18)';
+    c.fillRect(X(-half) + 4, Y(-half) + 5, half * 2 * sc, half * 2 * sc);
+    c.fillStyle = mini.floor || '#d8e4f0';
+    c.fillRect(X(-half), Y(-half), half * 2 * sc, half * 2 * sc);
+    c.strokeStyle = 'rgba(27,43,69,.08)'; c.lineWidth = 1;
+    for (var gi = -half; gi <= half; gi += 6) {
+      c.beginPath(); c.moveTo(X(gi), Y(-half)); c.lineTo(X(gi), Y(half)); c.stroke();
+      c.beginPath(); c.moveTo(X(-half), Y(gi)); c.lineTo(X(half), Y(gi)); c.stroke();
+    }
+    for (var di = 0; di < map.boxes.length; di++) {
+      var db = map.boxes[di];
+      if (!(db.em && db.h > 0.01 && db.h <= 0.25)) continue;
+      c.save(); c.globalAlpha = 0.9; c.fillStyle = db.color;
+      c.fillRect(X(db.x - db.w / 2), Y(db.z - db.d / 2), Math.max(1.5, db.w * sc), Math.max(1.5, db.d * sc));
+      c.restore();
+    }
+    var boxes = map.boxes;
+    for (var i = 0; i < boxes.length; i++) {
+      var b = boxes[i];
+      if (b.h <= 0.25) continue;
+      var x = X(b.x - b.w / 2), y = Y(b.z - b.d / 2), w = Math.max(1.5, b.w * sc), d = Math.max(1.5, b.d * sc);
+      c.fillStyle = b.em ? b.color : shadeHex(b.color, b.y > 0.1 ? 1.0 : 0.86);
+      c.fillRect(x, y, w, d);
+      if (w > 4 && d > 4) { c.strokeStyle = 'rgba(27,43,69,.32)'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, d - 1); }
+    }
+    (map.pads || []).forEach(function (p) {
+      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(X(p.x), Y(p.z), 4.4, 0, 6.3); c.fill();
+      c.fillStyle = p.color; c.beginPath(); c.arc(X(p.x), Y(p.z), 3.1, 0, 6.3); c.fill();
+      c.strokeStyle = 'rgba(27,43,69,.75)'; c.lineWidth = 1; c.beginPath(); c.arc(X(p.x), Y(p.z), 3.1, 0, 6.3); c.stroke();
+    });
+    if (map.spawns && map.spawns[0][0]) {
+      var s0 = map.spawns[0][0], s1 = map.spawns[1][0];
+      c.fillStyle = '#2f8bff'; c.strokeStyle = '#1b2b45'; c.lineWidth = 1.2; c.beginPath(); c.arc(X(s0.x), Y(s0.z), 3.4, 0, 6.3); c.fill(); c.stroke();
+      if (s1) { c.fillStyle = '#ff4655'; c.beginPath(); c.arc(X(s1.x), Y(s1.z), 3.4, 0, 6.3); c.fill(); c.stroke(); }
+    }
+    var vg = c.createLinearGradient(0, 0, 0, H);
+    vg.addColorStop(0, 'rgba(255,255,255,.22)'); vg.addColorStop(0.4, 'rgba(255,255,255,0)'); vg.addColorStop(1, 'rgba(20,40,70,.12)');
+    c.fillStyle = vg; c.fillRect(0, 0, W, H);
+  }
+  function shadeHex(hex, k) {
+    var c = RA.Geo.hexRGB(hex);
+    return 'rgb(' + Math.round(clamp(c[0] * k, 0, 1) * 255) + ',' + Math.round(clamp(c[1] * k, 0, 1) * 255) + ',' + Math.round(clamp(c[2] * k, 0, 1) * 255) + ')';
+  }
+
+  function renderLobby() {
+    var s = G.save, sel = G.sel;
+    paintAnnouncement();
+    paintWallets();
+    renderRankCard();
+    // admin-only 1대10 mode: sanitize immediately when there is no admin tab session
+    if (sel.mode === 'one10' && !Core.isAdmin()) { sel.mode = 'duel'; try { storeForKey('mode').setItem('ra_mode', 'duel'); } catch (eM10) {} }
+    if (sel.teamSize == null) sel.teamSize = s.team_size || 3;
+    sel.teamSize = clamp(Math.round(sel.teamSize) || 3, 2, 5);
+    sel.topSize = clamp(Math.round(sel.topSize) || 1, 1, 5);
+    // mode cards (1대10 card is appended only for a verified admin tab session)
+    var modeOrder = RA.MODE_ORDER.slice();
+    if (Core.isAdmin()) {
+      var ti = modeOrder.indexOf('team');
+      modeOrder.splice(ti >= 0 ? ti + 1 : modeOrder.length, 0, 'one10');
+    }
+    var mg = $('modeGrid'); mg.innerHTML = '';
+    modeOrder.forEach(function (id) {
+      var m = RA.MODES[id];
+      var b = document.createElement('button');
+      b.className = 'mode-card' + (sel.mode === id ? ' active' : '') + (id === 'one10' ? ' mode-one10' : '') + (id === 'boss' ? ' mode-boss' : '') + (id === 'ffa' ? ' mode-ffa' : ''); b.dataset.mode = id;
+      var mName = m.name;
+      if (id === 'team') mName = Core.teamLabel(sel.teamSize) + ' 팀전';
+      var mDesc = id === 'team' ? ('아군 ' + (sel.teamSize - 1) + '봇 + 나 vs 적 ' + sel.teamSize + '봇') : m.desc;
+      b.innerHTML = '<svg class="m-ic"><use href="#m-' + m.icon + '"></use></svg><b>' + mName + '</b><span>' + m.sub + '</span><em>' + mDesc + '</em>';
+      b.addEventListener('click', function () { sel.mode = id; Core.saveSet('mode', id); RA.Sfx.play('ui'); renderLobby(); });
+      mg.appendChild(b);
+    });
+    // team size chips (team mode: 2대2 ~ 5대5) + top-down size chips (1대1 ~ 5대5)
+    var teamRow = $('teamSizeRow');
+    if (teamRow) {
+      teamRow.classList.toggle('hidden', sel.mode !== 'team');
+      var tseg = $('teamSizeSeg');
+      if (tseg) Array.prototype.forEach.call(tseg.children, function (b) { b.classList.toggle('active', parseInt(b.dataset.size, 10) === sel.teamSize); });
+    }
+    $('topSizeRow').classList.toggle('hidden', sel.mode !== 'top');
+    var seg = $('topSizeSeg');
+    Array.prototype.forEach.call(seg.children, function (b) { b.classList.toggle('active', parseInt(b.dataset.size, 10) === sel.topSize); });
+    // map cards
+    var mapg = $('mapGrid'); mapg.innerHTML = '';
+    var locked = sel.mode === 'train';
+    RA.MAP_ORDER.forEach(function (id) {
+      var map = RA.MAPS[id];
+      var b = document.createElement('button');
+      b.className = 'map-card' + (sel.map === id && !locked ? ' active' : '') + (locked ? ' locked' : '');
+      b.dataset.map = id;
+      var cv = document.createElement('canvas');
+      b.appendChild(cv);
+      var body = document.createElement('div'); body.className = 'mc-body';
+      var meta = RA.MAP_META[id] || { icon: 'tm-arena', best: '1대1', theme: map.name };
+      var pcount = sel.mode === 'train' ? '1P' : (sel.mode === 'one10' ? '1 vs 10' : (sel.mode === 'ffa' ? '6P FFA' : (sel.mode === 'boss' ? '1 vs BOSS' : (sel.mode === 'team' ? ((sel.teamSize || 3) * 2) + 'P' : (sel.mode === 'top' ? ((sel.topSize || 1) * 2) + 'P' : '2P')))));
+      body.innerHTML = '<b>' + map.name + '</b><span>' + map.sub + '</span><em>' + (locked ? '훈련장 전용 맵' : map.tag) + '</em>' +
+        '<div class="mc-tags"><i class="mc-tag tm"><svg class="ic"><use href="#' + meta.icon + '"></use></svg>' + meta.theme + '</i><i class="mc-tag pl"><svg class="ic"><use href="#i-users"></use></svg>' + pcount + '</i><i class="mc-tag best">' + meta.best + '</i></div>';
+      b.appendChild(body);
+      var chk = document.createElement('span'); chk.className = 'mc-check'; chk.innerHTML = '<svg class="ic"><use href="#i-check"></use></svg>'; b.appendChild(chk);
+      b.addEventListener('click', function () {
+        if (sel.mode === 'train') { sel.mode = 'duel'; Core.saveSet('mode', 'duel'); }
+        sel.map = id; Core.saveSet('map', id); RA.Sfx.play('ui'); renderLobby();
+      });
+      mapg.appendChild(b);
+      drawMapPreview(cv, map);
+    });
+    // (7 maps — grid wraps neatly, see style.css)
+    // difficulty
+    var dr = $('diffRow'); dr.innerHTML = '';
+    RA.DIFF_ORDER.forEach(function (id) {
+      var d = RA.DIFFS[id];
+      var b = document.createElement('button');
+      b.className = sel.diff === id ? 'active' : ''; b.dataset.diff = id;
+      b.innerHTML = d.name + ' <small>' + d.sub + '</small>';
+      b.addEventListener('click', function () { sel.diff = id; Core.saveSet('diff', id); RA.Sfx.play('ui'); renderLobby(); });
+      dr.appendChild(b);
+    });
+    // deploy summary
+    var mdef = RA.MODES[sel.mode], mapDef = sel.mode === 'train' ? RA.MAPS.training : RA.MAPS[sel.map], diff = RA.DIFFS[sel.diff];
+    var sub = sel.mode === 'train' ? '60초 · 무한 탄약 · 정지/이동 표적' : (sel.mode === 'ffa' ? '개인전 FFA · 나 vs AI 5명 · 선착 5킬/5선승' : (sel.mode === 'boss' ? '메가 보스전 · 1대1 레이드 · 격파 시 열쇠' : (sel.mode === 'one10' ? '👑 1대10 무쌍 · 5선승 · 적 10명' : (sel.mode === 'top' ? ('탑뷰 ' + Core.teamLabel(sel.topSize) + ' · 5선승') : (sel.mode === 'team' ? (Core.teamLabel(sel.teamSize) + ' 팀전 · 5선승') : (mdef.name + ' · 5선승'))))));
+    $('deploySummary').innerHTML = '<b>' + mdef.name + '</b><span class="ds-chip">' + mapDef.name + '</span><span class="ds-chip red">AI ' + diff.name + '</span><span style="font-size:11.5px;color:var(--muted)">' + sub + '</span>';
+    $('btnDeploy').querySelector('span').textContent = sel.mode === 'train' ? '훈련 시작' : '전투 시작';
+    var df = $('deployFixed'); if (df) df.querySelector('span').textContent = sel.mode === 'train' ? '훈련 시작' : '전투 시작';
+    // v3.6 loadout strip — the 4 equipped loadout weapons only (tap → armory slot filter)
+    var ls = $('loadoutStrip'); ls.innerHTML = '';
+    RA.SLOT_ORDER.forEach(function (slot, i) {
+      var meta = Core.slotMeta(slot);
+      var wid = s.loadout[slot];
+      var w = RA.WEAPONS[wid] || RA.WEAPONS[meta.def], sk = RA.SKIN_BY_ID[s['skin_' + wid]] || RA.SKINS[0];
+      var d = document.createElement('button'); d.type = 'button';
+      d.className = 'lo-item'; d.style.setProperty('--accent', sk.accent);
+      d.dataset.w = wid; d.dataset.slot = slot;
+      d.setAttribute('aria-label', meta.key + ' ' + meta.name + ' · ' + w.name);
+      d.innerHTML = '<b>' + meta.key + '</b><i class="lo-slot">' + meta.name + '</i><svg class="ic"><use href="#i-' + w.icon + '"></use></svg><span>' + w.name + '</span>';
+      d.addEventListener('click', function () { G.armorySlot = slot; G.armoryCat = 'all'; G.armoryTab = 'skins'; switchTab('armory'); });
+      ls.appendChild(d);
+    });
+    // stats
+    var winRate = s.matches ? Math.round(s.wins / s.matches * 100) : 0;
+    $('statsGrid').innerHTML =
+      '<div class="stat c"><b>' + s.wins + '</b><span>승리 · ' + winRate + '%</span></div>' +
+      '<div class="stat"><b>' + s.kills + '</b><span>총 처치</span></div>' +
+      '<div class="stat g"><b>' + s.hs + '</b><span>헤드샷</span></div>' +
+      '<div class="stat r"><b>' + s.best_streak + '</b><span>최다 연승</span></div>';
+    drawShowcase();
+  }
+
+  function weaponIconSave(wid) {
+    var w = RA.WEAPONS[wid], sk = RA.SKIN_BY_ID[G.save['skin_' + wid]] || RA.SKINS[0];
+    return sk;
+  }
+  function renderLoadoutBar() {
+    if (!G || !G.save) return;
+    var bar = $('loadoutBar'); if (!bar) return;
+    var s = G.save, lo = s.loadout || defaultLoadout();
+    bar.innerHTML = '';
+    RA.SLOT_ORDER.forEach(function (slot, i) {
+      var meta = Core.slotMeta(slot);
+      var wid = lo[slot], w = RA.WEAPONS[wid] || RA.WEAPONS[meta.def];
+      var sk = RA.SKIN_BY_ID[s['skin_' + wid]] || RA.SKINS[0];
+      var active = G.armorySlot === slot;
+      var b = document.createElement('button'); b.type = 'button';
+      b.className = 'ld-slot' + (active ? ' active' : '');
+      b.dataset.slot = slot; b.dataset.weapon = wid;
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      b.setAttribute('aria-label', meta.key + ' ' + meta.name + ' · ' + w.name + (active ? ' · 필터 중' : ' · 필터'));
+      b.innerHTML = '<span class="ld-top"><i class="ld-key">' + meta.key + '</i><b>' + meta.name + '</b></span>' +
+        '<svg class="ic ld-ic" style="color:' + sk.accent + '"><use href="#i-' + w.icon + '"></use></svg>' +
+        '<span class="ld-weap">' + w.name + '</span>';
+      b.addEventListener('click', function () {
+        G.armorySlot = (G.armorySlot === slot) ? null : slot;
+        G.armoryCat = 'all';
+        RA.Sfx.play('ui');
+        renderArmory();
+      });
+      bar.appendChild(b);
+    });
+    var note = $('ldFilterNote');
+    if (note) note.textContent = G.armorySlot ? ('필터 · ' + Core.slotMeta(G.armorySlot).name + ' · 다시 탭하면 해제') : '4-SLOT LOADOUT · 슬롯을 탭하면 필터';
+  }
+
+  function renderArmory() {
+    var s = G.save;
+    paintAnnouncement();
+    paintWallets();
+    var hkEl = $('armoryHeroCount');
+    if (hkEl) hkEl.textContent = 'WEAPON ARMORY · ' + (RA.visibleWeaponIds ? RA.visibleWeaponIds().length : 48) + ' WEAPONS' + (Core.canCheat() ? ' (👑 ' + RA.OP_WEAPON_ORDER.length + ')' : '');
+    var at = $('armoryTabs');
+    if (at) Array.prototype.forEach.call(at.children, function (b) { b.classList.toggle('active', b.dataset.armorytab === G.armoryTab); });
+    var crEl = $('armoryCrate');
+    $('armorySkins').classList.toggle('hidden', G.armoryTab !== 'skins');
+    $('armoryAvatar').classList.toggle('hidden', G.armoryTab !== 'avatar');
+    if (crEl) crEl.classList.toggle('hidden', G.armoryTab !== 'crate');
+    if (G.armoryTab === 'avatar') { renderAvatarShop(); return; }
+    if (G.armoryTab === 'crate') { renderCrateShop(); return; }
+    renderLoadoutBar();
+    if (!G.armoryCat) G.armoryCat = 'all';
+    var slotFilter = G.armorySlot || null;
+    var canOp = Core.canCheat();
+    var visOrder = canOp ? RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER) : RA.WEAPON_ORDER.slice();
+    function inFilter(wid) {
+      var w = RA.WEAPONS[wid];
+      if (!w) return false;
+      if (G.armoryCat !== 'all' && w.category !== G.armoryCat) return false;
+      if (slotFilter && RA.slotOf(wid) !== slotFilter) return false;
+      return true;
+    }
+    var list = visOrder.filter(inFilter);
+    if (G.armoryCat === 'op' && !canOp) { G.armoryCat = 'all'; list = visOrder.filter(inFilter); }
+    if (!list.length) { G.armoryCat = 'all'; slotFilter = G.armorySlot || null; list = visOrder.filter(inFilter); }
+    // category filter pills (👑 전용 expanded only for admin/subadmin sessions)
+    var cats = $('armoryCats');
+    if (cats) {
+      cats.innerHTML = '';
+      RA.WCATS.forEach(function (c) {
+        if (c.opOnly && !canOp) return;
+        var cnt = c.id === 'all' ? visOrder.length : visOrder.filter(function (wid) { return RA.WEAPONS[wid].category === c.id; }).length;
+        var cb = document.createElement('button');
+        cb.className = 'cat-pill' + (G.armoryCat === c.id ? ' active' : '') + (c.opOnly ? ' cat-op' : '');
+        cb.dataset.cat = c.id;
+        cb.innerHTML = c.name + '<span class="cp-n">' + cnt + '</span>';
+        cb.addEventListener('click', function () { G.armoryCat = c.id; RA.Sfx.play('ui'); renderArmory(); });
+        cats.appendChild(cb);
+      });
+    }
+    if (list.indexOf(G.armoryWeapon) < 0) G.armoryWeapon = list[0] || 'ar';
+    var wt = $('weaponTabs'); wt.innerHTML = '';
+    list.forEach(function (wid) {
+      var w = RA.WEAPONS[wid];
+      var unlocked = Core.isWeaponUnlocked(wid);
+      var isOp = !!(RA.isOpWeapon && RA.isOpWeapon(wid));
+      var eqSlot = RA.slotOf(wid), eq = s.loadout[eqSlot] === wid;
+      var b = document.createElement('button'); b.type = 'button';
+      b.className = (G.armoryWeapon === wid ? 'active ' : '') + (unlocked ? '' : 'locked-w ') + (eq ? 'eq-w ' : '') + (isOp ? 'op-w' : ''); b.dataset.w = wid; b.dataset.slot = eqSlot;
+      b.innerHTML = (isOp ? '<i class="w-op">👑 전용</i>' : (unlocked ? '' : '<i class="w-lock"><svg class="ic"><use href="#i-key"></use></svg>' + Core.priceOf(w.keyCost) + '</i>')) + '<svg class="ic"><use href="#i-' + w.icon + '"></use></svg> <span>' + w.name + '</span>' +
+        (eq ? '<i class="w-eq">장착됨 · ' + (RA.SLOT_ORDER.indexOf(eqSlot) + 1) + '</i>' : '');
+      b.addEventListener('click', function () {
+        G.armoryWeapon = wid;
+        RA.Sfx.play('ui');
+        if (unlocked && s.loadout[eqSlot] !== wid) Core.equipToSlot(wid);
+        else renderArmory();
+      });
+      wt.appendChild(b);
+    });
+    var wid = G.armoryWeapon, w = RA.WEAPONS[wid], equippedId = s['skin_' + wid] || 'classic';
+    var lockEl = $('weaponLock'), grid = $('skinGrid');
+    if (!Core.isWeaponUnlocked(wid)) {
+      grid.classList.add('hidden'); grid.innerHTML = '';
+      lockEl.classList.remove('hidden');
+      var adm = Core.canCheat();
+      var costTxt = '<svg class="ic"><use href="#i-key"></use></svg>' + Core.priceLabelHtml(w.keyCost, adm) + '<span>해금</span>';
+      lockEl.innerHTML = '<div class="wlock-ic"><svg viewBox="0 0 64 24" style="fill:currentColor"><use href="#i-' + w.icon + '"></use></svg></div>' +
+        '<h3>' + w.name + '</h3><div class="wl-code">' + w.code + ' · ' + w.label + '</div>' +
+        '<div class="wl-desc">' + w.desc + '</div>' +
+        '<div class="wl-stats"><div class="wl-stat"><b>' + w.dmg + '</b><span>공격력</span></div><div class="wl-stat"><b>' + (w.mag === Infinity ? '∞' : w.mag) + '</b><span>탄창</span></div><div class="wl-stat"><b>' + (w.interval <= 0.1 ? '초고속' : (w.interval <= 0.25 ? '빠름' : (w.interval <= 0.6 ? '보통' : '강한 한 방'))) + '</b><span>연사</span></div><div class="wl-stat"><b>' + w.adsZoom.toFixed(1) + 'x</b><span>줌</span></div></div>' +
+        '<button class="wl-unlock" id="btnUnlockWeapon">' + costTxt + '</button>' +
+        '<div class="wl-code" style="margin-top:6px;color:var(--muted)">보유 열쇠 ' + (adm ? '∞' : s.keys) + '개 · 승리 · 퀘스트 · 훈련장 15점으로 열쇠를 모으세요</div>';
+      var ub = $('btnUnlockWeapon');
+      if (ub) ub.addEventListener('click', function () { Core.unlockWeapon(wid); renderArmory(); });
+      return;
+    }
+    lockEl.classList.add('hidden'); lockEl.innerHTML = '';
+    grid.classList.remove('hidden'); grid.innerHTML = '';
+    RA.SKINS.forEach(function (sk) {
+      var owned = !!s['skin_own_' + sk.id];
+      var equipped = equippedId === sk.id;
+      var rar = RA.RARITIES[sk.rarity] || RA.RARITIES.common;
+      var card = document.createElement('div');
+      card.className = 'skin-card rar-' + rar.id + (equipped ? ' equipped' : '');
+      card.style.setProperty('--acc', sk.accent);
+      card.style.setProperty('--rc', rar.color);
+      card.style.setProperty('--rglow', rar.glow);
+      card.dataset.skin = sk.id;
+      card.dataset.rarity = rar.id;
+      var btnCls = equipped ? 'equipped' : (owned ? 'owned' : 'locked');
+      var adm2 = Core.canCheat();
+      var btnTxt = equipped ? '<svg class="ic"><use href="#i-check"></use></svg> 장착 중' : (owned ? '장착' : '<svg class="ic"><use href="#i-pickles"></use></svg>' + Core.priceLabelHtml(sk.price, adm2));
+      var html = '<div class="skin-preview">' +
+        '<span class="rar-badge">' + rar.name + '</span>' +
+        '<svg viewBox="0 0 64 24" style="color:' + sk.accent + '"><use href="#i-' + w.icon + '"></use></svg>' +
+        '</div><div class="skin-body"><div class="skin-name"><b>' + sk.name + '</b><em>' + sk.sub + ' · ' + rar.en + '</em></div><div class="skin-desc">' + sk.desc + ' · ' + w.name + '</div>';
+      html += '<button class="skin-btn ' + btnCls + '" data-act-skin="' + sk.id + '">' + btnTxt + '</button></div>';
+      card.innerHTML = html;
+      card.querySelector('.skin-preview').style.background = 'radial-gradient(ellipse at 50% 100%, ' + sk.accent + '55, transparent 70%), linear-gradient(160deg,' + sk.body + ',' + sk.dark + ')';
+      card.querySelector('.skin-btn').addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (equipped) return;
+        var skPrice = Core.priceOf(sk.price);
+        if (owned) {
+          Core.saveSet('skin_' + wid, sk.id); RA.Sfx.play('equip'); toast(sk.name + ' 스킨 장착 완료'); renderArmory(); drawShowcase();
+        } else if (Core.canCheat() || s.coins >= skPrice) {
+          if (!Core.canCheat()) { s.coins -= skPrice; Core.saveSet('coins', s.coins); }
+          Core.saveSet('skin_own_' + sk.id, 1); Core.saveSet('skin_' + wid, sk.id);
+          Core.questEvent('purchase', 1);
+          RA.Sfx.play('buy'); toast(sk.name + ' 스킨 해금 · 장착 완료!' + (Core.canCheat() ? ' (관리자 ∞ 해금)' : '')); renderArmory(); drawShowcase();
+        } else {
+          RA.Sfx.play('deny'); toast('피클스가 부족합니다 · ' + (skPrice - s.coins) + ' 피클스 더 필요');
+        }
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  /* ============================================================
+     AVATAR CUSTOMIZATION (chunky blocky R6/R15 preview + shop)
+     ============================================================ */
+  function renderAvatarShop() {
+    var s = G.save;
+    paintWallets();
+    drawAvatarPreview($('avCanvas'), Core.avatar('head').id, Core.avatar('outfit').id, Core.avatar('face').id, 1);
+    var tag = $('avStageTag');
+    if (tag) tag.textContent = 'MY AVATAR · ' + Core.avatar('outfit').sub;
+    var wrap = $('avCats');
+    var prevScroll = {};
+    Array.prototype.forEach.call(wrap.children, function (sec) { var rr = sec.querySelector('.av-row'); if (rr) prevScroll[sec.dataset.cat] = rr.scrollLeft; });
+    wrap.innerHTML = '';
+    var CATS = [
+      { kind: 'head', label: '헤어 / 모자', en: 'HEAD' },
+      { kind: 'outfit', label: '복장', en: 'OUTFIT' },
+      { kind: 'face', label: '표정 / 바이저', en: 'FACE' }
+    ];
+    CATS.forEach(function (c) {
+      var list = RA.AVATAR[c.kind + 's'], cur = s['av_' + c.kind];
+      var sec = document.createElement('section'); sec.className = 'av-cat'; sec.dataset.cat = c.kind;
+      var head = document.createElement('div'); head.className = 'av-cat-head';
+      head.innerHTML = '<b>' + c.label + '</b><em>' + c.en + '</em>';
+      sec.appendChild(head);
+      var row = document.createElement('div'); row.className = 'av-row';
+      list.forEach(function (it) {
+        var owned = !!s['av_own_' + c.kind + '_' + it.id];
+        var equipped = cur === it.id;
+        var card = document.createElement('div');
+        var rar = RA.RARITIES[it.rarity] || RA.RARITIES.common;
+        card.className = 'av-card rar-' + rar.id + (equipped ? ' equipped' : '');
+        card.dataset.av = c.kind + ':' + it.id;
+        card.dataset.rarity = rar.id;
+        card.style.setProperty('--rc', rar.color);
+        card.style.setProperty('--rglow', rar.glow);
+        var btnCls = equipped ? 'equipped' : (owned ? 'owned' : 'locked');
+        var admA = Core.canCheat();
+        var btnTxt = equipped ? '<svg class="ic"><use href="#i-check"></use></svg> 장착 중' : (owned ? '장착' : '<svg class="ic"><use href="#i-pickles"></use></svg>' + Core.priceLabelHtml(it.price, admA));
+        card.innerHTML = '<div class="av-thumb"><canvas width="232" height="208"></canvas><span class="rar-badge">' + rar.name + '</span></div><b>' + it.name + '</b><em>' + it.sub + ' · ' + rar.en + '</em><button class="skin-btn ' + btnCls + '">' + btnTxt + '</button>';
+        var thHead = Core.avatar('head').id, thOutfit = Core.avatar('outfit').id, thFace = Core.avatar('face').id;
+        if (c.kind === 'head') thHead = it.id; else if (c.kind === 'outfit') thOutfit = it.id; else thFace = it.id;
+        drawAvatarPreview(card.querySelector('canvas'), thHead, thOutfit, thFace, 0);
+        card.querySelector('.skin-btn').addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          if (equipped) return;
+          var itPrice = Core.priceOf(it.price);
+          if (owned) {
+            Core.saveSet('av_' + c.kind, it.id); RA.Sfx.play('equip'); toast(it.name + ' 장착 완료'); renderAvatarShop();
+          } else if (Core.canCheat() || s.coins >= itPrice) {
+            if (!Core.canCheat()) { s.coins -= itPrice; Core.saveSet('coins', s.coins); }
+            Core.saveSet('av_own_' + c.kind + '_' + it.id, 1); Core.saveSet('av_' + c.kind, it.id);
+            Core.questEvent('purchase', 1);
+            RA.Sfx.play('buy'); toast(it.name + ' 해금 · 장착 완료!' + (Core.canCheat() ? ' (관리자 ∞ 해금)' : '')); renderAvatarShop();
+          } else {
+            RA.Sfx.play('deny'); toast('피클스가 부족합니다 · ' + (itPrice - s.coins) + ' 피클스 더 필요');
+          }
+        });
+        row.appendChild(card);
+      });
+      sec.appendChild(row);
+      wrap.appendChild(sec);
+      if (prevScroll[c.kind]) row.scrollLeft = prevScroll[c.kind];
+    });
+    drawShowcase();
+  }
+
+  function drawAvatarPreview(canvas, headId, outfitId, faceId, big, opts) {
+    if (!canvas) return;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    opts = opts || {};
+    var W = canvas.width, H = canvas.height;
+    if (!opts.noClear) ctx.clearRect(0, 0, W, H);
+    var headIt = RA.AVATAR.heads_BY_ID[headId] || RA.AVATAR.heads[0];
+    var outIt = RA.AVATAR.outfits_BY_ID[outfitId] || RA.AVATAR.outfits[0];
+    var faceIt = RA.AVATAR.faces_BY_ID[faceId] || RA.AVATAR.faces[0];
+    var s = opts.scale != null ? opts.scale : (big ? 252 : 98);
+    var cx = opts.cx != null ? opts.cx : W / 2, feet = opts.feet != null ? opts.feet : (big ? H - 18 : H - 6);
+    var skin = '#f2c69d', hair = '#1d222d';
+    function X(m) { return cx + m * s; }
+    function Y(m) { return feet - m * s; }
+    // soft ground shadow ellipse
+    var shR = 0.60 * s;
+    var sg = ctx.createRadialGradient(cx, feet + 3, 0, cx, feet + 3, shR);
+    sg.addColorStop(0, 'rgba(0,0,0,.46)'); sg.addColorStop(0.55, 'rgba(0,0,0,.24)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save(); ctx.translate(cx, feet + 3); ctx.scale(1, 0.24); ctx.translate(-cx, -(feet + 3));
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(cx, feet + 3, shR, 0, 6.3); ctx.fill();
+    ctx.restore();
+    function rrPath(px, py, pw, ph, r) {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(px, py, pw, ph, r); else ctx.rect(px, py, pw, ph);
+    }
+    function block(x0, y0, w, h, color, opt) {
+      opt = opt || {};
+      var px = X(x0), py = Y(y0 + h), pw = w * s, ph = h * s;
+      var r = Math.min(pw, ph) * (opt.r == null ? 0.16 : opt.r);
+      if (opt.glow) { ctx.save(); ctx.shadowColor = opt.glow; ctx.shadowBlur = big ? 18 : 8; }
+      ctx.fillStyle = color; rrPath(px, py, pw, ph, r); ctx.fill();
+      if (opt.glow) ctx.restore();
+      if (opt.plain) return;
+      ctx.save(); rrPath(px, py, pw, ph, r); ctx.clip();
+      var lg = ctx.createLinearGradient(0, py, 0, py + ph);
+      lg.addColorStop(0, 'rgba(255,255,255,.18)'); lg.addColorStop(0.4, 'rgba(255,255,255,.02)'); lg.addColorStop(1, 'rgba(0,0,0,.20)');
+      ctx.fillStyle = lg; ctx.fillRect(px, py, pw, ph);
+      ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(px, py, pw, Math.max(1, ph * 0.07));
+      ctx.restore();
+    }
+    function eyes(dark, glow, narrow) {
+      var rx = 0.036 * s, ry = (narrow ? 0.048 : 0.062) * s;
+      [-0.09, 0.09].forEach(function (ex) {
+        ctx.save();
+        if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = big ? 14 : 7; }
+        ctx.fillStyle = dark;
+        ctx.beginPath(); ctx.ellipse(X(ex), Y(1.70), rx, ry, 0, 0, 6.3); ctx.fill();
+        ctx.restore();
+      });
+    }
+    // ===== LEGS (chunky straight block limbs) =====
+    block(-0.285, 0.13, 0.245, 0.57, outIt.pants);
+    block(0.04, 0.13, 0.245, 0.57, outIt.pants);
+    block(-0.30, 0.0, 0.27, 0.15, outIt.shoe);
+    block(0.03, 0.0, 0.27, 0.15, outIt.shoe);
+    // ===== TORSO (classic rectangular R6 torso) =====
+    block(-0.27, 0.71, 0.54, 0.69, outIt.body);
+    block(-0.28, 1.32, 0.56, 0.085, outIt.trim);
+    block(-0.028, 0.79, 0.056, 0.55, outIt.trim);
+    block(-0.105, 1.15, 0.21, 0.115, outIt.trim);
+    block(-0.065, 1.175, 0.13, 0.065, outIt.dark, { r: 0.2 });
+    block(-0.275, 0.72, 0.55, 0.055, outIt.dark);
+    // ===== ARMS (chunky straight blocks at the sides) =====
+    block(-0.47, 0.80, 0.20, 0.60, outIt.sleeve);
+    block(-0.47, 0.77, 0.20, 0.075, outIt.trim);
+    block(-0.465, 0.63, 0.19, 0.16, skin, { r: 0.2 });
+    block(0.27, 0.80, 0.20, 0.60, outIt.sleeve);
+    block(0.27, 0.77, 0.20, 0.075, outIt.trim);
+    block(0.275, 0.63, 0.19, 0.16, skin, { r: 0.2 });
+    // ===== HEAD (iconic wide blocky head) =====
+    block(-0.23, 1.49, 0.46, 0.42, skin, { r: 0.2 });
+    block(-0.235, 1.815, 0.47, 0.10, hair, { r: 0.24 });
+    block(-0.235, 1.70, 0.038, 0.125, hair, { r: 0.3 });
+    block(0.197, 1.70, 0.038, 0.125, hair, { r: 0.3 });
+    block(-0.085, 1.80, 0.17, 0.045, hair, { r: 0.3 });
+    // ===== FACE =====
+    var coverEyes = (faceIt.id === 'shades' || faceIt.id === 'visor' || headIt.id === 'goggles');
+    if (!coverEyes) {
+      if (faceIt.id === 'neon') eyes(faceIt.eyes, faceIt.glow, false);
+      else eyes(faceIt.eyes, null, faceIt.id === 'serious');
+      ctx.save();
+      ctx.strokeStyle = faceIt.eyes; ctx.lineWidth = Math.max(1.5, s * 0.014); ctx.lineCap = 'round';
+      if (faceIt.id === 'smile') { ctx.beginPath(); ctx.arc(X(0), Y(1.665), 0.075 * s, 0.14 * Math.PI, 0.86 * Math.PI); ctx.stroke(); }
+      else if (faceIt.id === 'serious') { ctx.beginPath(); ctx.moveTo(X(-0.06), Y(1.60)); ctx.lineTo(X(0.06), Y(1.60)); ctx.stroke(); }
+      else if (faceIt.id === 'classic') { ctx.beginPath(); ctx.arc(X(0), Y(1.66), 0.055 * s, 0.16 * Math.PI, 0.84 * Math.PI); ctx.stroke(); }
+      ctx.restore();
+    }
+    if (faceIt.id === 'shades') {
+      block(-0.20, 1.635, 0.40, 0.115, faceIt.eyes, { r: 0.3 });
+      block(-0.185, 1.71, 0.13, 0.022, 'rgba(255,255,255,.34)', { plain: true, r: 0.4 });
+      block(-0.20, 1.67, 0.02, 0.035, '#2a3140', { plain: true, r: 0.3 });
+      block(0.18, 1.67, 0.02, 0.035, '#2a3140', { plain: true, r: 0.3 });
+    } else if (faceIt.id === 'visor') {
+      block(-0.205, 1.63, 0.41, 0.125, '#0b1d25', { r: 0.32 });
+      block(-0.18, 1.665, 0.36, 0.055, faceIt.eyes, { glow: faceIt.glow, plain: true, r: 0.45 });
+      block(-0.15, 1.688, 0.30, 0.012, 'rgba(255,255,255,.65)', { plain: true, r: 0.5 });
+    }
+    // ===== HEAD GEAR =====
+    if (headIt.id === 'cap') {
+      block(-0.25, 1.80, 0.50, 0.155, headIt.color, { r: 0.42 });
+      block(-0.275, 1.765, 0.55, 0.055, shadeHex(headIt.color, 0.72), { r: 0.4 });
+      ctx.fillStyle = shadeHex(headIt.color, 1.18); ctx.beginPath(); ctx.arc(X(0), Y(1.955), 0.022 * s, 0, 6.3); ctx.fill();
+      block(-0.02, 1.90, 0.06, 0.04, shadeHex(headIt.color, 1.2), { plain: true, r: 0.5 });
+    } else if (headIt.id === 'beanie') {
+      block(-0.245, 1.76, 0.49, 0.225, headIt.color, { r: 0.36 });
+      block(-0.25, 1.755, 0.50, 0.075, shadeHex(headIt.color, 0.74), { r: 0.35 });
+      ctx.fillStyle = shadeHex(headIt.color, 1.22); ctx.beginPath(); ctx.arc(X(0), Y(2.0), 0.05 * s, 0, 6.3); ctx.fill();
+    } else if (headIt.id === 'headset') {
+      ctx.save();
+      ctx.strokeStyle = headIt.color; ctx.lineWidth = Math.max(3, s * 0.04); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(X(0), Y(1.70), 0.255 * s, Math.PI, 2 * Math.PI); ctx.stroke();
+      ctx.restore();
+      block(-0.305, 1.61, 0.085, 0.17, headIt.color, { r: 0.32 });
+      block(0.22, 1.61, 0.085, 0.17, headIt.color, { r: 0.32 });
+      block(-0.295, 1.665, 0.04, 0.06, headIt.glow, { glow: headIt.glow, plain: true, r: 0.4 });
+      block(0.255, 1.665, 0.04, 0.06, headIt.glow, { glow: headIt.glow, plain: true, r: 0.4 });
+      ctx.save();
+      ctx.strokeStyle = headIt.color; ctx.lineWidth = Math.max(2, s * 0.022); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(X(0.235), Y(1.64)); ctx.quadraticCurveTo(X(0.20), Y(1.55), X(0.075), Y(1.575)); ctx.stroke();
+      ctx.fillStyle = headIt.glow; ctx.beginPath(); ctx.arc(X(0.07), Y(1.575), 0.024 * s, 0, 6.3); ctx.fill();
+      ctx.restore();
+    } else if (headIt.id === 'goggles') {
+      block(-0.245, 1.755, 0.49, 0.055, '#222833', { r: 0.4 });
+      [-0.095, 0.095].forEach(function (gx) {
+        ctx.save();
+        ctx.shadowColor = headIt.glass; ctx.shadowBlur = big ? 10 : 4;
+        ctx.fillStyle = 'rgba(255, 211, 90, .46)';
+        ctx.beginPath(); ctx.arc(X(gx), Y(1.71), 0.088 * s, 0, 6.3); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = headIt.color; ctx.lineWidth = Math.max(2, s * 0.024);
+        ctx.beginPath(); ctx.arc(X(gx), Y(1.71), 0.088 * s, 0, 6.3); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(X(gx - 0.028), Y(1.742), 0.022 * s, 0, 6.3); ctx.fill();
+      });
+      ctx.strokeStyle = headIt.color; ctx.lineWidth = Math.max(2, s * 0.02);
+      ctx.beginPath(); ctx.moveTo(X(-0.012), Y(1.72)); ctx.lineTo(X(0.012), Y(1.72)); ctx.stroke();
+    } else if (headIt.id === 'crown') {
+      ctx.fillStyle = headIt.color;
+      ctx.beginPath();
+      ctx.moveTo(X(-0.20), Y(1.87)); ctx.lineTo(X(-0.21), Y(2.01)); ctx.lineTo(X(-0.13), Y(1.94)); ctx.lineTo(X(-0.06), Y(2.04));
+      ctx.lineTo(X(0), Y(1.95)); ctx.lineTo(X(0.06), Y(2.04)); ctx.lineTo(X(0.13), Y(1.94)); ctx.lineTo(X(0.21), Y(2.01)); ctx.lineTo(X(0.20), Y(1.87));
+      ctx.closePath(); ctx.fill();
+      block(-0.21, 1.845, 0.42, 0.06, shadeHex(headIt.color, 0.8), { r: 0.35 });
+      [-0.11, 0, 0.11].forEach(function (gx) {
+        ctx.fillStyle = gx === 0 ? headIt.gem : '#fff6c8';
+        ctx.beginPath(); ctx.arc(X(gx), Y(1.875), 0.022 * s, 0, 6.3); ctx.fill();
+      });
+    }
+    if (opts.weapon) drawHeldWeapon(ctx, X, Y, s, opts.weapon, opts.skinId);
+  }
+
+  /* ---- v3: blocky held weapon + bright sunlit stadium showcase backdrop ---- */
+  function drawHeldWeapon(ctx, X, Y, s, wid, skinId) {
+    var w = RA.WEAPONS[wid] || RA.WEAPONS.ar;
+    var sk = RA.SKIN_BY_ID[skinId || (G && G.save['skin_' + wid])] || RA.SKIN_BY_ID.classic || RA.SKINS[0];
+    var isMelee = !!w.melee;
+    var isHeavy = (wid === 'rpg' || wid === 'plasma_rpg' || wid === 'minigun' || wid === 'lmg' || wid === 'flamethrower');
+    var isPistol = (wid === 'pistol' || wid === 'deagle' || wid === 'revolver' || wid === 'silenced' || wid === 'rail_pistol' || wid === 'dual' || w.grenade);
+    var isSniper = (w.scope || wid === 'crossbow' || wid === 'bow');
+    var L = isMelee ? 1.18 : (isSniper ? 1.16 : (isHeavy ? 1.02 : (isPistol ? 0.62 : 0.94)));
+    var hH = isHeavy ? 0.135 : (isPistol ? 0.10 : 0.105);
+    ctx.save();
+    ctx.translate(X(0.40), Y(0.72));
+    ctx.rotate(-0.36);
+    function rr(x, y, ww, hh, r) {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, ww, hh, r); else ctx.rect(x, y, ww, hh);
+    }
+    function part(px, py, pw, ph, col, r, glow) {
+      if (glow) { ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = s * 0.06; }
+      ctx.fillStyle = col; rr(px * s, py * s, pw * s, ph * s, (r == null ? 0.14 : r) * Math.min(pw * s, ph * s)); ctx.fill();
+      if (glow) ctx.restore();
+    }
+    // slight dark outline for chunky arcade read
+    ctx.lineJoin = 'round';
+    if (isMelee) {
+      part(-0.06, -0.05, 0.26, 0.075, sk.dark, 0.3);      // grip
+      part(0.02, -0.115, 0.10, 0.20, sk.accent, 0.25);     // guard
+      part(0.11, -0.115, L, 0.085, sk.glow, 0.3, sk.glow); // blade
+      part(0.13, -0.08, L * 0.94, 0.026, '#ffffff', 0.4);  // edge shine
+      part(0.10, -0.04, 0.12, 0.035, sk.accent, 0.4);
+    } else {
+      part(-0.12, -hH, 0.30, hH * 1.9, sk.body, 0.22);      // stock/receiver
+      part(0.16, -hH * 0.82, L * 0.52, hH * 1.22, sk.body, 0.18);
+      part(0.16 + L * 0.52, -hH * 0.55, L * 0.30, hH * 0.66, sk.dark, 0.2); // barrel
+      part(0.16 + L * 0.80, -hH * 0.72, L * 0.10, hH * 1.06, sk.accent, 0.3); // muzzle
+      part(0.20, -hH * 1.18, L * 0.30, hH * 0.42, sk.dark, 0.3); // top rail
+      part(0.20, -hH * 1.02, L * 0.26, hH * 0.18, sk.glow, 0.4, sk.glow); // glow core
+      part(0.30, hH * 0.55, hH * 0.8, hH * 1.3, sk.dark, 0.2); // magazine
+      part(-0.14, hH * 0.2, 0.20, hH * 1.4, sk.dark, 0.25); // grip
+      if (isSniper) part(0.28, -hH * 2.1, L * 0.36, hH * 0.75, sk.dark, 0.4); // scope
+      if (isHeavy) part(0.30, -hH * 1.55, L * 0.34, hH * 0.6, sk.accent, 0.3);
+      part(0.34, hH * 0.7, 0.17, hH * 1.25, '#f2c69d', 0.35); // gripping hand
+    }
+    ctx.restore();
+  }
+
+  function drawShowcaseBackdrop(ctx, W, H) {
+    // bright sunlit stadium
+    var sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#2f8ff5'); sky.addColorStop(0.5, '#8fd8ff'); sky.addColorStop(1, '#e8f7ff');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    // sun + halo
+    var sx = W * 0.8, sy = H * 0.24;
+    var sg = ctx.createRadialGradient(sx, sy, 4, sx, sy, H * 0.52);
+    sg.addColorStop(0, 'rgba(255,250,214,.98)'); sg.addColorStop(0.28, 'rgba(255,243,175,.75)'); sg.addColorStop(1, 'rgba(255,246,190,0)');
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, H * 0.52, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#fffbe0'; ctx.beginPath(); ctx.arc(sx, sy, H * 0.14, 0, 6.3); ctx.fill();
+    // drift clouds
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    [[0.1, 0.18, 0.075], [0.17, 0.13, 0.055], [0.31, 0.24, 0.06], [0.36, 0.21, 0.045], [0.55, 0.16, 0.065], [0.62, 0.2, 0.045], [0.9, 0.34, 0.055]].forEach(function (c) {
+      ctx.beginPath(); ctx.ellipse(W * c[0], H * c[1], H * c[2] * 1.7, H * c[2], 0, 0, 6.3); ctx.fill();
+    });
+    // stadium stands left & right with team colors
+    function stand(x0, x1, dir) {
+      var baseY = H * 0.55;
+      ctx.fillStyle = '#ffd23f'; ctx.fillRect(x0, baseY, x1 - x0, H * 0.2);
+      ctx.fillStyle = '#ff4655'; ctx.fillRect(x0, baseY + H * 0.03, x1 - x0, H * 0.03);
+      ctx.fillStyle = '#2f8bff'; ctx.fillRect(x0, baseY + H * 0.1, x1 - x0, H * 0.03);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x0, baseY + H * 0.16, x1 - x0, H * 0.04);
+      // crowd dots
+      for (var i = 0; i < 14; i++) {
+        ctx.fillStyle = i % 3 === 0 ? '#1b2b45' : (i % 3 === 1 ? '#ffffff' : '#ff9f43');
+        var px = x0 + (x1 - x0) * (i + 0.5) / 14, py = baseY + H * (0.005 + (i % 2) * 0.012);
+        ctx.beginPath(); ctx.arc(px, py, H * 0.012, 0, 6.3); ctx.fill();
+      }
+    }
+    stand(0, W * 0.17, 1); stand(W * 0.83, W, -1);
+    // pitch / stud floor
+    var fl = ctx.createLinearGradient(0, H * 0.52, 0, H);
+    fl.addColorStop(0, '#f6fbff'); fl.addColorStop(1, '#cfe4f6');
+    ctx.fillStyle = fl;
+    ctx.beginPath(); ctx.moveTo(W * 0.12, H * 0.52); ctx.lineTo(W * 0.88, H * 0.52); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    // perspective field lines + center emblem
+    ctx.strokeStyle = 'rgba(47,139,255,.28)'; ctx.lineWidth = Math.max(2, H * 0.012);
+    ctx.beginPath(); ctx.moveTo(W * 0.32, H * 0.52); ctx.lineTo(W * 0.08, H); ctx.moveTo(W * 0.68, H * 0.52); ctx.lineTo(W * 0.92, H); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(W * 0.34, H * 0.86, W * 0.22, H * 0.11, 0, 0, 6.3); ctx.stroke();
+    // bright studs
+    ctx.fillStyle = 'rgba(47,139,255,.18)';
+    for (var gy = 0; gy < 3; gy++) for (var gx = 0; gx < 14; gx++) {
+      var tx = W * (0.06 + gx * 0.068) + (gy % 2) * W * 0.034, ty = H * (0.62 + gy * 0.13);
+      ctx.beginPath(); ctx.arc(tx, ty, H * 0.016, 0, 6.3); ctx.fill();
+    }
+    // big soft center emblem behind the operator
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    ctx.strokeStyle = '#1b2b45'; ctx.lineWidth = H * 0.03;
+    ctx.beginPath(); ctx.arc(W * 0.34, H * 0.55, H * 0.28, 0, 6.3); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W * 0.34, H * 0.55, H * 0.17, 0, 6.3); ctx.stroke();
+    ctx.restore();
+    // highlight spotlight under the avatar
+    var sp = ctx.createRadialGradient(W * 0.34, H * 0.9, 4, W * 0.34, H * 0.9, W * 0.22);
+    sp.addColorStop(0, 'rgba(255,255,255,.55)'); sp.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sp; ctx.beginPath(); ctx.ellipse(W * 0.34, H * 0.9, W * 0.22, H * 0.12, 0, 0, 6.3); ctx.fill();
+  }
+
+  function drawShowcase() {
+    var cv = $('showcaseCanvas'); if (!cv || !G || !G.save) return;
+    var ctx = cv.getContext('2d'); if (!ctx) return;
+    var W = cv.width, H = cv.height;
+    drawShowcaseBackdrop(ctx, W, H);
+    var head = Core.avatar('head'), outfit = Core.avatar('outfit'), face = Core.avatar('face');
+    var wid = (G.save.loadout && G.save.loadout.primary && RA.WEAPONS[G.save.loadout.primary]) ? G.save.loadout.primary : (G.save.last_weapon && RA.WEAPONS[G.save.last_weapon] ? G.save.last_weapon : 'ar');
+    if (!Core.isWeaponUnlocked(wid)) wid = 'ar';
+    var w = RA.WEAPONS[wid];
+    var sk = RA.SKIN_BY_ID[G.save['skin_' + wid]] || RA.SKINS[0];
+    drawAvatarPreview(cv, head.id, outfit.id, face.id, true, { noClear: true, cx: W * 0.34, feet: H - 22, scale: 118, weapon: wid, skinId: sk.id });
+    var chip = $('showcaseChip'), info = $('showcaseInfo');
+    if (chip) chip.textContent = 'MY OPERATOR · ' + outfit.name;
+    if (info) {
+      var admRk = Core.isAdmin();
+      var rk = admRk ? maxRank() : RA.rankFor(G.save.rp).rank;
+      var rar = RA.RARITIES[sk.rarity] || RA.RARITIES.common;
+      info.innerHTML = '<div class="si-row"><span class="si-k">장착 무기</span><b>' + w.name + '</b></div>' +
+        '<div class="si-row"><span class="si-k">스킨</span><b style="color:' + sk.accent + '">' + sk.name + ' <em style="color:' + rar.color + '">' + rar.name + '</em></b></div>' +
+        '<div class="si-row"><span class="si-k">아바타</span><b>' + head.name + ' · ' + face.name + '</b></div>' +
+        '<div class="si-row"><span class="si-k">랭크</span><b style="color:' + (admRk ? '#c9293b' : rk.color) + '">' + rk.name + ' · ' + (admRk ? '만렙' : G.save.rp + ' RP') + '</b></div>';
+    }
+  }
+
+  /* ============================================================
+     v3: SCOREBOARD OVERLAY (hold Tab / tap board button)
+     ============================================================ */
+  function boardTier(ent) {
+    if (ent.isPlayer) {
+      if (Core.isAdmin()) { var top = maxRank(); return { name: top.name, color: top.color, en: top.sub, maxed: true }; }
+      var rk = RA.rankFor(G.save.rp); return { name: rk.rank.name, color: rk.rank.color, en: rk.rank.sub };
+    }
+    var sc = (ent.kills || 0) * 100 + (ent.damage || 0) * 0.5 + (ent.headshots || 0) * 40;
+    var tiers = [
+      { min: 500, name: '챔피언', color: '#ff5c74' }, { min: 350, name: '마스터', color: '#c77dff' },
+      { min: 240, name: '다이아', color: '#6fb8ff' }, { min: 160, name: '골드', color: '#ffc93c' }, { min: 80, name: '실버', color: '#b8c4d4' }
+    ];
+    for (var i = 0; i < tiers.length; i++) if (sc >= tiers[i].min) return tiers[i];
+    return { name: '브론즈', color: '#cd8b52' };
+  }
+  function renderScoreboard() {
+    var el = $('scoreboard'); if (!el || !G || !G.match || !G.ents) return;
+    var h = '<div class="sb-head"><b>SCOREBOARD</b><span>' + (G.match.training ? 'TRAINING' : 'ROUND ' + G.match.round + ' · ALPHA ' + G.match.score[0] + ' : ' + G.match.score[1] + ' OMEGA') + '</span></div>';
+    h += '<div class="sb-cols"><span>선수</span><span>랭크</span><span>K</span><span>D</span><span>DMG</span></div><div class="sb-body">';
+    var list = G.ents.slice().sort(function (a, b) { return (a.team - b.team) || ((b.kills || 0) - (a.kills || 0)) || ((b.damage || 0) - (a.damage || 0)); });
+    list.forEach(function (e) {
+      var t = boardTier(e);
+      h += '<div class="sb-row ' + (e.isPlayer ? 'me ' : '') + (e.team === 0 ? 't0' : 't1') + '">' +
+        '<span class="sb-name">' + e.name + '</span>' +
+        '<span class="sb-rank" style="--tier:' + t.color + '"><b>' + t.name + '</b>' + (t.maxed ? '<i class="sb-max">MAX</i>' : '') + '</span>' +
+        '<span>' + (e.kills || 0) + '</span><span>' + (e.deaths || 0) + '</span><span>' + Math.round(e.damage || 0) + '</span></div>';
+    });
+    h += '</div>';
+    if (G.match.training) h += '<div class="sb-foot">훈련장 · 점수 ' + Math.round(G.train ? G.train.score : 0) + ' PTS</div>';
+    else h += '<div class="sb-foot">Tab 길게 누르거나 버튼으로 열고 닫습니다</div>';
+    el.innerHTML = h;
+  }
+  Core.renderScoreboard = renderScoreboard;
+  Core.toggleScoreboard = function (force) {
+    if (!G || G.screen !== 'game' || !G.match) return;
+    var el = $('scoreboard'); if (!el) return;
+    var open = force != null ? !!force : !G.boardOpen;
+    G.boardOpen = open; G.boardPinned = open;
+    el.classList.toggle('hidden', !open);
+    var btn = $('btnBoard'); if (btn) btn.classList.toggle('active', open);
+    if (open) renderScoreboard();
+  };
+  Core.scoreboardHold = function (down) {
+    if (!G || G.screen !== 'game' || !G.match) return;
+    var el = $('scoreboard'); if (!el) return;
+    if (down) {
+      G.boardHeld = true; G.boardOpen = true;
+      el.classList.remove('hidden'); var btn = $('btnBoard'); if (btn) btn.classList.add('active');
+      renderScoreboard();
+    } else if (G.boardHeld) {
+      G.boardHeld = false;
+      if (!G.boardPinned) { G.boardOpen = false; el.classList.add('hidden'); var b2 = $('btnBoard'); if (b2) b2.classList.remove('active'); }
+    }
+  };
+  function hideScoreboard() {
+    G.boardOpen = false; G.boardPinned = false; G.boardHeld = false;
+    var el = $('scoreboard'); if (el) el.classList.add('hidden');
+    var btn = $('btnBoard'); if (btn) btn.classList.remove('active');
+  }
+
+  /* ============================================================
+     v3: SKIN & KEY CRATE UNBOXING
+     ============================================================ */
+  function crateSkinPool(rarity) {
+    return RA.SKINS.filter(function (s) { return s.rarity === rarity && s.id !== 'classic'; });
+  }
+  function rollWeighted(list) {
+    var tot = 0, i; for (i = 0; i < list.length; i++) tot += list[i].w;
+    var rr = Math.random() * tot;
+    for (i = 0; i < list.length; i++) { rr -= list[i].w; if (rr <= 0) return list[i]; }
+    return list[list.length - 1];
+  }
+  function renderCrateShop() {
+    var grid = $('crateGrid'); if (!grid) return;
+    var adm = Core.canCheat();
+    var h = '';
+    ['skin', 'key'].forEach(function (kind) {
+      var c = RA.CRATES[kind];
+      var isKey = c.currency === 'keys';
+      var curIcon = isKey ? 'i-key' : 'i-pickles';
+      var oddsHtml = c.odds.map(function (o) {
+        var rar = o.rarity ? RA.RARITIES[o.rarity] : null;
+        var col = rar ? rar.color : (o.kind === 'coins' ? '#2ed573' : '#f2a900');
+        return '<span class="odds-chip" style="--oc:' + col + '">' + o.label + ' <b>' + o.w + '%</b></span>';
+      }).join('');
+      var priceHtml = '<svg class="ic"><use href="#' + curIcon + '"></use></svg>' + Core.priceLabelHtml(c.price, adm) + '<span>열기</span>';
+      h += '<section class="crate-card ' + kind + '" data-crate="' + kind + '">' +
+        '<div class="cc-art"><div class="cc-box"><svg class="ic"><use href="#i-crate"></use></svg></div><span class="cc-glow"></span></div>' +
+        '<div class="cc-body"><div class="cc-head"><b>' + c.name + '</b><em>' + c.sub + '</em></div>' +
+        '<p class="cc-desc">' + c.tagline + '</p>' +
+        '<div class="cc-odds"><span class="cc-odds-t">확률</span>' + oddsHtml + '</div>' +
+        '<button class="crate-buy" data-buy="' + kind + '">' + priceHtml + '</button></div></section>';
+    });
+    grid.innerHTML = h;
+    Array.prototype.forEach.call(grid.querySelectorAll('[data-buy]'), function (b) {
+      b.addEventListener('click', function () { openCrate(b.dataset.buy); });
+    });
+  }
+  function openCrate(kind) {
+    if (!G || G.crateBusy) return;
+    var c = RA.CRATES[kind]; if (!c) return;
+    var s = G.save, adm = Core.canCheat();
+    if (!adm) {
+      var cPrice = Core.priceOf(c.price);
+      if (c.currency === 'coins') {
+        if (s.coins < cPrice) { RA.Sfx.play('deny'); toast('피클스가 부족합니다 · ' + (cPrice - s.coins) + ' 피클스 더 필요'); return; }
+        s.coins -= cPrice; Core.saveSet('coins', s.coins);
+      } else {
+        if ((s.keys || 0) < cPrice) { RA.Sfx.play('deny'); toast('열쇠가 부족합니다 · ' + (cPrice - (s.keys || 0)) + '개 더 필요'); return; }
+        s.keys -= cPrice; Core.persistKeys();
+      }
+    }
+    var roll = rollWeighted(c.odds);
+    var reward = {};
+    if (roll.kind === 'keys') {
+      Core.addKeys(roll.amount);
+      reward = { kind: 'keys', amount: roll.amount, rarity: 'epic', name: roll.label, sub: 'BONUS KEY', note: '+' + roll.amount + ' 열쇠 지급! 상자 한 번 더 가능!', icon: 'i-key' };
+    } else {
+      var pool = crateSkinPool(roll.rarity);
+      var sk = pool[Math.floor(Math.random() * pool.length)] || RA.SKINS[1];
+      var owned = !!s['skin_own_' + sk.id];
+      var wid = G.armoryWeapon || 'ar';
+      var wdef = RA.WEAPONS[wid] || RA.WEAPONS.ar;
+      reward = { kind: 'skin', skin: sk, rarity: sk.rarity, name: sk.name + ' 스킨', sub: sk.sub, icon: 'i-' + wdef.icon, wid: wid };
+      if (owned) {
+        // v3.5 economy: duplicate skins always refund +1 Key (all rarities), never Pickles.
+        var refund = 1;
+        Core.addKeys(refund);
+        reward.dup = true; reward.refund = refund;
+        reward.note = '이미 보유 중인 스킨! 중복 보상 +' + refund + ' 🔑!';
+      } else {
+        Core.saveSet('skin_own_' + sk.id, 1);
+        Core.saveSet('skin_' + wid, sk.id);
+        Core.questEvent('purchase', 1);
+        reward.dup = false;
+        reward.note = 'NEW! ' + wdef.name + '에 자동 장착됐습니다.';
+      }
+    }
+    reward.name = String(reward.name).replace('피클스', '피클스');
+    G.crateLast = { kind: kind, reward: reward };
+    G.crateBusy = true;
+    paintWallets();
+    startCrateRoulette(kind, reward);
+  }
+  Core.openCrate = openCrate;
+  function tileHtml(rar, icon, label) {
+    return '<div class="cr-tile" data-rarity="' + rar + '"><span class="crt-bar"></span><svg class="ic"><use href="#' + icon + '"></use></svg><span class="crt-n">' + label + '</span></div>';
+  }
+  function startCrateRoulette(kind, reward) {
+    var ov = $('crateOverlay'), strip = $('crStrip'), win = ov ? ov.querySelector('.cr-window') : null;
+    if (!ov || !strip || !win) { G.crateBusy = false; return; }
+    var c = RA.CRATES[kind];
+    $('crTitle').textContent = c.name + ' · ' + c.sub;
+    $('crOdds').textContent = c.odds.map(function (o) { return o.label + ' ' + o.w + '%'; }).join(' · ');
+    var N = 26, WIN = 21;
+    var tiles = [];
+    var wlist = ['ar', 'sniper', 'shotgun', 'smg', 'revolver', 'minigun', 'rpg', 'katana', 'ak', 'p90'];
+    for (var i = 0; i < N; i++) {
+      if (i === WIN) {
+        var rar = reward.rarity || (reward.kind === 'skin' ? reward.skin.rarity : 'common');
+        var icon = reward.icon || (reward.skin ? 'i-' + (RA.WEAPONS[reward.wid] || RA.WEAPONS.ar).icon : 'i-key');
+        var label = reward.kind === 'skin' ? reward.skin.name : String(reward.name).replace('열쇠 ', '');
+        tiles.push(tileHtml(rar, icon, label));
+      } else if (kind === 'key' && i % 7 === 3) {
+        tiles.push(tileHtml('common', 'i-key', i % 2 ? '+2 🔑' : '+4 🔑'));
+      } else {
+        var all = RA.SKINS.filter(function (x) { return x.id !== 'classic'; });
+        var sk = all[Math.floor(Math.random() * all.length)];
+        var wd = RA.WEAPONS[wlist[Math.floor(Math.random() * wlist.length)]];
+        tiles.push(tileHtml(sk.rarity, 'i-' + wd.icon, sk.name));
+      }
+    }
+    strip.innerHTML = tiles.join('');
+    strip.style.transition = 'none';
+    strip.style.transform = 'translateX(0px)';
+    var rv = $('crateReveal'); if (rv) rv.classList.add('hidden');
+    ov.classList.remove('hidden');
+    ov.classList.toggle('keycrate', kind === 'key');
+    strip.scrollLeft = 0;
+    // layout measure
+    var winRect = win.getBoundingClientRect();
+    var t0 = strip.children[0], tWin = strip.children[WIN];
+    if (!t0 || !tWin) { G.crateBusy = false; return; }
+    var step = t0.getBoundingClientRect().width + 8;
+    var targetX = tWin.offsetLeft + tWin.offsetWidth / 2 - winRect.width / 2 + (Math.random() - 0.5) * step * 0.34;
+    targetX = Math.max(step, targetX);
+    var dur = 2850 + Math.random() * 300;
+    var start = performance.now(), lastIdx = -1;
+    function tick(now) {
+      var p = Math.min(1, (now - start) / dur);
+      var e = 1 - Math.pow(1 - p, 4);
+      var x = targetX * e;
+      strip.style.transform = 'translateX(' + (-x).toFixed(1) + 'px)';
+      var idx = Math.floor((x + winRect.width / 2) / step);
+      if (idx !== lastIdx) { lastIdx = idx; RA.Sfx.play('tick', clamp(0.35 + p * 0.45, 0.3, 0.8)); }
+      if (p < 1) { requestAnimationFrame(tick); }
+      else { revealCrate(kind, reward); }
+    }
+    requestAnimationFrame(tick);
+  }
+  function revealCrate(kind, reward) {
+    var rv = $('crateReveal'); if (!rv) return;
+    var rarId = reward.rarity || 'common';
+    var rar = RA.RARITIES[rarId] || RA.RARITIES.common;
+    rv.className = 'crate-reveal rar-' + rarId;
+    rv.style.setProperty('--rc', rar.color);
+    rv.style.setProperty('--rglow', rar.glow);
+    $('crvBadge').textContent = rar.name + ' · ' + rar.en;
+    var use = $('crvIconUse'); if (use) use.setAttribute('href', '#' + (reward.icon || (reward.skin ? 'i-ar' : 'i-crate')));
+    $('crvName').textContent = reward.name;
+    $('crvSub').textContent = reward.sub || (reward.skin ? reward.skin.sub : '');
+    $('crvNote').textContent = reward.note || '';
+    var btn = $('crvClose'); if (btn) btn.classList.remove('hidden');
+    rv.classList.remove('hidden');
+    RA.Sfx.play('crateReveal', 0.9);
+    if (rarId === 'legendary') RA.Sfx.play('crateLegend', 1);
+    else if (rarId === 'epic') RA.Sfx.play('crateEpic', 0.9);
+    confettiBurst(rarId);
+  }
+  function closeCrateReveal() {
+    var ov = $('crateOverlay'); if (!ov) return;
+    ov.classList.add('hidden');
+    var rv = $('crateReveal'); if (rv) rv.classList.add('hidden');
+    G.crateBusy = false;
+    RA.Sfx.play('ui');
+    paintWallets();
+    drawShowcase();
+    renderArmory();
+  }
+  Core.closeCrateReveal = closeCrateReveal;
+  var confRaf = 0;
+  function confettiBurst(rarId) {
+    var cv = $('confetti'); if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d'); if (!ctx) return;
+    var W = cv.width = window.innerWidth || 390, H = cv.height = window.innerHeight || 844;
+    var cols = rarId === 'legendary' ? ['#ffd23f', '#ffe98a', '#ffffff', '#ffb300'] : (rarId === 'epic' ? ['#9d6bff', '#d7bcff', '#ffffff', '#5ee6ff'] : (rarId === 'rare' ? ['#2f8bff', '#8fd0ff', '#ffffff', '#ffd23f'] : ['#ffd23f', '#ffffff', '#a7b8cd', '#ff4655']));
+    var ps = [];
+    for (var i = 0; i < 140; i++) {
+      ps.push({ x: W / 2 + (Math.random() - 0.5) * 60, y: H * 0.42 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 13, vy: -Math.random() * 12 - 3, g: 22 + Math.random() * 12, w: 5 + Math.random() * 5, h: 8 + Math.random() * 7, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * 12, col: cols[i % cols.length], life: 1.3 + Math.random() * 0.6 });
+    }
+    cancelAnimationFrame(confRaf);
+    var st = performance.now(), last = st;
+    function frame(now) {
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      var el = (now - st) / 1000;
+      ctx.clearRect(0, 0, W, H);
+      var alive = 0;
+      for (var i = 0; i < ps.length; i++) {
+        var p = ps[i]; if (el > p.life) continue; alive++;
+        p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = Math.max(0, 1 - el / p.life);
+        ctx.fillStyle = p.col; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+      }
+      if (alive > 0 && el < 2.4) confRaf = requestAnimationFrame(frame);
+      else ctx.clearRect(0, 0, W, H);
+    }
+    confRaf = requestAnimationFrame(frame);
+  }
+
+  function switchTab(tab, silent) {
+    G.tab = tab;
+    var tabs = document.querySelectorAll('#tabbar .tab');
+    Array.prototype.forEach.call(tabs, function (t) { t.classList.toggle('active', t.dataset.tab === tab); });
+    var lob = $('lobby'), arm = $('armory'), qs = $('quests'), onl = $('online');
+    if (tab === 'online') {
+      lob.classList.add('hidden'); arm.classList.add('hidden'); qs.classList.add('hidden');
+      if (onl) onl.classList.remove('hidden');
+      if (RA.Online) { try { RA.Online.show(); } catch (e) {} }
+      if (onl) onl.scrollTop = 0;
+    } else if (tab === 'armory') {
+      lob.classList.add('hidden'); qs.classList.add('hidden'); arm.classList.remove('hidden');
+      if (onl) onl.classList.add('hidden');
+      if (RA.Online && RA.Online.onTabAway) { try { RA.Online.onTabAway(); } catch (e1) {} }
+      renderArmory();
+      arm.scrollTop = 0;
+    } else if (tab === 'quests') {
+      lob.classList.add('hidden'); arm.classList.add('hidden'); qs.classList.remove('hidden');
+      if (onl) onl.classList.add('hidden');
+      if (RA.Online && RA.Online.onTabAway) { try { RA.Online.onTabAway(); } catch (e2) {} }
+      renderQuests();
+      qs.scrollTop = 0;
+    } else {
+      arm.classList.add('hidden'); qs.classList.add('hidden'); lob.classList.remove('hidden');
+      if (onl) onl.classList.add('hidden');
+      if (RA.Online && RA.Online.onTabAway) { try { RA.Online.onTabAway(); } catch (e3) {} }
+      renderLobby();
+    }
+    if (!silent) RA.Sfx.play('ui');
+  }
+
+  /* ============================================================
+     HUD UPDATE
+     ============================================================ */
+  function showHint(text) {
+    var el = $('hint'); if (!el) return;
+    el.textContent = text; el.classList.remove('fade');
+    clearTimeout(showHint._t);
+    showHint._t = setTimeout(function () { el.classList.add('fade'); }, 5200);
+  }
+
+  /* ============================================================
+     TEAMMATE SPECTATE (v3.7) — when the player falls in a team mode (3v3),
+     the camera follows an alive ally; tap / Q cycles to the next alive ally.
+     ============================================================ */
+  function spState() {
+    if (!G.spectate) G.spectate = { active: false, target: null, slot: 0 };
+    return G.spectate;
+  }
+  Core.aliveAllies = function () {
+    var out = [];
+    if (!G.match || G.match.teamSize < 2) return out;
+    for (var i = 1; i < G.ents.length; i++) {
+      var e = G.ents[i];
+      if (e && !e.isPlayer && e.team === 0 && e.alive) out.push(e);
+    }
+    return out;
+  };
+  function syncSpectate() {
+    var sp = spState();
+    var p = G.ents && G.ents[0];
+    var allowed = !!(p && p.alive === false && G.match && !G.match.training && G.match.teamSize > 1 && (G.state === 'playing' || G.state === 'roundend'));
+    var allies = allowed ? Core.aliveAllies() : [];
+    if (!allies.length) {
+      if (sp.active || sp.target) { sp.active = false; sp.target = null; sp.slot = 0; }
+      return;
+    }
+    var curIdx = sp.target ? allies.indexOf(sp.target) : -1;
+    if (!sp.active || curIdx < 0) {
+      // just died → first alive ally; followed ally fell → next alive ally at its old slot
+      var idx = sp.active ? Math.min(sp.slot || 0, allies.length - 1) : 0;
+      sp.slot = idx;
+      sp.target = allies[idx];
+      sp.active = true;
+    } else {
+      sp.slot = curIdx;
+      sp.active = true;
+    }
+  }
+  Core.spectateTarget = function () {
+    var sp = spState();
+    if (!sp.active || !sp.target || !sp.target.alive) return null;
+    var p = G.ents && G.ents[0];
+    if (!p || p.alive) return null;
+    if (!G.match || G.match.teamSize < 2 || G.match.training) return null;
+    if (G.state !== 'playing' && G.state !== 'roundend') return null;
+    return sp.target;
+  };
+  Core.spectating = function () { return !!Core.spectateTarget(); };
+  Core.spectateNext = function (dir) {
+    var sp = spState();
+    var cur = Core.spectateTarget();
+    if (!cur) return false;
+    var allies = Core.aliveAllies();
+    if (allies.length < 2) return false;
+    var idx = allies.indexOf(cur); if (idx < 0) idx = 0;
+    idx = (idx + (dir < 0 ? -1 : 1) + allies.length) % allies.length;
+    sp.target = allies[idx]; sp.slot = idx;
+    refreshSpectateUI(true);
+    return true;
+  };
+  Core.spectateInfo = function () {
+    var t = Core.spectateTarget();
+    var allies = t ? Core.aliveAllies() : [];
+    var idx = t ? allies.indexOf(t) + 1 : 0;
+    return { active: !!t, name: t ? t.name : '', index: idx, count: allies.length };
+  };
+  var spUiKey = '';
+  function refreshSpectateUI(force) {
+    var info = Core.spectateInfo();
+    var key = info.active ? (info.name + '|' + info.index + '|' + info.count) : 'off';
+    if (!force && key === spUiKey) return;
+    spUiKey = key;
+    if (document.body) document.body.classList.toggle('spectating', info.active);
+    var bar = $('spectateBar');
+    if (!bar) return;
+    bar.classList.toggle('hidden', !info.active);
+    if (!info.active) return;
+    var nm = $('spectateName'); if (nm) nm.textContent = info.name;
+    var ix = $('spectateIdx'); if (ix) ix.textContent = String(info.index);
+    var ct = $('spectateTotal'); if (ct) ct.textContent = info.count > 1 ? ' / ' + info.count : '';
+    var nb = $('btnSpectateNext'); if (nb) nb.classList.toggle('solo', info.count < 2);
+  }
+  Core.resetSpectate = function () {
+    var sp = spState(); sp.active = false; sp.target = null; sp.slot = 0;
+    refreshSpectateUI(true);
+  };
+
+  function updateHud(dt) { 
+    syncSpectate();
+    refreshSpectateUI(false);
+    var p = G.ents[0]; if (!p || !G.match) return;
+    var w = RA.WEAPONS[p.weapon];
+    // ammo
+    var ammoReadout = $('ammoReadout');
+    $('ammoWeapon').textContent = w.name;
+    if (w.melee) { $('ammoNow').textContent = '∞'; $('ammoMax').textContent = ''; }
+    else if (w.grenade) { $('ammoNow').textContent = p.grenades; $('ammoMax').textContent = String(w.grenadeCount || 1); }
+    else if (w.mag === Infinity) { $('ammoNow').textContent = '∞'; $('ammoMax').textContent = ''; }
+    else { $('ammoNow').textContent = p.reloading ? '--' : p.ammo[w.id]; $('ammoMax').textContent = w.mag; }
+    ammoReadout.classList.toggle('low', !w.melee && !w.grenade && w.mag !== Infinity && !p.reloading && p.ammo[w.id] <= Math.max(1, Math.floor(w.mag * 0.2)));
+    ammoReadout.classList.toggle('reloading', !!p.reloading);
+    // player HP bar (live on every hit / heal / round reset — FPS & Top-Down)
+    var hpWrap = $('hpWrap'), hpFill = $('hpFill'), hpNum = $('hpNum'), hpMaxNum = $('hpMaxNum');
+    if (hpWrap && hpFill && hpNum) {
+      var hpMaxV = p.maxHp || 150;
+      var hpPct = clamp((p.hp || 0) / hpMaxV, 0, 1);
+      hpNum.textContent = Math.max(0, Math.round(p.hp || 0));
+      if (hpMaxNum) hpMaxNum.textContent = '/ ' + hpMaxV;
+      hpFill.style.width = (hpPct * 100).toFixed(1) + '%';
+      hpWrap.classList.toggle('ok', hpPct >= 0.6);
+      hpWrap.classList.toggle('mid', hpPct < 0.6 && hpPct >= 0.3);
+      hpWrap.classList.toggle('low', hpPct < 0.3);
+      hpWrap.classList.toggle('dead', !p.alive);
+      var godOn = Core.cheatActive('godMode');
+      hpWrap.classList.toggle('god', godOn);
+      var shieldEl = $('hpShield');
+      if (shieldEl) shieldEl.classList.toggle('hidden', !godOn);
+    }
+    // v5.0 — 메가 보스전 HP bar
+    var bbEl = $('bossBar');
+    if (bbEl) {
+      var bossE = null;
+      if (G.match && G.match.boss && G.ents) { for (var bbi = 1; bbi < G.ents.length; bbi++) { if (G.ents[bbi].boss) { bossE = G.ents[bbi]; break; } } }
+      bbEl.classList.toggle('hidden', !bossE || !bossE.alive || G.topdown);
+      if (bossE) {
+        var bpct = clamp((bossE.hp || 0) / (bossE.maxHp || 1), 0, 1);
+        var bfill = $('bossFill'), bhp = $('bossHp'), bnm = $('bossName');
+        if (bfill) bfill.style.width = (bpct * 100).toFixed(1) + '%';
+        if (bhp) bhp.textContent = Math.max(0, Math.ceil(bossE.hp || 0)) + ' / ' + (bossE.maxHp || 0);
+        if (bnm) bnm.textContent = bossE.name || 'MEGA TITAN';
+        bbEl.classList.toggle('low', bpct < 0.3);
+      }
+    }
+    // crosshair gap
+    var cross = $('crosshair');
+    var gap = 5 + (w.spread || 0) * 240 * lerp(1.6, 0.45, p.adsEased || 0) + (p.onGround ? 0 : 6) * (G.topdown ? 0 : 1);
+    if (!G.topdown && p.slideT > 0) gap += 6;
+    cross.style.setProperty('--gap', gap.toFixed(1) + 'px');
+    // ability cooldown bars
+    var dashMax = G.topdown ? 1.5 : 1.6, slideMax = G.topdown ? 1.2 : 1.35;
+    var dk = clamp(1 - (p.dashCd || 0) / dashMax, 0, 1), sk2 = clamp(1 - (p.slideCd || 0) / slideMax, 0, 1);
+    var abD = $('abDash'), abS = $('abSlide');
+    abD.classList.toggle('cool', p.dashCd > 0.02); abD.querySelector('i').style.width = (dk * 100).toFixed(0) + '%';
+    abS.classList.toggle('cool', p.slideCd > 0.02); abS.querySelector('i').style.width = (sk2 * 100).toFixed(0) + '%';
+    var abSUse = abS.querySelector('use'); if (abSUse) abSUse.setAttribute('href', G.topdown ? '#t-evade' : '#t-slide');
+    // icon-button cooldown sweep rings
+    var bDash = $('btnDash'), bSlide = $('btnSlide');
+    if (bDash) { bDash.classList.toggle('cool', p.dashCd > 0.02); bDash.style.setProperty('--cd', dk.toFixed(3)); }
+    if (bSlide) { bSlide.classList.toggle('cool', p.slideCd > 0.02); bSlide.style.setProperty('--cd', sk2.toFixed(3)); }
+    // reload bar + v4.0 circular crosshair reload ring
+    var rb = $('reloadBar');
+    var rprog = clamp(p.reloadT / (p.reloadTotal || 1), 0, 1);
+    if (p.reloading) { rb.classList.remove('hidden'); $('reloadFill').style.width = (rprog * 100).toFixed(0) + '%'; }
+    else rb.classList.add('hidden');
+    var rrEl = $('reloadRing'), rrArc = $('reloadRingArc');
+    if (rrEl && rrArc) {
+      if (p.reloading && !G.topdown && p.alive) {
+        rrEl.classList.remove('hidden');
+        var rrC = 113.1;
+        rrArc.style.strokeDasharray = rrC.toFixed(1);
+        rrArc.style.strokeDashoffset = (rrC * (1 - rprog)).toFixed(2);
+      } else {
+        rrEl.classList.add('hidden');
+      }
+    }
+    // v4.0 subtle radial muzzle flash
+    var mfEl = $('muzzleFlash');
+    if (mfEl) mfEl.classList.toggle('on', (p.muzzleT || 0) > 0 && p.alive);
+    // vignette
+    var vig = p.hurtFlash || 0;
+    if (p.alive && p.hp < (p.maxHp || 150) * 0.35) vig = Math.max(vig, 0.22 + 0.1 * Math.sin(G.time * 7));
+    if (!p.alive) vig = Math.max(vig, 0.25);
+    $('vignette').style.opacity = clamp(vig, 0, 0.85).toFixed(2);
+    // v5.0 — hit vignette polish: directional crimson hurt arc follows the same hurtFlash pulse
+    var haEl = $('hurtArc');
+    if (haEl) haEl.style.opacity = p.alive ? clamp((p.hurtFlash || 0) * 1.05, 0, 0.8).toFixed(2) : '0';
+    // scope range
+    if (!G.topdown && RA.FPS.view.scoped && p.alive) {
+      var fwdX = Math.sin(p.yaw) * Math.cos(p.pitch), fwdY = Math.sin(p.pitch), fwdZ = -Math.cos(p.yaw) * Math.cos(p.pitch);
+      var hit = Core.raycastWorld(G.map, p.pos.x, p.pos.y + p.eyeY, p.pos.z, fwdX, fwdY, fwdZ, 130);
+      $('scopeRange').textContent = hit ? Math.round(hit.t) : '--';
+    }
+    // death note
+    var showDeath = !p.alive && G.state === 'playing' && !G.match.training && (G.match.teamSize > 1 || G.match.raid) && !Core.spectating();
+    $('deathNote').classList.toggle('show', showDeath);
+    // training hud
+    if (G.match.training) {
+      var tr = G.train;
+      $('trainTime').textContent = Math.max(0, tr.time).toFixed(1);
+      $('trainScore').textContent = Math.round(tr.score);
+      $('trainAcc').textContent = (tr.shots ? Math.round(tr.hits / tr.shots * 100) : 100) + '%';
+    }
+    // throttle hotbar
+    G.hudT = (G.hudT || 0) + dt;
+    G.hudF = (G.hudF || 0) + 1;
+    if (G.hudF % 6 === 0) RA.FPS.updateHotbar();
+    if (G.boardOpen) { G.boardT = (G.boardT || 0) + dt; if (G.boardT > 0.3) { G.boardT = 0; renderScoreboard(); } }
+  }
+
+  /* ============================================================
+     MAIN LOOP & FLOW
+     ============================================================ */
+  function updateFlow(dt) {
+    // timers for banners / callouts / killstreak
+    if (G.bannerT > 0) { G.bannerT -= dt; if (G.bannerT <= 0 && !(G.state === 'countdown')) $('banner').classList.remove('show'); }
+    if (G.calloutT > 0) { G.calloutT -= dt; if (G.calloutT <= 0) $('callout').classList.remove('show'); }
+    if (G.killstreakT > 0) { G.killstreakT -= dt; if (G.killstreakT <= 0 && ksEl) ksEl.classList.remove('show'); }
+    if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) G.comboN = 0; }
+    if (G.annihilator && G.state === 'playing') Core.tickAnnihilator(dt);
+
+    if (G.state === 'countdown') {
+      G.countdown -= dt;
+      var n = Math.ceil(G.countdown);
+      if (G.countdown <= 0) {
+        G.state = 'playing';
+        // v4.0 — 3 · 2 · 1 · 시작! overlay right after the 4-slot picker closes
+        Core.showCountdown('시작!', G.map.name + ' · ROUND ' + G.match.round, true);
+        RA.Sfx.play('go');
+      } else {
+        if (G._lastCount !== n) {
+          G._lastCount = n;
+          Core.showCountdown(String(n), G.match.boss ? 'BOSS RAID · MEGA TITAN' : (G.match.ffa ? 'FREE FOR ALL · ROUND ' + G.match.round : 'ROUND ' + G.match.round + ' · ' + (G.match.raid ? '1대10 무쌍' : Core.teamLabel(G.match.teamSize || 1))), false);
+          RA.Sfx.play('countdown');
+        }
+      }
+    } else if (G.state === 'playing' && !G.match.training) {
+      var a0 = 0, a1 = 0;
+      for (var i = 0; i < G.ents.length; i++) { if (G.ents[i].alive) { if (G.ents[i].team === 0) a0++; else a1++; } }
+      // v5.0 — 개인전 FFA: 먼저 킬 목표(5킬)를 달성하면 즉시 매치 승리, 아니면 최후 생존자 승리
+      if (G.match.ffa && G.pstats.kills >= (G.match.killGoal || 5)) {
+        G.match.score[0] = Math.max(G.match.score[0], G.match.firstTo - 1);
+        roundWin(0);
+      }
+      else if (a1 === 0) roundWin(0);
+      else if (a0 === 0) roundWin(1);
+    } else if (G.state === 'roundend') {
+      G.stateTimer -= dt;
+      if (G.stateTimer <= 0) {
+        $('banner').className = '';
+        if (G.match.over) finishMatch();
+        else { G.match.round++; startRound(); }
+      }
+    }
+  }
+
+  var loopErrCount = 0, loopErrWarned = false;
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (G.screen !== 'game') return;
+    if (!lastTs) { lastTs = ts; return; }
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (G.paused || G.state === 'matchend') return;
+    try {
+      G.time += dt;
+      updateFlow(dt);
+      if (G.state === 'matchend') return;
+      if (G.online && RA.Online && RA.Online.tick) { RA.Online.tick(dt); if (G.state === 'matchend' || G.screen !== 'game') return; }
+      if (G.topdown) RA.TD.update(dt); else RA.FPS.update(dt);
+      Core.updateStatuses(dt);
+      if (G.state === 'matchend') return;
+      // round end check also right after actions within same frame
+      if (G.state === 'playing' && !G.match.training) {
+        // handled in updateFlow next frame; also check now for snappier feel
+      }
+      if (G.topdown) RA.TD.render(G.time); else RA.FPS.render(G.time);
+      updateHud(dt);
+      loopErrCount = 0;
+    } catch (err) {
+      // v4.1 — one bad frame must never permanently freeze the arena: if WebGL was driving
+      // the frame, drop to the 2D canvas fallback; after repeated failures return to the lobby.
+      loopErrCount++;
+      if (r && r.isGL && r.isGL()) { try { r.failWebGL(true); } catch (e2) {} }
+      if (!loopErrWarned) { loopErrWarned = true; try { console.warn('frame error — recovering', err); } catch (e3) {} }
+      lastTs = 0;
+      if (loopErrCount === 60 && G.state === 'playing') {
+        try { toast('일시적인 오류로 로비로 돌아왔습니다'); toLobby(); } catch (e5) {}
+      }
+    }
+  }
+
+  /* ============================================================
+     BINDINGS & BOOT
+     ============================================================ */
+  function bindUI() {
+    $('btnDeploy').addEventListener('click', function () { RA.Sfx.init(); RA.Sfx.play('ui'); Core.startMatch(); });
+    $('deployFixed').addEventListener('click', function () { RA.Sfx.init(); RA.Sfx.play('ui'); Core.startMatch(); });
+    // v4.0 — match-start 4-slot loadout picker bindings
+    var mlpSlots = $('mlpSlots'), mlpPool = $('mlpPool');
+    if (mlpSlots) mlpSlots.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-slot]') : null;
+      if (!t || !picker.open) return;
+      picker.slot = t.dataset.slot; RA.Sfx.play('ui'); renderPicker();
+    });
+    if (mlpPool) mlpPool.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-w]') : null;
+      if (!t || !picker.open || !picker.draft) return;
+      var wid = t.dataset.w;
+      if (!pickerUnlocked(wid)) { RA.Sfx.play('deny'); return; }
+      if (picker.draft[picker.slot] === wid) { RA.Sfx.play('ui'); return; }
+      picker.draft[picker.slot] = wid; RA.Sfx.play('equip'); renderPicker();
+    });
+    var mlpOk = $('mlpConfirm');
+    if (mlpOk) mlpOk.addEventListener('click', function () { Core.confirmMatchLoadout(); });
+    var mlpNo = $('mlpCancel');
+    if (mlpNo) mlpNo.addEventListener('click', function () { Core.cancelMatchLoadout(); });
+    var mlpOpF = $('mlpOpFilter');
+    if (mlpOpF) mlpOpF.addEventListener('click', function () {
+      if (!picker.open || !Core.canCheat()) return;
+      picker.opOnly = !picker.opOnly; RA.Sfx.play('ui'); renderPicker();
+    });
+    window.addEventListener('keydown', function (e) {
+      if (!picker.open) return;
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); e.stopPropagation(); Core.confirmMatchLoadout(); return; }
+      if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); Core.cancelMatchLoadout(); return; }
+      if (/^Digit[1-4]$/.test(e.code || '')) {
+        var slot = SLOT_IDS[parseInt(e.code.slice(5), 10) - 1];
+        if (slot) { picker.slot = slot; RA.Sfx.play('ui'); renderPicker(); e.preventDefault(); }
+      }
+    }, true);
+    $('btnSettings').addEventListener('click', function () { RA.Sfx.play('ui'); openSettings(false); });
+    $('btnSettings2').addEventListener('click', function () { RA.Sfx.play('ui'); openSettings(false); });
+    var bs3 = $('btnSettings3'); if (bs3) bs3.addEventListener('click', function () { RA.Sfx.play('ui'); openSettings(false); });
+    var bs4 = $('btnSettings4'); if (bs4) bs4.addEventListener('click', function () { RA.Sfx.play('ui'); openSettings(false); });
+    ['questDaily', 'questMiles'].forEach(function (id) {
+      var el = $(id); if (!el) return;
+      el.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-claim]');
+        if (t) Core.claimQuest(t.dataset.claim);
+      });
+    });
+    $('btnPause').addEventListener('click', function () { RA.Sfx.play('click'); togglePause(); });
+    var btnBoard = $('btnBoard');
+    if (btnBoard) btnBoard.addEventListener('click', function () { RA.Sfx.play('click'); Core.toggleScoreboard(); });
+    var btnSpNext = $('btnSpectateNext');
+    if (btnSpNext) btnSpNext.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (Core.spectateNext(1)) RA.Sfx.play('ui');
+    });
+    var crvClose = $('crvClose');
+    if (crvClose) crvClose.addEventListener('click', function () { closeCrateReveal(); });
+    var crOv = $('crateOverlay');
+    if (crOv) crOv.addEventListener('click', function (e) { if (e.target === crOv) closeCrateReveal(); });
+    Array.prototype.forEach.call(document.querySelectorAll('#tabbar .tab'), function (t) {
+      t.addEventListener('click', function () { switchTab(t.dataset.tab); });
+    });
+    Array.prototype.forEach.call($('armoryTabs').children, function (b) {
+      b.addEventListener('click', function () { G.armoryTab = b.dataset.armorytab; RA.Sfx.play('ui'); renderArmory(); });
+    });
+    Array.prototype.forEach.call($('topSizeSeg').children, function (b) {
+      b.addEventListener('click', function () { G.sel.topSize = parseInt(b.dataset.size, 10); Core.saveSet('top_size', G.sel.topSize); RA.Sfx.play('ui'); renderLobby(); });
+    });
+    var tSizeSeg = $('teamSizeSeg');
+    if (tSizeSeg) Array.prototype.forEach.call(tSizeSeg.children, function (b) {
+      b.addEventListener('click', function () { G.sel.teamSize = parseInt(b.dataset.size, 10); Core.saveSet('team_size', G.sel.teamSize); RA.Sfx.play('ui'); renderLobby(); });
+    });
+    $('btnInfinite').addEventListener('click', function () {
+      if (!G.match || !G.match.training || !G.train) return;
+      G.train.infiniteAmmo = !G.train.infiniteAmmo;
+      this.classList.toggle('on', G.train.infiniteAmmo);
+      this.innerHTML = '∞ 무한 탄약 <b>' + (G.train.infiniteAmmo ? 'ON' : 'OFF') + '</b>';
+      RA.Sfx.play('ui');
+    });
+    // ---- Admin in-game cheat drawer (visible only for verified admin session) ----
+    var acBtn = $('adminCheatBtn');
+    if (acBtn) acBtn.addEventListener('click', function () {
+      RA.Sfx.play('ui');
+      var dr = $('adminCheatDrawer');
+      Core.openAdminCheatDrawer(!dr || dr.classList.contains('hidden'));
+    });
+    var acClose = $('adminCheatClose');
+    if (acClose) acClose.addEventListener('click', function () { RA.Sfx.play('ui'); Core.openAdminCheatDrawer(false); });
+    var acDrawer = $('adminCheatDrawer');
+    if (acDrawer) {
+      acDrawer.addEventListener('click', function (e) {
+        var t = e.target && e.target.closest ? e.target.closest('[data-cheat-toggle]') : null;
+        if (t) {
+          if (!Core.canCheat()) return;
+          var key = t.getAttribute('data-cheat-toggle');
+          if (key === 'godMode' || key === 'oneShot' || key === 'infiniteAmmo') {
+            Core.adminCheats[key] = !Core.adminCheats[key];
+            RA.Sfx.play(Core.adminCheats[key] ? 'buy' : 'ui');
+            syncAdminCheatUI();
+          }
+          return;
+        }
+        var ka = e.target && e.target.closest ? e.target.closest('#cheatKillAll') : null;
+        if (ka) { RA.Sfx.play('ui'); Core.killAllEnemies(); return; }
+        var hl = e.target && e.target.closest ? e.target.closest('#cheatHeal') : null;
+        if (hl) { RA.Sfx.play('buy'); Core.healPlayer(); return; }
+      });
+    }
+    var spd = $('cheatSpeed');
+    if (spd) spd.addEventListener('input', function () {
+      if (!Core.canCheat()) return;
+      var v = parseFloat(spd.value);
+      if (!(v === v)) return;
+      Core.adminCheats.speed = clamp(v, 1, 2.5);
+      syncAdminCheatUI();
+    });
+    var jmp = $('cheatJump');
+    if (jmp) jmp.addEventListener('input', function () {
+      if (!Core.canCheat()) return;
+      var v = parseFloat(jmp.value);
+      if (!(v === v)) return;
+      Core.adminCheats.jump = clamp(v, 1, 2.2);
+      syncAdminCheatUI();
+    });
+    // modal actions
+    $('modalCard').addEventListener('click', function (e) {
+      var t = e.target.closest('[data-act]');
+      if (!t) return;
+      var act = t.dataset.act;
+      if (act === 'resume') { RA.Sfx.play('click'); togglePause(); }
+      else if (act === 'forfeit') { RA.Sfx.play('click'); forfeit(); }
+      else if (act === 'lobby') { RA.Sfx.play('click'); toLobby(); }
+      else if (act === 'rematch') { RA.Sfx.play('click'); closeModal(); Core.startMatch(); }
+      else if (act === 'retryTrain') { RA.Sfx.play('click'); closeModal(); G.sel.mode = 'train'; Core.startMatch(); }
+      else if (act === 'openSettings') { RA.Sfx.play('ui'); openSettings(true); }
+      else if (act === 'closeSettings') { RA.Sfx.play('click'); closeSettingsResume(); }
+    });
+    $('modal').addEventListener('click', function (e) {
+      if (e.target !== $('modal')) return;
+      if ($('modalCard').dataset.fromPause === '1' || $('modalCard').dataset.fromPause === '0') closeSettingsResume();
+    });
+    window.addEventListener('keydown', function (e) {
+      if (e.code !== 'Escape') return;
+      var crOv = $('crateOverlay');
+      if (crOv && !crOv.classList.contains('hidden')) { closeCrateReveal(); return; }
+      if (!$('modal').classList.contains('hidden')) {
+        if ($('modalCard').dataset.fromPause !== undefined) closeSettingsResume();
+        else if (G.paused) togglePause();
+      } else if (G.screen === 'game' && !G.paused) togglePause();
+    });
+    // touch / PC input detection (last input wins; PC = manual aim & NO auto-fire)
+    // v4.4 — hybrid laptops (touchscreen + mouse/trackpad) must NOT be locked into touch mode by
+    // navigator.maxTouchPoints: the two modes are exclusive and follow the pointer actually used.
+    // (body.touch + body.pc-input together used to keep the touch overlay #lookZone on top of the
+    //  game canvas, swallowing every mouse click so PC players on touchscreen laptops couldn't fire.)
+    function setInputMode(mode) {
+      var b = document.body.classList;
+      if (mode === 'touch') { b.add('touch'); b.remove('pc-input'); }
+      else { b.add('pc-input'); b.remove('touch'); }
+    }
+    (function () {
+      var touchHw = (navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
+      var fine = false;
+      try { fine = !!(window.matchMedia && matchMedia('(any-pointer: fine)').matches); } catch (e0) {}
+      // A device that has BOTH a fine pointer (mouse/trackpad) and touch is a PC first.
+      if (touchHw && !fine) setInputMode('touch');
+      else setInputMode('pc-input');
+    })();
+    window.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch') setInputMode('touch');
+      else if (e.pointerType === 'mouse' || e.pointerType === 'pen') setInputMode('pc-input');
+    }, true);
+    window.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'mouse' && !document.body.classList.contains('pc-input')) setInputMode('pc-input');
+    }, true);
+    window.addEventListener('keydown', function (e) {
+      if (/^(Key[WASD]|Space|ShiftLeft|ShiftRight|Key[CRQE]|Tab|Digit[0-9]|Arrow)/.test(e.code || '')) setInputMode('pc-input');
+    }, true);
+    window.addEventListener('resize', function () { lastTs = 0; if (r && r.resize) r.resize(); });
+    window.addEventListener('orientationchange', function () { lastTs = 0; setTimeout(function () { if (r && r.resize) r.resize(); }, 150); });
+    if (window.ResizeObserver) {
+      try {
+        var ro = new ResizeObserver(function () { lastTs = 0; if (r && r.resize) r.resize(); });
+        ro.observe(document.getElementById('app'));
+      } catch (e) {}
+    }
+    document.addEventListener('visibilitychange', function () { if (document.hidden && G.screen === 'game' && !G.paused && G.state !== 'matchend') togglePause(); if (!document.hidden) Core.loadConfig(); });
+  }
+
+  Core.init = function () {
+    G = RA.G = {
+      screen: 'lobby', tab: 'play', paused: false, time: 0, state: 'lobby',
+      sel: { mode: 'duel', topSize: 1, teamSize: 3, map: 'arena', diff: 'normal' },
+      save: loadSave(), match: null, ents: [], targets: [], projectiles: [], topdown: false, map: null, train: null,
+      mapId: 'arena', diff: 'normal', pstats: { kills: 0, deaths: 0, headshots: 0, damage: 0 },
+      comboT: 0, comboN: 0, stateTimer: 0, countdown: 0, bannerT: 0, calloutT: 0, armoryWeapon: 'ar', armoryTab: 'skins', armoryCat: 'all', armorySlot: null, quests: null,
+      crateBusy: false, crateLast: null, boardOpen: false, boardPinned: false, boardHeld: false,
+      spectate: null
+    };
+    G.quests = loadQuests();
+    G.sel.mode = G.save.mode; G.sel.map = G.save.map; G.sel.diff = G.save.diff; G.sel.topSize = G.save.top_size; G.sel.teamSize = G.save.team_size;
+    RA.Sfx.setEnabled(!!G.save.sound);
+    bannerEl = $('banner'); calloutEl = $('callout'); hitmarkerEl = $('hitmarker'); killfeedEl = $('killfeed');
+    cdEl = $('matchCountdown'); cdNumEl = $('matchCountdownNum'); cdSubEl = $('matchCountdownSub');
+    ksEl = $('killstreak'); ksTxtEl = $('killstreakTxt'); ksSubEl = $('killstreakSub');
+    r = new RA.Renderer($('gl'));
+    RA.FPS.init(G, r, $('fx'));
+    RA.TD.init(G, $('td'));
+    bindUI();
+    renderLobby();
+    if (RA.Auth && RA.Auth.init) { try { RA.Auth.init(G); } catch (e) {} }
+    if (RA.Online && RA.Online.init) { try { RA.Online.init(G); } catch (e2) {} }
+    Core.loadConfig();
+    RA.test = {
+      G: G,
+      start: function (opts) {
+        if (opts) {
+          if (opts.mode) G.sel.mode = opts.mode;
+          if (opts.map) G.sel.map = opts.map;
+          if (opts.diff) G.sel.diff = opts.diff;
+          if (opts.topSize) G.sel.topSize = opts.topSize;
+          if (opts.teamSize) G.sel.teamSize = opts.teamSize;
+        }
+        Core.startMatch({ skipPicker: true });
+      },
+      openPicker: function (opts) {
+        if (opts) {
+          if (opts.mode) G.sel.mode = opts.mode;
+          if (opts.map) G.sel.map = opts.map;
+          if (opts.diff) G.sel.diff = opts.diff;
+          if (opts.topSize) G.sel.topSize = opts.topSize;
+          if (opts.teamSize) G.sel.teamSize = opts.teamSize;
+        }
+        Core.startMatch(opts || {});
+      },
+      entityCounts: function () {
+        var c = { ally: 0, enemy: 0 };
+        G.ents.forEach(function (e) { if (!e.isPlayer) { if (e.team === 0) c.ally++; else c.enemy++; } });
+        return c;
+      },
+      crateState: function () {
+        var c = G.crateLast; if (!c) return null;
+        return { kind: c.kind, reward: { kind: c.reward.kind, name: c.reward.name, rarity: c.reward.rarity, dup: !!c.reward.dup, refund: c.reward.refund || 0, skinId: c.reward.skin ? c.reward.skin.id : null, amount: c.reward.amount || 0 } };
+      }
+    };
+    requestAnimationFrame(loop);
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', Core.init);
+  else Core.init();
+})(window.RA);

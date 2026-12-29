@@ -540,10 +540,14 @@ window.RA = window.RA || {};
     if (!owner && tab === 'cheats') tab = 'stats';
     Supa.ui.adminTab = tab;
 
+    var lab = (Supa.adminSession && Supa.adminSession.label) ? String(Supa.adminSession.label) : '';
+    var title = owner ? '최고관리자' : '부관리자';
+    if (lab && lab !== '최고관리자' && lab !== '부관리자') title += ' · ' + esc(lab);
+
     var h = '<div class="auth-account sac-wrap" style="text-align:left">';
     h += '<div class="auth-status-card admin"><div class="asc-ic">' + (owner ? '👑' : '🛡️') + '</div>' +
-      '<div class="asc-info"><b>' + (owner ? '최고관리자' : '부관리자') + (Supa.adminSession && Supa.adminSession.label ? ' · ' + esc(Supa.adminSession.label) : '') + '</b>' +
-      '<span>🔒 이 기기에 자동 저장됨 · 로그아웃 전까지 유지</span></div>' +
+      '<div class="asc-info"><b>' + title + '</b>' +
+      '<span>🔒 이 기기에 자동 저장됨</span></div>' +
       '<em class="auth-role-badge ' + (owner ? 'admin' : 'subadmin') + '">' + (owner ? 'OWNER' : 'SUB') + '</em></div>';
 
     h += '<div class="sac-tabs' + (owner ? '' : ' two') + '" role="tablist">';

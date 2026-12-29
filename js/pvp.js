@@ -436,16 +436,20 @@ window.RA = window.RA || {};
       renderIfVisible();
       return;
     }
-    // first-time balanced team assignment for guests
+    // first-time balanced team assignment for guests — wait until someone else is in the room
+    // (avoids a transient flip before the host's presence arrives).
     if (!r.teamAuto) {
-      var t = teamHumans(roster);
-      var c0 = t[0].filter(function (m) { return m.id !== myCid(); }).length;
-      var c1 = t[1].filter(function (m) { return m.id !== myCid(); }).length;
-      var open0 = cfg.teamSize - c0, open1 = cfg.teamSize - c1;
-      var pick = (open0 >= open1) ? 0 : 1;
-      if (open0 <= 0 && open1 <= 0) pick = r.myTeam;
-      r.myTeam = pick;
-      r.teamAuto = true;
+      var othersNow = roster.filter(function (m) { return m.id !== myCid(); });
+      if (othersNow.length > 0) {
+        var t = teamHumans(roster);
+        var c0 = t[0].filter(function (m) { return m.id !== myCid(); }).length;
+        var c1 = t[1].filter(function (m) { return m.id !== myCid(); }).length;
+        var open0 = cfg.teamSize - c0, open1 = cfg.teamSize - c1;
+        var pick = (open0 >= open1) ? 0 : 1;
+        if (open0 <= 0 && open1 <= 0) pick = r.myTeam;
+        r.myTeam = pick;
+        r.teamAuto = true;
+      }
     }
     // balance: later joiners relocate when (a) their team is over capacity or
     // (b) the other team is still empty and they are not the earliest on their team.

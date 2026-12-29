@@ -357,17 +357,23 @@ window.RA = window.RA || {};
     syncAdminCheatUI();
     if (Core.syncCursor) Core.syncCursor();
   };
+  // v5.1 — admin combat cheats are AI-only: real-time online PvP matches always stay fair.
+  function pvpCheatBlocked() { return !!(G && G.pvp && G.screen === 'game'); }
+  Core.pvpCheatBlocked = pvpCheatBlocked;
   Core.cheatActive = function (key) {
+    if (pvpCheatBlocked()) return false;
     if (!cheatAllowed()) return false;
     return !!RA.AdminCheats[key];
   };
   Core.cheatSpeed = function () {
+    if (pvpCheatBlocked()) return 1;
     if (!cheatAllowed()) return 1;
     var v = Number(RA.AdminCheats.speed);
     if (!(v === v) || v < 1) return 1;
     return v > 2.5 ? 2.5 : v;
   };
   Core.cheatJump = function () {
+    if (pvpCheatBlocked()) return 1;
     if (!cheatAllowed()) return 1;
     var v = Number(RA.AdminCheats.jump);
     if (!(v === v) || v < 1) return 1;
@@ -375,7 +381,7 @@ window.RA = window.RA || {};
   };
   function syncAdminCheatUI() {
     var btn = $('adminCheatBtn'), dr = $('adminCheatDrawer');
-    var allowed = Core.canCheat() && G && G.screen === 'game';
+    var allowed = Core.canCheat() && G && G.screen === 'game' && !pvpCheatBlocked();
     if (!allowed) {
       if (dr) dr.classList.add('hidden');
       if (btn) { btn.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); }
@@ -1016,7 +1022,7 @@ window.RA = window.RA || {};
   // ---- navigation grid & A* ----
   function buildNav(map) {
     if (map._nav) return map._nav;
-    var half = Math.min(map.half, 24);
+    var half = Math.min(map.half, 44); // v5.1 — large maps (crossroads 80×80) keep full bot pathfinding
     var N = Math.floor(half * 2);
     var grid = new Uint8Array(N * N);
     var boxes = map.boxes;
@@ -1075,7 +1081,7 @@ window.RA = window.RA || {};
     var gx = g % N, gz = Math.floor(g / N);
     var closed = new Uint8Array(N * N);
     var found = false, guard = 0;
-    while (open.length && guard++ < 1500) {
+    while (open.length && guard++ < 4500) {
       var bi = 0, bf = 1e9;
       for (var oi = 0; oi < open.length; oi++) { var fo = fScore[open[oi]]; if (fo < bf) { bf = fo; bi = oi; } }
       var cur = open.splice(bi, 1)[0];
@@ -1171,6 +1177,11 @@ window.RA = window.RA || {};
     if (!target || !target.alive || !G.match) return;
     if (G.state !== 'playing') return;
     if (attacker && attacker !== target && attacker.team === target.team) return;
+    // v5.1 — real-time online PvP: hits on remote players / mirrored bots are forwarded over
+    // Supabase Realtime to their owning client (victim-authoritative HP) instead of applied locally.
+    if (G.pvp && RA.PVP && RA.PVP.interceptDamage) {
+      try { if (RA.PVP.interceptDamage(target, amount, attacker, isHead, weaponId, hx, hy, hz)) return; } catch (ePv1) {}
+    }
     // Admin cheat (gated by verified admin session): God Mode blocks all damage to the player.
     if (target.isPlayer && Core.cheatActive('godMode')) { target.hitFlash = Math.max(target.hitFlash || 0, 0.5); return; }
     // Admin cheat: One-Shot — the player's weapons deal instant lethal damage to enemy bots.
@@ -1205,6 +1216,7 @@ window.RA = window.RA || {};
     if (target.isPlayer) G.pstats.deaths++;
     var credit = (attacker && attacker !== target) ? attacker : null;
     if (credit) { credit.kills = (credit.kills || 0) + 1; if (isHead) credit.headshots = (credit.headshots || 0) + 1; }
+    if (G.pvp && RA.PVP && RA.PVP.onEntKilled) { try { RA.PVP.onEntKilled(target, credit, weaponId, isHead); } catch (ePv2) {} }
     var wspec = RA.WEAPONS[weaponId];
     var wname = ({ grenade: 'FRAG', katana: 'KATANA', knife: 'KNIFE', sniper: 'SNIPER', shotgun: 'SHOTGUN', ar: 'AR', smg: 'SMG', revolver: 'REVOLVER', minigun: 'MINIGUN', bow: 'BOW', rpg: 'RPG', railgun: 'RAILGUN' })[weaponId] || (wspec && wspec.label) || 'AR';
     var wicon = wspec ? wspec.icon : 'grenade';
@@ -1565,6 +1577,7 @@ window.RA = window.RA || {};
       });
     }
     buildEntities();
+    if (oc && oc.kind === 'pvp' && RA.PVP && RA.PVP.onMatchBuilt) { try { RA.PVP.onMatchBuilt(oc); } catch (ePvB) {} }
     Core.resetAdminCheats();
     G.screen = 'game';
     document.body.classList.add('in-game');
@@ -1593,6 +1606,7 @@ window.RA = window.RA || {};
     Core.syncAdminCheatUI();
     if (Core.syncCursor) Core.syncCursor();
     if (oc && RA.Online && RA.Online.onMatchStart) { try { RA.Online.onMatchStart(oc); } catch (eOn) {} }
+    if (oc && oc.kind === 'pvp' && RA.PVP && RA.PVP.onMatchStart) { try { RA.PVP.onMatchStart(oc); } catch (ePvS) {} }
     startRound();
     lastTs = 0;
   };
@@ -1708,6 +1722,9 @@ window.RA = window.RA || {};
     html += '<div class="modal-actions"><button class="mbtn" data-act="lobby">로비로</button><button class="mbtn primary" data-act="rematch">재대결</button></div>';
     openModal(html);
     RA.Sfx.play(win ? 'matchWin' : 'matchLose');
+    // v5.1 — real-time PvP: clear the PvP runtime state right when the result modal opens
+    // (cheat guard lifts, chip hides, quick-match rooms disband).
+    if (G.pvp && RA.PVP && RA.PVP.onMatchFinished) { try { RA.PVP.onMatchFinished(); } catch (ePvF) {} }
     // Phase 2 — Supabase: push career stats to the global leaderboard (auto, no login).
     if (window.RA.Supa && RA.Supa.on) {
       try {
@@ -1853,7 +1870,7 @@ window.RA = window.RA || {};
     if (!G.topdown) RA.FPS.clearInput();
     if (RA.FPS && RA.FPS.stopDance) RA.FPS.stopDance(); // v4.3: pause ends the dance (FPS & top-down)
     var isOn = !!G.online;
-    var modeName = isOn ? (G.online.kind === 'room' ? '온라인 방 대결' : '온라인 도전장') : Core.modeLabel(G.match);
+    var modeName = isOn ? (G.online.kind === 'pvp' ? '실시간 온라인 PvP' : (G.online.kind === 'room' ? '온라인 방 대결' : '온라인 도전장')) : Core.modeLabel(G.match);
     var html = '<div class="modal-title"><div class="mt-kicker">PAUSED</div><h2>일시정지</h2><p>' + modeName + ' · ' + G.map.name + '</p></div>';
     html += '<div class="modal-actions"><button class="mbtn" data-act="forfeit">' + (G.match.training ? '훈련 종료' : (isOn ? '기권 · 포기' : '기권 · 로비로')) + '</button><button class="mbtn primary" data-act="resume">계속하기</button></div>';
     html += '<button class="mbtn" style="width:100%;margin-top:8px" data-act="openSettings">설정</button>';
@@ -3129,6 +3146,10 @@ window.RA = window.RA || {};
         }
       }
     } else if (G.state === 'playing' && !G.match.training) {
+      // v5.1 — real-time PvP: only the host's simulation is authoritative for team wipes;
+      // guests receive `round_end` over Realtime and sync their score/round state.
+      if (G.pvp && !G.pvp.authority) { /* guest: wait for host round_end */ }
+      else {
       var a0 = 0, a1 = 0;
       for (var i = 0; i < G.ents.length; i++) { if (G.ents[i].alive) { if (G.ents[i].team === 0) a0++; else a1++; } }
       // v5.0 — 개인전 FFA: 먼저 킬 목표(5킬)를 달성하면 즉시 매치 승리, 아니면 최후 생존자 승리
@@ -3138,6 +3159,7 @@ window.RA = window.RA || {};
       }
       else if (a1 === 0) roundWin(0);
       else if (a0 === 0) roundWin(1);
+      }
     } else if (G.state === 'roundend') {
       G.stateTimer -= dt;
       if (G.stateTimer <= 0) {
@@ -3161,6 +3183,7 @@ window.RA = window.RA || {};
       updateFlow(dt);
       if (G.state === 'matchend') return;
       if (G.online && RA.Online && RA.Online.tick) { RA.Online.tick(dt); if (G.state === 'matchend' || G.screen !== 'game') return; }
+      if (G.pvp && RA.PVP && RA.PVP.tick) { RA.PVP.tick(dt); if (G.state === 'matchend' || G.screen !== 'game') return; }
       if (G.topdown) RA.TD.update(dt); else RA.FPS.update(dt);
       Core.updateStatuses(dt);
       if (G.state === 'matchend') return;

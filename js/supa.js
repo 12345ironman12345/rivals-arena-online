@@ -21,6 +21,8 @@ window.RA = window.RA || {};
 
   Supa.on = true;
   Supa.url = BASE;
+  Supa.key = KEY; // public publishable key (safe for the browser; never a service_role secret)
+  Supa.realtimeWs = BASE.replace(/^http/, 'ws') + '/realtime/v1/websocket';
   Supa.me = null;          // last synced own row
   Supa.settings = null;    // last loaded app_settings row
   Supa.adminPw = null;     // legacy placeholder (never stored)

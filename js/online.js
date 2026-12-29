@@ -35,6 +35,14 @@ window.RA = window.RA || {};
   };
   // core.js reads RA.Online.pendingMatch right before starting a match
   Object.defineProperty(Online, 'pendingMatch', { get: function () { return S.pendingMatch; } });
+  // v5.1 — real-time PvP (js/pvp.js) uses the same pendingMatch slot for its 3D matches.
+  Online.setPendingMatch = function (pm) { S.pendingMatch = pm; };
+  Online.setTab = function (name) { if (name === 'ranking' || name === 'challenges' || name === 'rooms' || name === 'quick') S.tab = name; };
+  Online.rerenderBody = function () {
+    if (!G || G.tab !== 'online' || G.screen !== 'lobby') return;
+    renderSummary();
+    renderBody();
+  };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -971,6 +979,14 @@ window.RA = window.RA || {};
 
   Online.onMatchStart = function (oc) {
     S.pendingMatch = null;
+    if (oc && oc.kind === 'pvp') {
+      // v5.1 — real-time PvP match: RA.PVP owns its own tick/round/reward lifecycle.
+      S.match = { kind: 'pvp', code: oc.code, role: null, targetKills: 0, timeLimitS: 0, elapsed: 0, started: true, startedMs: Date.now(), done: true, deadlineMs: 0, lastSendMs: 0, sentKills: 0, sentDeaths: 0, sentScore: 0, pvp: true };
+      document.body.classList.add('online-match');
+      var chipP = $('onlineHudChip');
+      if (chipP) { chipP.classList.remove('hidden'); chipP._k = ''; }
+      return;
+    }
     S.match = {
       kind: oc.kind, code: oc.code, role: oc.role || null,
       targetKills: oc.targetKills || 0, timeLimitS: oc.timeLimitS || 60,
@@ -1070,6 +1086,7 @@ window.RA = window.RA || {};
   };
 
   Online.forfeitMatch = function () {
+    if (S.match && S.match.kind === 'pvp') { if (RA.PVP && RA.PVP.forfeitMatch) RA.PVP.forfeitMatch(); else RA.Core.toLobby('online'); return; }
     if (!S.match) { RA.Core.toLobby('online'); return; }
     Online.finishLocal(true);
   };
@@ -1169,7 +1186,8 @@ window.RA = window.RA || {};
     }
     if (S.tab === 'ranking') el.innerHTML = rankingHtml();
     else if (S.tab === 'challenges') el.innerHTML = challengesHtml();
-    else el.innerHTML = roomsHtml();
+    else if (S.tab === 'quick') el.innerHTML = (RA.PVP && SUPA) ? RA.PVP.renderHtml('quick') : supaSoonHtml('빠른 매칭', '⚡ <b>빠른 매칭</b> — 실시간 1대1 자동 매칭');
+    else el.innerHTML = (RA.PVP && SUPA) ? RA.PVP.renderHtml('rooms') : roomsHtml();
   }
 
   Online.show = function () {
@@ -1192,6 +1210,7 @@ window.RA = window.RA || {};
     if (S.tab === 'ranking' && !S.lb && !S.lbLoading) loadLeaderboard();
     if (S.tab === 'challenges' && !S.ch && !S.chLoading) loadChallenges();
     if (S.room) startRoomPoll();
+    if (RA.PVP && RA.PVP.onShow) { try { RA.PVP.onShow(); } catch (ePvOn) {} }
   };
 
   Online.onTabAway = function () {
@@ -1218,7 +1237,7 @@ window.RA = window.RA || {};
      EVENTS
      ============================================================ */
   function switchTab(name) {
-    if (name !== 'ranking' && name !== 'challenges' && name !== 'rooms') return;
+    if (name !== 'ranking' && name !== 'challenges' && name !== 'rooms' && name !== 'quick') return;
     S.tab = name;
     sfx('ui');
     renderTabs();
@@ -1228,8 +1247,9 @@ window.RA = window.RA || {};
   }
 
   function onClick(e) {
-    var t = e.target && e.target.closest ? e.target.closest('[data-on-tab],[data-on-sort],[data-on-act]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('[data-on-tab],[data-on-sort],[data-on-act],[data-pvp-act]') : null;
     if (!t) return;
+    if (t.hasAttribute('data-pvp-act')) { if (RA.PVP && RA.PVP.onClick) RA.PVP.onClick(t, e); return; }
     if (t.hasAttribute('data-on-tab')) { switchTab(t.getAttribute('data-on-tab')); return; }
     if (t.hasAttribute('data-on-sort')) { S.sort = t.getAttribute('data-on-sort') || 'rp'; sfx('ui'); loadLeaderboard(); return; }
     var act = t.getAttribute('data-on-act');
@@ -1257,6 +1277,7 @@ window.RA = window.RA || {};
     var root = $('online');
     if (!root) return;
     root.addEventListener('click', onClick);
+    if (RA.PVP && RA.PVP.init) { try { RA.PVP.init(G); } catch (ePvi) {} }
     var codeInput = $('onRoomCode');
     if (codeInput) {
       codeInput.addEventListener('input', function () {
@@ -1286,6 +1307,7 @@ window.RA = window.RA || {};
       tab: S.tab, sort: S.sort, lbLoaded: !!S.lb, chLoaded: !!S.ch,
       room: S.room ? { code: S.room.code, status: S.room.status, players: S.room.player_count } : null,
       polling: !!S.roomPoll, match: S.match ? { kind: S.match.kind, code: S.match.code, elapsed: S.match.elapsed } : null,
+      pvp: (RA.PVP && RA.PVP.debugState) ? (function () { try { return RA.PVP.debugState(); } catch (ePvd) { return null; } })() : null,
       chResult: S.chResult ? { code: S.chResult.code, iWon: S.chResult.iWon, gotKey: S.chResult.gotKey, benchmarkOnly: !!S.chResult.benchmarkOnly } : null,
       busy: S.busy
     };

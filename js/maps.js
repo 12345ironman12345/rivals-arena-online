@@ -2206,6 +2206,195 @@ window.RA = window.RA || {};
     };
   }
 
+  /* ============================== CROSSROADS (v5.1 — 80×80 LARGE) ============================== */
+  function buildCrossroads() {
+    var B = [];
+    var size = 80, half = 40;
+    var BLUE = '#2f8bff', RED = '#ff4655', YEL = '#ffd34d';
+    var ROAD = '#465364', ROAD_EDGE = '#e8f0f8', PLAZA = '#d7e4f1', PLAZA_LT = '#eaf3fb';
+    var STONE = '#cbd8e7', STONE_LT = '#f1f6fb', WALL = '#f8fafc', WALLTOP = '#dbe4ee';
+    // ground + boundary walls
+    B.push(b(0, 0, size, size, 0.2, '#eef3f8', 7, -0.2, 0.30));
+    B.push(b(0, -half, size + 2, 1.4, 6.5, WALL, 0, 0, 0.5));
+    B.push(b(0, half, size + 2, 1.4, 6.5, WALL, 0, 0, 0.5));
+    B.push(b(-half, 0, 1.4, size + 2, 6.5, WALL, 0, 0, 0.5));
+    B.push(b(half, 0, 1.4, size + 2, 6.5, WALL, 0, 0, 0.5));
+    B.push(b(0, -half, size + 2, 1.5, 0.36, WALLTOP, 0, 6.5, 0.5));
+    B.push(b(0, half, size + 2, 1.5, 0.36, WALLTOP, 0, 6.5, 0.5));
+    B.push(b(-half, 0, 1.5, size + 2, 0.36, WALLTOP, 0, 6.5, 0.5));
+    B.push(b(half, 0, 1.5, size + 2, 0.36, WALLTOP, 0, 6.5, 0.5));
+    // team glow strips along the walls
+    B.push(b(-39.24, 0, 0.2, 62, 0.34, BLUE, 6, 4.6, 0.5, 1));
+    B.push(b(39.24, 0, 0.2, 62, 0.34, RED, 6, 4.6, 0.5, 1));
+    B.push(b(0, -39.24, 62, 0.2, 0.3, '#9fdcff', 6, 4.7, 0.5, 1));
+    B.push(b(0, 39.24, 62, 0.2, 0.3, '#ffb8c4', 6, 4.7, 0.5, 1));
+
+    // ---- 4 intersecting wide roads (E-W + N-S) meeting at the central plaza ----
+    [-1, 1].forEach(function (sx) {
+      B.push(b(sx * 27.15, 0, 24.3, 14, 0.04, ROAD, 12, 0.001, 0.4));
+      B.push(b(sx * 27.15, 6.65, 24.3, 0.28, 0.05, ROAD_EDGE, 6, 0.04, 0.5));
+      B.push(b(sx * 27.15, -6.65, 24.3, 0.28, 0.05, ROAD_EDGE, 6, 0.04, 0.5));
+      for (var i = 0; i < 6; i++) {
+        B.push(b(sx * (16.6 + i * 4.1), 0, 2.2, 0.34, 0.06, YEL, 6, 0.04, 0.5, 1));
+      }
+      for (var cw = -2; cw <= 2; cw++) {
+        B.push(b(sx * 15.9, cw * 2.4, 1.7, 0.9, 0.05, ROAD_EDGE, 0, 0.045, 0.5));
+      }
+    });
+    [-1, 1].forEach(function (sz) {
+      B.push(b(0, sz * 27.15, 14, 24.3, 0.04, ROAD, 12, 0.001, 0.4));
+      B.push(b(6.65, sz * 27.15, 0.28, 24.3, 0.05, ROAD_EDGE, 6, 0.04, 0.5));
+      B.push(b(-6.65, sz * 27.15, 0.28, 24.3, 0.05, ROAD_EDGE, 6, 0.04, 0.5));
+      for (var j = 0; j < 6; j++) {
+        B.push(b(0, sz * (16.6 + j * 4.1), 0.34, 2.2, 0.06, YEL, 6, 0.04, 0.5, 1));
+      }
+      for (var cw2 = -2; cw2 <= 2; cw2++) {
+        B.push(b(cw2 * 2.4, sz * 15.9, 0.9, 1.7, 0.05, ROAD_EDGE, 0, 0.045, 0.5));
+      }
+    });
+    // ---- central plaza (30 × 30 open square) ----
+    B.push(b(0, 0, 30, 30, 0.05, PLAZA, 7, 0, 0.36));
+    B.push(b(0, 0, 24, 24, 0.03, PLAZA_LT, 12, 0.05, 0.36));
+    B.push(b(-12.05, 0, 0.3, 24, 0.06, BLUE, 6, 0.08, 0.5, 1));
+    B.push(b(12.05, 0, 0.3, 24, 0.06, RED, 6, 0.08, 0.5, 1));
+    B.push(b(0, -12.05, 24, 0.3, 0.06, '#9fdcff', 6, 0.08, 0.5, 1));
+    B.push(b(0, 12.05, 24, 0.3, 0.06, '#ffb8c4', 6, 0.08, 0.5, 1));
+    // plaza corner L-shaped cover walls
+    [-1, 1].forEach(function (sx) {
+      [-1, 1].forEach(function (sz) {
+        var col = sx < 0 ? BLUE : RED;
+        B.push(b(sx * 9.4, sz * 10.0, 4.4, 1.0, 1.3, STONE_LT, 0, 0, 0.55));
+        B.push(b(sx * 9.4, sz * 10.0, 4.45, 1.05, 0.14, col, 6, 1.3, 0.5, 1));
+        B.push(b(sx * 10.3, sz * 8.2, 1.0, 3.4, 1.3, STONE_LT, 0, 0, 0.55));
+        B.push(b(sx * 10.3, sz * 8.2, 1.05, 3.45, 0.14, col, 6, 1.3, 0.5, 1));
+      });
+    });
+
+    // ---- central monument: 4-pillar archway tower with sightline cutouts ----
+    B.push(b(0, 0, 10, 10, 0.42, STONE, 12, 0, 0.45));
+    B.push(b(0, 0, 10.2, 10.2, 0.12, STONE_LT, 0, 0.42, 0.5));
+    B.push(b(0, 0, 10.1, 10.1, 0.04, '#dce7f3', 7, 0.54, 0.32));
+    [-1, 1].forEach(function (sx) {
+      [-1, 1].forEach(function (sz) {
+        var col = sx < 0 ? BLUE : RED;
+        B.push(b(sx * 3.3, sz * 3.3, 1.35, 1.35, 5.16, '#b7c6d8', 1, 0.54, 0.5));
+        B.push(b(sx * 3.3, sz * 3.3, 1.45, 1.45, 0.24, col, 6, 2.7, 0.5, 1));
+        B.push(b(sx * 3.3, sz * 3.3, 1.45, 1.45, 0.2, '#ffffff', 6, 5.3, 0.5, 1));
+      });
+    });
+    B.push(b(0, -3.3, 7.95, 1.25, 0.55, '#9fb1c6', 1, 5.7, 0.5));
+    B.push(b(0, 3.3, 7.95, 1.25, 0.55, '#9fb1c6', 1, 5.7, 0.5));
+    B.push(b(-3.3, 0, 1.25, 7.95, 0.55, '#9fb1c6', 1, 5.7, 0.5));
+    B.push(b(3.3, 0, 1.25, 7.95, 0.55, '#9fb1c6', 1, 5.7, 0.5));
+    B.push(b(0, 0, 8.6, 8.6, 0.5, '#879bb2', 1, 6.25, 0.5));
+    B.push(b(0, 0, 8.75, 8.75, 0.14, '#f4f8fc', 0, 6.25, 0.5));
+    B.push(b(0, 0, 1.3, 1.3, 1.1, '#9fb1c6', 1, 6.75, 0.5));
+    B.push(b(0, 0, 1.45, 1.45, 0.3, YEL, 6, 7.5, 0.5, 1));
+    B.push(b(0, 0, 0.6, 0.6, 0.6, '#ffffff', 6, 7.85, 0.5, 1));
+    // central low cover on the base
+    B.push(b(0, 0, 2.4, 2.4, 1.35, '#8fa3ba', 1, 0.54, 0.5));
+    B.push(b(0, 0, 2.5, 2.5, 0.16, BLUE, 6, 1.45, 0.5, 1));
+    B.push(b(0, 0, 2.5, 1.25, 0.16, RED, 6, 1.45, 0.5, 1));
+    // 4 archway entrance markers around the plaza
+    [-1, 1].forEach(function (sx) {
+      [-1, 1].forEach(function (sz) {
+        B.push(b(sx * 13.6, sz * 8.2, 1.2, 1.2, 3.4, '#c3d1e1', 0, 0, 0.5));
+        B.push(b(sx * 13.6, sz * 8.2, 1.3, 1.3, 0.22, sx < 0 ? BLUE : RED, 6, 3.4, 0.5, 1));
+        B.push(b(sx * 8.2, sz * 13.6, 1.2, 1.2, 3.4, '#c3d1e1', 0, 0, 0.5));
+        B.push(b(sx * 8.2, sz * 13.6, 1.3, 1.3, 0.22, sz < 0 ? '#63c5ff' : '#ff7f8f', 6, 3.4, 0.5, 1));
+      });
+    });
+
+    // ---- 4 corner high-ground platforms with stairs (ramp access from the inner sides) ----
+    [-1, 1].forEach(function (sx) {
+      [-1, 1].forEach(function (sz) {
+        var cx = sx * 27, cz = sz * 27;
+        var col = sx < 0 ? BLUE : RED;
+        B.push(b(cx, cz, 13, 13, 2.4, STONE, 12, 0, 0.45));
+        B.push(b(cx, cz, 13.2, 13.2, 0.14, STONE_LT, 0, 2.4, 0.5));
+        B.push(b(cx - sx * 6.35, cz, 0.26, 12.4, 0.1, col, 6, 2.54, 0.5, 1));
+        B.push(b(cx, cz - sz * 6.35, 12.4, 0.26, 0.1, col, 6, 2.54, 0.5, 1));
+        B.push(b(cx, cz, 3.0, 1.0, 1.05, STONE_LT, 0, 2.54, 0.55));
+        B.push(b(cx, cz, 3.05, 1.05, 0.12, col, 6, 3.59, 0.5, 1));
+        B.push(b(cx + sx * 3.6, cz + sz * 3.6, 1.8, 1.8, 1.2, '#dfe9f4', 0, 2.54, 0.55));
+        B.push(b(cx + sx * 3.6, cz + sz * 3.6, 1.9, 1.9, 0.12, col, 6, 3.74, 0.5, 1));
+        for (var k = 0; k < 5; k++) {
+          var hx = 19.9 - k * 1.2;
+          var hh = 2.0 - k * 0.4;
+          B.push(b(sx * hx, cz, 1.22, 4.6, hh, STONE, 0, 0, 0.55));
+          if (k === 4) B.push(b(sx * hx, cz, 1.26, 4.66, 0.1, col, 6, hh, 0.5, 1));
+        }
+        for (var k2 = 0; k2 < 5; k2++) {
+          var hz = 19.9 - k2 * 1.2;
+          var hh2 = 2.0 - k2 * 0.4;
+          B.push(b(cx, sz * hz, 4.6, 1.22, hh2, STONE, 0, 0, 0.55));
+          if (k2 === 4) B.push(b(cx, sz * hz, 4.66, 1.26, 0.1, col, 6, hh2, 0.5, 1));
+        }
+      });
+    });
+
+    // ---- lane cover: barriers, crate stacks and pillars along the roads ----
+    function crate(x, z, s, y, col) { B.push(b(x, z, s, s, s, col || '#d9b27a', 2, y || 0, 0.85)); }
+    [-1, 1].forEach(function (sx) {
+      var col = sx < 0 ? BLUE : RED;
+      B.push(b(sx * 22, 4.9, 3.6, 1.1, 1.2, '#d5e1ee', 0, 0, 0.6));
+      B.push(b(sx * 22, 4.9, 3.65, 1.15, 0.14, col, 6, 1.2, 0.5, 1));
+      B.push(b(sx * 22, -4.9, 3.6, 1.1, 1.2, '#d5e1ee', 0, 0, 0.6));
+      B.push(b(sx * 22, -4.9, 3.65, 1.15, 0.14, col, 6, 1.2, 0.5, 1));
+      crate(sx * 28.5, 3.0, 1.6, 0, '#d9b27a');
+      crate(sx * 28.5, 3.0, 1.6, 1.6, '#e3bd86');
+      crate(sx * 30.6, -3.2, 1.5, 0, '#d9b27a');
+      crate(sx * 26.4, -3.4, 1.5, 0, '#d0aa76');
+      B.push(b(sx * 31.5, 0, 0.7, 3.2, 1.15, '#cfdbe8', 0, 0, 0.6));
+      B.push(b(sx * 31.5, 0, 0.75, 3.25, 0.1, col, 6, 1.15, 0.5, 1));
+    });
+    [-1, 1].forEach(function (sz) {
+      var col = sz < 0 ? '#63c5ff' : '#ff7f8f';
+      B.push(b(4.9, sz * 22, 1.1, 3.6, 1.2, '#d5e1ee', 0, 0, 0.6));
+      B.push(b(4.9, sz * 22, 1.15, 3.65, 0.14, col, 6, 1.2, 0.5, 1));
+      B.push(b(-4.9, sz * 22, 1.1, 3.6, 1.2, '#d5e1ee', 0, 0, 0.6));
+      B.push(b(-4.9, sz * 22, 1.15, 3.65, 0.14, col, 6, 1.2, 0.5, 1));
+      crate(3.0, sz * 28.5, 1.6, 0, '#d9b27a');
+      crate(3.0, sz * 28.5, 1.6, 1.6, '#e3bd86');
+      crate(-3.2, sz * 30.6, 1.5, 0, '#d9b27a');
+      crate(-3.4, sz * 26.4, 1.5, 0, '#d0aa76');
+      B.push(b(0, sz * 31.5, 3.2, 0.7, 1.15, '#cfdbe8', 0, 0, 0.6));
+      B.push(b(0, sz * 31.5, 3.25, 0.75, 0.1, col, 6, 1.15, 0.5, 1));
+    });
+
+    // ---- wide, safe spawn zones (3 per team for 1v1 / 2v2 / 3v3) ----
+    [-1, 1].forEach(function (sx) {
+      var col = sx < 0 ? BLUE : RED;
+      [0, -3.6, 3.6].forEach(function (zz) {
+        B.push(b(sx * 36, zz, 3.0, 2.6, 0.05, sx < 0 ? '#cfe4fb' : '#ffd6db', 0, 0.04, 0.5));
+        B.push(b(sx * 37.3, zz, 0.22, 2.6, 0.09, col, 6, 0.09, 0.5, 1));
+      });
+    });
+
+    var pads = [
+      { x: -24, z: 0, r: 1.25, power: 16.5, color: BLUE },
+      { x: 24, z: 0, r: 1.25, power: 16.5, color: RED },
+      { x: 0, z: -24, r: 1.25, power: 16.5, color: '#4fc8ff' },
+      { x: 0, z: 24, r: 1.25, power: 16.5, color: '#ff8a8a' }
+    ];
+    pads.forEach(function (p) {
+      B.push(b(p.x, p.z, 2.4, 2.4, 0.14, '#46587a', 1, 0, 0.7));
+      B.push(b(p.x, p.z, 1.9, 1.9, 0.08, p.color, 6, 0.14, 0.5, 1));
+    });
+    var spawns = {
+      0: [{ x: -36, z: 0, yaw: Math.PI / 2 }, { x: -36, z: -3.6, yaw: Math.PI / 2 }, { x: -36, z: 3.6, yaw: Math.PI / 2 }],
+      1: [{ x: 36, z: 0, yaw: -Math.PI / 2 }, { x: 36, z: -3.6, yaw: -Math.PI / 2 }, { x: 36, z: 3.6, yaw: -Math.PI / 2 }]
+    };
+    return {
+      id: 'crossroads', name: '크로스로드', sub: 'CROSSROADS', tag: '대형 · 사통팔달 교차로',
+      desc: '아레나보다 약 1.7배 넓은 80m 교차로. 중앙 4기둥 아치 타워와 네 모퉁이 고지대가 사선 거리를 만든다.',
+      size: size, half: half, height: 6.5, boxes: B, pads: pads, spawns: spawns,
+      sky: { top: '#2f8ff5', horizon: '#e2f4ff', stars: 0, clouds: 1.0, sun: [0.46, 0.88], sunCol: '#fff8e2', sunPow: 1.35 },
+      fog: { color: '#e2f4ff', density: 0.0014 }, light: [0.42, 0.9, 0.2],
+      mini: { floor: '#cfe3f5', wall: '#2f8bff', pad: '#2f8bff', accent: '#ff4655' }
+    };
+  }
+
   RA.MAPS = {
     arena: buildArena(),
     starship: buildStarship(),
@@ -2227,9 +2416,10 @@ window.RA = window.RA || {};
     mall: buildMall(),
     dojo: buildDojo(),
     orbital: buildOrbital(),
+    crossroads: buildCrossroads(),
     training: buildTraining()
   };
-  RA.MAP_ORDER = ['arena', 'starship', 'warehouse', 'rooftop', 'desert', 'snow', 'lava', 'playground', 'castle', 'station', 'dock', 'stadium', 'library', 'factory', 'temple', 'arcade', 'canyon', 'mall', 'dojo', 'orbital'];
+  RA.MAP_ORDER = ['arena', 'crossroads', 'starship', 'warehouse', 'rooftop', 'desert', 'snow', 'lava', 'playground', 'castle', 'station', 'dock', 'stadium', 'library', 'factory', 'temple', 'arcade', 'canyon', 'mall', 'dojo', 'orbital'];
 
   /* ============================== WEAPONS (48) ============================== */
   RA.WCATS = [
@@ -2666,7 +2856,8 @@ window.RA = window.RA || {};
     canyon: { icon: 'tm-canyon', best: '저격', theme: '협곡' },
     mall: { icon: 'tm-mall', best: '3대3', theme: '쇼핑몰' },
     dojo: { icon: 'tm-dojo', best: '1대1', theme: '도장' },
-    orbital: { icon: 'tm-orbital', best: '3대3', theme: '궤도' }
+    orbital: { icon: 'tm-orbital', best: '3대3', theme: '궤도' },
+    crossroads: { icon: 'tm-crossroads', best: '1대1 · 2대2 · 3대3', theme: '교차로' }
   };
 
   /* ============================== CRATES (v3 unboxing) ============================== */

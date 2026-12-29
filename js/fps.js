@@ -1137,6 +1137,7 @@ window.RA = window.RA || {};
     var spread = lerp(w.spread, w.adsSpread, p.adsEased) * moveMul;
     if (w.scope && p.adsEased < 0.4) spread = w.spread * 1.6 * moveMul;
     var fwd = aimDir(p.yaw, p.pitch);
+    if (G.pvp && RA.PVP && RA.PVP.onLocalShot) { try { RA.PVP.onLocalShot(p, w, 'gun', mw, fwd); } catch (ePvS1) {} }
     var right = [Math.cos(p.yaw), 0, Math.sin(p.yaw)];
     var up = [-Math.sin(p.yaw) * Math.sin(p.pitch), Math.cos(p.pitch), -Math.cos(p.yaw) * Math.sin(p.pitch)];
     var map = G.map, hitAny = false;
@@ -1229,6 +1230,7 @@ window.RA = window.RA || {};
     p.shake = Math.min(1.2, p.shake + (isKnife ? 0.16 : (heavy ? 0.34 : 0.22)));
     RA.Sfx.play(w.sfx);
     var fwd = aimDir(p.yaw, 0);
+    if (G.pvp && RA.PVP && RA.PVP.onLocalShot) { try { RA.PVP.onLocalShot(p, w, 'melee', [p.pos.x, (p.pos.y || 0) + 1.3, p.pos.z], fwd); } catch (ePvS3) {} }
     var lunge = w.lunge || 5.4;
     p.vel.x += fwd[0] * lunge; p.vel.z += fwd[2] * lunge;
     if (p.onGround) p.fovKick = Math.max(p.fovKick, isKnife ? 4 : (heavy ? 7 : 5));
@@ -1367,6 +1369,7 @@ window.RA = window.RA || {};
     RA.Sfx.play(w.sfx);
     var mw = muzzleWorld(p);
     var fwd = aimDir(p.yaw, p.pitch);
+    if (G.pvp && RA.PVP && RA.PVP.onLocalShot) { try { RA.PVP.onLocalShot(p, w, 'beam', mw, fwd); } catch (ePvS2) {} }
     var map = G.map;
     var wh = RA.Core.raycastWorld(map, mw[0], mw[1], mw[2], fwd[0], fwd[1], fwd[2], w.range);
     var bestT = wh ? wh.t : w.range;
@@ -1744,6 +1747,7 @@ window.RA = window.RA || {};
     var playing = G.state === 'playing';
     for (var i = 1; i < G.ents.length; i++) {
       var e = G.ents[i];
+      if (e.isRemote) continue; // v5.1 — real-time PvP remote players / mirrored bots are driven by network interpolation
       if (!e.alive) continue;
       if (!e.ai) initBotAI(e);
       var ai = e.ai;
@@ -2164,7 +2168,8 @@ window.RA = window.RA || {};
   }
 
   function pushBot(arr, e) {
-    var ally = e.team === 0;
+    // v5.1 — PvP team color badge follows the real room team (BLUE=0 / RED=1), not the local orientation.
+    var ally = (e.pvpTeam != null) ? e.pvpTeam === 0 : e.team === 0;
     // blocky arcade avatar: flat smooth plastic colors (zero grain), charcoal tactical
     // limbs, vivid team-colored torso + headband, wide blocky head with dark eyes & smile,
     // separated sweeping legs, right arm extended forward holding the gun.

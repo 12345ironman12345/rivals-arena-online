@@ -1763,6 +1763,8 @@ window.RA = window.RA || {};
 
   Core.startMatch = function (opts) {
     opts = opts || {};
+    try { Core.closeMatchSheet(); } catch (eMs0) {}
+    try { Core.closeSheet(true); } catch (eSh0) {}
     if (RA.Hub && RA.Hub.hardStop) { try { RA.Hub.hardStop(); } catch (eH0) {} }
     // v4.2 — never let an injected / stale OP weapon or admin-only mode slip into a match.
     Core.sanitizeOpAccess();
@@ -2006,6 +2008,8 @@ window.RA = window.RA || {};
 
   function toLobby(tab) {
     closeModal();
+    try { Core.closeMatchSheet(); } catch (eMs) {}
+    try { Core.closeSheet(true); } catch (eSh) {}
     if (RA.Hub && RA.Hub.hardStop) { try { RA.Hub.hardStop(); } catch (eHub) {} }
     if (picker.open) closePickerUI();
     var toOnline = tab === 'online';
@@ -2016,8 +2020,9 @@ window.RA = window.RA || {};
     Core.hideCountdown();
     G.killstreakT = 0;
     $('hud').classList.add('hidden'); $('touch').classList.remove('td');
-    $('lobby').classList.toggle('hidden', toOnline); $('armory').classList.add('hidden'); $('quests').classList.add('hidden');
-    var onlEl = $('online'); if (onlEl) onlEl.classList.toggle('hidden', !toOnline);
+    var onlEl = $('online');
+    ['lobby', 'armory', 'quests', 'online'].forEach(function (sid) { var el = $(sid); if (el && el.parentNode !== $('sheetBody')) el.classList.add('hidden'); });
+    if (onlEl && onlEl.parentNode !== $('sheetBody')) onlEl.classList.add('hidden');
     $('banner').className = ''; $('callout').className = ''; $('killfeed').innerHTML = '';
     var ksL = $('killstreak'); if (ksL) ksL.className = '';
     var wtL = $('weaponToast'); if (wtL) { wtL.classList.add('hidden'); wtL.classList.remove('show'); }
@@ -2030,12 +2035,11 @@ window.RA = window.RA || {};
     exitPointerLock();
     RA.FPS.clearInput(); RA.FPS.resetFX();
     if (RA.TD) RA.TD.resetFX();
-    if (toOnline) {
-      switchTab('online', true);
-    } else {
-      renderLobby();
-      switchTab('play', true);
-    }
+    renderLobby();
+    // v9.0 — ALWAYS return to the walkable 3D lobby hub (no 2D menu screen in front)
+    G.tab = 'play';
+    if (RA.Hub && RA.Hub.enter) { try { if (RA.Hub.enter()) { if (toOnline) Core.openSheet('online'); } else { G.screen = 'lobby'; $('lobby').classList.remove('hidden'); } } catch (eHb) { G.screen = 'lobby'; $('lobby').classList.remove('hidden'); } }
+    else { G.screen = 'lobby'; $('lobby').classList.remove('hidden'); }
     Core.loadConfig();
     Core.syncCursor();
   }
@@ -2110,6 +2114,11 @@ window.RA = window.RA || {};
     html += Core.playerStatsCardHtml();
     html += '<div class="set-row"><div class="sl"><b>조준 감도</b><span>마우스 · 터치 드래그 민감도</span></div><div style="display:flex;align-items:center;gap:8px"><input type="range" class="slider" id="setSens" min="0.4" max="2.4" step="0.1" value="' + s.sens + '"><span class="sens-val" id="setSensVal">' + Number(s.sens).toFixed(1) + 'x</span></div></div>';
     html += '<div class="set-row"><div class="sl"><b>사운드</b><span>효과음 켜기 / 끄기</span></div><button class="switch' + (s.sound ? ' on' : '') + '" id="swSound" aria-label="사운드"></button></div>';
+    // v9.0 — language picker (ko · en · ja · zh)
+    var curLang = (RA.I18n && RA.I18n.getLang) ? RA.I18n.getLang() : 'ko';
+    var LANGS4 = [['ko', '🇰🇷', '한국어'], ['en', '🇺🇸', 'English'], ['ja', '🇯🇵', '日本語'], ['zh', '🇨🇳', '中文']];
+    html += '<div class="set-row"><div class="sl"><b>언어</b><span>앱 표시 언어 설정</span></div><div class="set-langs" id="setLangs">' +
+      LANGS4.map(function (l) { return '<button type="button" class="set-lang-btn' + (curLang === l[0] ? ' on' : '') + '" data-lang="' + l[0] + '">' + l[1] + ' ' + l[2] + '</button>'; }).join('') + '</div></div>';
     if (Core.isPcInput()) {
       html += '<div class="set-row"><div class="sl"><b>PC 수동 조준</b><span>키보드 · 마우스에서는 오토 조준과 자동 사격이 꺼집니다</span></div><span class="pc-badge" id="pcManualBadge">PC 수동 조준 · 오토 OFF</span></div>';
     } else {
@@ -2124,6 +2133,7 @@ window.RA = window.RA || {};
     html += '</div><div class="set-acct-row"><button class="adm-btn" id="setAuthBtn">' + (isAdmNow ? '계정 · 관리자' : '로그인 · 회원가입') + '</button>';
     if (loggedIn) html += '<button class="adm-btn off" id="setLogoutBtn">로그아웃</button>';
     html += '</div></div>';
+    html += '<div class="set-row"><div class="sl"><b>클래식 메뉴 보기</b><span>2D 로비 · 무기고 · 퀘스트 · 랭킹을 한 화면에서</span></div><button class="adm-btn" id="setClassicMenuBtn">열기</button></div>';
     html += '<div class="set-keys"><b>WASD</b> 이동 · <b>마우스</b> 조준(오토 OFF) · <b>좌클릭</b> 사격 · <b>우클릭</b> ADS<br><b>Space</b> 점프 · <b>Shift</b> 대시 · <b>C</b> 슬라이드 · <b>R</b> 재장전 · <b>Q/E · 휠</b> 4칸 순환 · <b>1~4</b> 로드아웃 무기</div>';
     html += '<div class="modal-actions"><button class="mbtn primary" data-act="closeSettings" data-from="' + (fromPause ? '1' : '0') + '">완료</button></div>';
     openModal(html);
@@ -2140,8 +2150,23 @@ window.RA = window.RA || {};
     if (setConsoleBtn) setConsoleBtn.addEventListener('click', function () { RA.Sfx.play('ui'); if (RA.Auth) RA.Auth.openConsole(); });
     var setLogoutBtn = $('setLogoutBtn');
     if (setLogoutBtn) setLogoutBtn.addEventListener('click', function () { RA.Sfx.play('ui'); if (RA.Auth) RA.Auth.logout(); });
+    // v9.0 — language buttons + classic menu button
+    var setLangs = $('setLangs');
+    if (setLangs) setLangs.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-lang]') : null;
+      if (!b) return;
+      var code = b.getAttribute('data-lang');
+      try { if (RA.I18n && RA.I18n.setLang) RA.I18n.setLang(code); } catch (e2) {}
+      Array.prototype.forEach.call(setLangs.querySelectorAll('.set-lang-btn'), function (x) { x.classList.toggle('on', x === b); });
+    });
+    var setClassicBtn = $('setClassicMenuBtn');
+    if (setClassicBtn) setClassicBtn.addEventListener('click', function () {
+      RA.Sfx.play('ui'); closeSettingsResume();
+      if (Core.openSheet) Core.openSheet('lobby');
+    });
     $('modalCard').dataset.fromPause = fromPause ? '1' : '0';
   }
+  Core.openSettings = openSettings;
   function closeSettingsResume() {
     var from = $('modalCard').dataset.fromPause === '1';
     closeModal();
@@ -2357,7 +2382,7 @@ window.RA = window.RA || {};
       d.dataset.w = wid; d.dataset.slot = slot;
       d.setAttribute('aria-label', meta.key + ' ' + meta.name + ' · ' + w.name);
       d.innerHTML = '<b>' + meta.key + '</b><i class="lo-slot">' + meta.name + '</i><svg class="ic"><use href="#i-' + w.icon + '"></use></svg><span>' + w.name + '</span>';
-      d.addEventListener('click', function () { G.armorySlot = slot; G.armoryCat = 'all'; G.armoryTab = 'skins'; switchTab('armory'); });
+      d.addEventListener('click', function () { G.armorySlot = slot; G.armoryCat = 'all'; G.armoryTab = 'skins'; if (Core.openSheet) Core.openSheet('armory', { armoryTab: 'skins' }); else switchTab('armory'); });
       ls.appendChild(d);
     });
     // stats — v8.0 expanded player stats (승률 · K/D · 헤드샷률 · 총 킬 · 최고 연승 · 최근 주력 무기)
@@ -2544,11 +2569,98 @@ window.RA = window.RA || {};
   }
   Core.avatarChanged = avatarChanged;
 
+  /* ============================================================
+     v9.0 — 3D AVATAR PREVIEW (armory · avatar tab): live WebGL turntable (auto-rotate + drag)
+     ============================================================ */
+  var avPrev = { r: null, canvas: null, raf: 0, yaw: 0, auto: true, drag: false, lx: 0, lastDrag: 0, enabled: false, failed: false };
+  function avPrevFlat(cv) {
+    var c = avatarCfg();
+    try { drawAvatarPreview(cv, c.head.id, c.outfit.id, c.face.id, 1, { av: c }); } catch (e) {}
+  }
+  function avPrevLoop(ts) {
+    avPrev.raf = 0;
+    if (!avPrev.enabled) return;
+    var cv = avPrev.canvas;
+    if (!cv || !cv.isConnected) { avPrev.enabled = false; return; }
+    var sec = $('armory');
+    if (!sec || sec.classList.contains('hidden') || !cv.clientWidth) { avPrev.enabled = false; return; } // resume next renderAvatarShop
+    avPrev.raf = requestAnimationFrame(avPrevLoop);
+    var rr = avPrev.r; if (!rr || !rr.isGL()) return;
+    var t = (ts || 0) / 1000;
+    if (avPrev.auto && !avPrev.drag && (Date.now() - avPrev.lastDrag > 1400)) avPrev.yaw += 0.011;
+    if (!rr.resize()) return;
+    var Y = Math.PI + avPrev.yaw, pitch = -0.08, dist = 3.55, ty = 1.12;
+    var cp = Math.cos(pitch), sp = Math.sin(pitch);
+    var ex = -Math.sin(Y) * cp * dist, ey = ty - sp * dist, ez = Math.cos(Y) * cp * dist;
+    try {
+      rr.beginFrame(ex, ey, ez, Y, pitch, 40, t);
+      rr.clear();
+      rr.drawSky(Y, pitch, t);
+      rr.drawWorld();
+      var arr = [];
+      RA.Avatar3D.pushFigure(arr, { x: 0, y: 0, z: 0, yaw: 0, walk: 0, moving: 0, air: false, time: t, av: Core.avatarCfg(), team: null, weapon: null });
+      rr.drawDynamic(new Float32Array(arr));
+    } catch (e) { avPrev.enabled = false; avPrev.failed = true; avPrevFlat(cv); }
+  }
+  function stopAvatar3DPreview() {
+    avPrev.enabled = false;
+    if (avPrev.raf) { cancelAnimationFrame(avPrev.raf); avPrev.raf = 0; }
+  }
+  function startAvatar3DPreview() {
+    var old = $('avCanvas');
+    if (!old) return;
+    if (avPrev.canvas === old) {
+      if (avPrev.r && avPrev.r.ok) {
+        avPrev.enabled = true;
+        if (!avPrev.raf) avPrev.raf = requestAnimationFrame(avPrevLoop);
+      } else avPrevFlat(old); // WebGL unavailable → flat 2D thumb
+      return;
+    }
+    // a canvas that has already handed out a 2d context can never become WebGL → swap in a fresh one
+    var cv = document.createElement('canvas');
+    cv.id = 'avCanvas'; cv.width = 560; cv.height = 620;
+    cv.className = old.className;
+    cv.setAttribute('aria-label', '3D 아바타 미리보기');
+    old.parentNode.replaceChild(cv, old);
+    avPrev.canvas = cv; avPrev.yaw = 0; avPrev.auto = true; avPrev.drag = false; avPrev.lastDrag = 0; avPrev.failed = false;
+    try {
+      var rr = Object.create(RA.Renderer.prototype);
+      rr.canvas = cv; rr.canvas2d = null; rr.ctx2d = null; rr.ok = false; rr.mode = '2d'; rr.gl = null;
+      rr.worldData = null; rr.worldCount = 0; rr.fbWorld = null; rr.time = 0; rr.w = 0; rr.h = 0;
+      rr.proj = new Float32Array(16); rr.view = new Float32Array(16); rr.vp = new Float32Array(16); rr.vpVM = new Float32Array(16);
+      rr.cam = [0, 0, 0]; rr.map = null; rr.dynArr = []; rr.vmArr = []; rr._bad = 0; rr._f = 0;
+      rr.failWebGL = function () { this.ok = false; this.mode = '2d'; };
+      rr.sampleGL = function () {};
+      rr._init();
+      if (!rr.isGL()) { avPrev.r = null; avPrevFlat(cv); return; }
+      var verts = [];
+      RA.Geo.pushBoxR(verts, RA.Geo.rotY3(Math.PI / 8), 0, 0, 0, 0, -0.10, 0, 2.6, 0.20, 2.6, RA.Geo.colA('#e8f3ff', 0), 16, 0.5);
+      RA.Geo.pushBoxR(verts, RA.Geo.rotY3(Math.PI / 8), 0, 0, 0, 0, 0.035, 0, 2.28, 0.07, 2.28, RA.Geo.colA('#7df6ff', 1), 15, 0.5);
+      RA.Geo.pushBoxR(verts, null, 0, 0, 0, 0, -0.30, 0, 4.6, 0.20, 4.6, RA.Geo.colA('#9fd0f5', 0), 17, 0.4);
+      var mp = {
+        id: 'avstudio', name: 'AVATAR STUDIO', boxes: [], hideBoxes: true, rawVerts: verts,
+        sky: { top: '#2b8fff', horizon: '#d8f1ff', stars: 0, clouds: 0.35, sun: [0.72, 0.80], sunCol: '#fffbe8', sunPow: 1.6 },
+        fog: { color: '#d8f1ff', density: 0.02 }, light: [0.42, 0.88, 0.36]
+      };
+      rr.setMap(mp);
+      avPrev.r = rr;
+      // drag to spin the turntable
+      cv.addEventListener('pointerdown', function (e) { avPrev.drag = true; avPrev.lx = e.clientX; try { cv.setPointerCapture(e.pointerId); } catch (e1) {} if (e.preventDefault) e.preventDefault(); });
+      cv.addEventListener('pointermove', function (e) { if (!avPrev.drag) return; avPrev.yaw += (e.clientX - avPrev.lx) * 0.011; avPrev.lx = e.clientX; avPrev.lastDrag = Date.now(); });
+      function pe() { avPrev.drag = false; avPrev.lastDrag = Date.now(); }
+      cv.addEventListener('pointerup', pe); cv.addEventListener('pointercancel', pe);
+    } catch (e) { avPrev.r = null; avPrevFlat(cv); return; }
+    avPrev.enabled = true;
+    if (!avPrev.raf) avPrev.raf = requestAnimationFrame(avPrevLoop);
+  }
+  Core.startAvatarPreview3D = startAvatar3DPreview;
+  Core.stopAvatarPreview3D = stopAvatar3DPreview;
+
   function renderAvatarShop() {
     var s = G.save;
     paintWallets();
     var curAv = avatarCfg();
-    drawAvatarPreview($('avCanvas'), curAv.head.id, curAv.outfit.id, curAv.face.id, 1, { av: curAv });
+    startAvatar3DPreview();
     var tag = $('avStageTag');
     if (tag) tag.textContent = 'MY AVATAR · ' + curAv.outfit.sub;
     var wrap = $('avCats');
@@ -3354,6 +3466,88 @@ window.RA = window.RA || {};
   }
 
   /* ============================================================
+     v9.0 — 3D HUB SHEETS: every 2D screen (lobby/armory/quests/online) opens as a modal above the 3D hub
+     ============================================================ */
+  var SHEET_META = {
+    lobby: { tab: 'play', title: '클래식 로비' },
+    armory: { tab: 'armory', title: '무기고' },
+    quests: { tab: 'quests', title: '퀘스트' },
+    online: { tab: 'online', title: '랭킹' }
+  };
+  var sheet = { name: '', bound: false };
+  Core.isSheetOpen = function () { return !!sheet.name; };
+  Core.currentSheet = function () { return sheet.name; };
+  function sheetEls() {
+    return { host: $('sheetHost'), body: $('sheetBody'), bd: $('sheetBackdrop'), title: $('sheetTitle'), qbtn: $('sheetQuestBtn'), rbtn: $('sheetRankBtn') };
+  }
+  Core.openSheet = function (name, opts) {
+    opts = opts || {};
+    if (!SHEET_META[name] || !G) return false;
+    if (G.screen === 'game') return false;
+    if (RA.Hub && !(RA.Hub.isActive && RA.Hub.isActive())) { try { RA.Hub.enter(); } catch (e0) {} }
+    var E = sheetEls(); if (!E.host || !E.body) return false;
+    sheetBind();
+    if (name === 'armory' && opts.armoryTab) G.armoryTab = opts.armoryTab;
+    if (name === 'online' && opts.onlineTab && RA.Online && RA.Online.setTab) { try { RA.Online.setTab(opts.onlineTab); } catch (e1) {} }
+    // the four 2D screens live inside the sheet body from now on (moved once)
+    ['lobby', 'armory', 'quests', 'online'].forEach(function (id) { var el = $(id); if (el && el.parentNode !== E.body) E.body.appendChild(el); });
+    sheet.name = name;
+    E.host.classList.remove('hidden');
+    if (E.bd) E.bd.classList.remove('hidden');
+    document.body.classList.add('sheet-open');
+    try { switchTab(SHEET_META[name].tab, true); } catch (e3) {}
+    var sub = (name === 'online' || name === 'quests');
+    if (E.title) E.title.textContent = SHEET_META[name].title;
+    if (E.qbtn) E.qbtn.classList.toggle('hidden', !(name === 'online'));
+    if (E.rbtn) E.rbtn.classList.toggle('hidden', !(name === 'quests'));
+    if (RA.I18n && RA.I18n.translateTree) { try { RA.I18n.translateTree(E.host); } catch (e2) {} }
+    try { RA.Sfx.play('ui'); } catch (e4) {}
+    if (Core.syncCursor) Core.syncCursor();
+    return true;
+  };
+  Core.closeSheet = function (silent) {
+    var E = sheetEls();
+    var wasOpen = !!sheet.name;
+    sheet.name = '';
+    document.body.classList.remove('sheet-open');
+    if (E.host) E.host.classList.add('hidden');
+    if (E.bd) E.bd.classList.add('hidden');
+    ['lobby', 'armory', 'quests', 'online'].forEach(function (id) { var el = $(id); if (el) el.classList.add('hidden'); });
+    try { stopAvatar3DPreview(); } catch (e0) {}
+    if (wasOpen && !silent) { try { RA.Sfx.play('ui'); } catch (e1) {} }
+    if (wasOpen && Core.syncCursor) Core.syncCursor();
+  };
+  /* quick travelers: open a different 2D screen inside the sheet */
+  function sheetTravel(kind, opts) {
+    if (RA.Sfx) { try { RA.Sfx.play('ui'); } catch (e) {} }
+    Core.openSheet(kind, opts);
+  }
+  function sheetBind() {
+    if (sheet.bound) return; sheet.bound = true;
+    var E = sheetEls();
+    if (E.bd) E.bd.addEventListener('click', function () { Core.closeSheet(); });
+    var x = $('sheetClose'); if (x) x.addEventListener('click', function () { Core.closeSheet(); });
+    if (E.qbtn) E.qbtn.addEventListener('click', function () { sheetTravel('quests'); });
+    if (E.rbtn) E.rbtn.addEventListener('click', function () { sheetTravel('online', { onlineTab: 'ranking' }); });
+    window.addEventListener('keydown', function (e) {
+      if (e.code !== 'Escape') return;
+      if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName || '')) return;
+      if (!sheet.name) return;
+      var mdl = $('modal'); if (mdl && !mdl.classList.contains('hidden')) return;
+      var mlp = $('matchLoadoutModal'); if (mlp && !mlp.classList.contains('hidden')) return;
+      Core.closeSheet();
+      e.preventDefault();
+    }, true);
+  }
+  Core.openMatchSheet = function () {
+    var m = $('matchSheet'); if (!m) return;
+    m.classList.remove('hidden');
+    try { RA.Sfx.play('ui'); } catch (e0) {}
+    if (RA.I18n && RA.I18n.translateTree) { try { RA.I18n.translateTree(m); } catch (e1) {} }
+  };
+  Core.closeMatchSheet = function () { var m = $('matchSheet'); if (m) m.classList.add('hidden'); };
+
+  /* ============================================================
      HUD UPDATE
      ============================================================ */
   function showHint(text) {
@@ -3704,8 +3898,31 @@ window.RA = window.RA || {};
     var btnHub = $('btnHub');
     if (btnHub) btnHub.addEventListener('click', function () {
       RA.Sfx.init(); RA.Sfx.play('ui');
+      if (RA.Hub && RA.Hub.isActive && RA.Hub.isActive()) { Core.closeSheet(); return; } // already in the 3D hub (or classic lobby sheet) → back to plaza
       if (RA.Hub && RA.Hub.enter) RA.Hub.enter();
     });
+    // v9.0 — match sheet (⚔️ 매치 dock button)
+    (function bindMatchSheet() {
+      var ms = $('matchSheet'); if (!ms) return;
+      ms.addEventListener('click', function (e) {
+        if (e.target === ms) { Core.closeMatchSheet(); return; }
+        var b = e.target && e.target.closest ? e.target.closest('[data-match-act]') : null;
+        if (!b) return;
+        e.preventDefault();
+        var act = b.getAttribute('data-match-act');
+        Core.closeMatchSheet();
+        try { RA.Sfx.play('ui'); } catch (e0) {}
+        if (act === 'quick') { Core.openSheet('online', { onlineTab: 'quick' }); return; }
+        if (act === 'rooms') { Core.openSheet('online', { onlineTab: 'rooms' }); return; }
+        if (act === 'classic') { Core.openSheet('lobby'); return; }
+        if (act === 'duel') { G.sel.mode = 'duel'; Core.saveSet('mode', 'duel'); Core.startMatch(); return; }
+        if (act === 'team2') { G.sel.mode = 'team'; G.sel.teamSize = 2; Core.saveSet('mode', 'team'); Core.saveSet('team_size', 2); Core.startMatch(); return; }
+        if (act === 'team3') { G.sel.mode = 'team'; G.sel.teamSize = 3; Core.saveSet('mode', 'team'); Core.saveSet('team_size', 3); Core.startMatch(); return; }
+        if (act === 'ffa') { G.sel.mode = 'ffa'; Core.saveSet('mode', 'ffa'); Core.startMatch(); return; }
+        if (act === 'train') { G.sel.mode = 'train'; Core.saveSet('mode', 'train'); Core.startMatch(); return; }
+      });
+      var msx = $('matchSheetClose'); if (msx) msx.addEventListener('click', function () { Core.closeMatchSheet(); });
+    })();
     bindRotateOverlay();
     // v4.0 — match-start 4-slot loadout picker bindings
     var mlpSlots = $('mlpSlots'), mlpPool = $('mlpPool');
@@ -3774,7 +3991,7 @@ window.RA = window.RA || {};
     var crOv = $('crateOverlay');
     if (crOv) crOv.addEventListener('click', function (e) { if (e.target === crOv) closeCrateReveal(); });
     Array.prototype.forEach.call(document.querySelectorAll('#tabbar .tab'), function (t) {
-      t.addEventListener('click', function () { switchTab(t.dataset.tab); });
+      t.addEventListener('click', function () { if (Core.openSheet) { var m = { play: 'lobby', armory: 'armory', quests: 'quests', online: 'online' }[t.dataset.tab]; if (m) { Core.openSheet(m); return; } } switchTab(t.dataset.tab); });
     });
     Array.prototype.forEach.call($('armoryTabs').children, function (b) {
       b.addEventListener('click', function () { G.armoryTab = b.dataset.armorytab; RA.Sfx.play('ui'); renderArmory(); });
@@ -3930,6 +4147,8 @@ window.RA = window.RA || {};
     if (RA.Auth && RA.Auth.init) { try { RA.Auth.init(G); } catch (e) {} }
     if (RA.Online && RA.Online.init) { try { RA.Online.init(G); } catch (e2) {} }
     Core.loadConfig();
+    // v9.0 — entry goes STRAIGHT into the walkable 3D lobby hub (no 2D menu screen first)
+    if (RA.Hub && RA.Hub.enter) { try { RA.Hub.enter(); } catch (eHub0) {} }
     RA.test = {
       G: G,
       start: function (opts) {

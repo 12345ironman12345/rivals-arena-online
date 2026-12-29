@@ -2597,3 +2597,230 @@ html[data-lang="ja"] .mode-card b { font-size: 14px; letter-spacing: -.3px; line
   .chat-drawer { right: 6px; width: calc(100vw - 12px); }
   .map-quick-btn em { display: none; }
 }
+
+/* =====================================================================
+   RIVALS ARENA v7.0 — Landscape-only rotate overlay · 3D Lobby Hub · hub CTA
+   ===================================================================== */
+
+/* ---- main-screen 3D 로비 입장 button ---- */
+.hub-cta {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 10px;
+  height: 48px; padding: 0 14px 0 10px; border-radius: 14px; border: 3px solid var(--ink);
+  background: linear-gradient(180deg, #c9f8ff, #4fd8ff); box-shadow: 0 3px 0 rgba(27, 43, 69, .32);
+  color: var(--ink); font-family: 'Do Hyeon', 'Pretendard', sans-serif; cursor: pointer; pointer-events: auto;
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.hub-cta:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(27, 43, 69, .32); }
+.hub-cta-ic { font-size: 21px; line-height: 1; }
+.hub-cta-tx { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; text-align: left; }
+.hub-cta-tx b { font-weight: 400; font-size: 16px; letter-spacing: .3px; }
+.hub-cta-tx small { font-family: 'Barlow Condensed', 'Pretendard', sans-serif; font-size: 8.5px; font-weight: 800; letter-spacing: .9px; color: #0b4f8a; margin-top: 1px; }
+.hub-cta-arrow { width: 16px; height: 16px; fill: currentColor; }
+
+/* ---- forced landscape rotate overlay ---- */
+#rotateOverlay {
+  position: fixed; inset: 0; z-index: 500; display: none; align-items: center; justify-content: center;
+  padding: 28px 22px; text-align: center; color: #fff;
+  background: radial-gradient(120% 90% at 50% 20%, #2f95ff 0%, #1b53c8 48%, #0b1d46 100%);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+body.rotate-lock #rotateOverlay { display: flex; }
+body.rotate-lock { overflow: hidden !important; }
+.rotate-card { display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 320px; }
+.rotate-phone {
+  position: relative; width: 74px; height: 122px; animation: rotatePhone 2.6s cubic-bezier(.55, 0, .2, 1) infinite;
+  transform-origin: 50% 50%;
+}
+.rotate-phone .rp-screen {
+  position: absolute; inset: 0; border-radius: 14px; border: 4px solid #fff;
+  background: linear-gradient(180deg, #7df6ff 0%, #2f8bff 55%, #ffd34d 100%);
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, .18), 0 12px 34px rgba(0, 0, 0, .45);
+}
+.rotate-phone .rp-ring {
+  position: absolute; left: 50%; top: 50%; width: 170px; height: 170px; margin: -85px 0 0 -85px; border-radius: 50%;
+  border: 3px dashed rgba(255, 255, 255, .55); animation: rotateRing 2.6s linear infinite;
+}
+@keyframes rotatePhone {
+  0%, 12% { transform: rotate(0deg) scale(1); }
+  46%, 62% { transform: rotate(-90deg) scale(1.05); }
+  86%, 100% { transform: rotate(0deg) scale(1); }
+}
+@keyframes rotateRing { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.rotate-title {
+  font-family: 'Black Han Sans', 'Do Hyeon', sans-serif; font-weight: 400; font-size: 25px; line-height: 1.25; letter-spacing: .3px;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, .35); white-space: nowrap;
+}
+.rotate-sub { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 13.5px; line-height: 1.5; letter-spacing: .3px; color: #d7ecff; }
+
+/* ---- 3D Lobby Hub UI (over transparent WebGL canvas) ---- */
+.hub-ui { position: absolute; inset: 0; z-index: 10; pointer-events: none; font-family: 'Barlow Condensed', 'Pretendard', sans-serif; }
+.hub-ui button { pointer-events: auto; }
+.hub-top { position: absolute; top: calc(8px + var(--safe-t)); left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); display: flex; justify-content: center; }
+.hub-exit {
+  position: absolute; left: 0; top: 0; height: 42px; padding: 0 14px; border-radius: 12px;
+  border: 3px solid var(--ink); background: linear-gradient(180deg, #ffffff, #e8f4ff); box-shadow: 0 3px 0 rgba(27, 43, 69, .32);
+  font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 14.5px; color: var(--ink); letter-spacing: .2px; cursor: pointer;
+}
+.hub-exit:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(27, 43, 69, .32); }
+.hub-online {
+  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 999px;
+  background: rgba(255, 255, 255, .94); border: 2.5px solid var(--ink); box-shadow: 0 3px 0 rgba(27, 43, 69, .28);
+  font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 14px; color: var(--ink); white-space: nowrap;
+}
+.hub-online b { color: var(--blue-d); font-family: 'Barlow Condensed', sans-serif; font-size: 17px; }
+.hub-live-dot { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .28); animation: hubPulse 1.4s ease-in-out infinite; }
+@keyframes hubPulse { 50% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); } }
+.hub-tip {
+  position: absolute; top: calc(54px + var(--safe-t)); left: 50%; transform: translateX(-50%);
+  padding: 5px 14px; border-radius: 12px; background: rgba(15, 23, 42, .66); color: #fff;
+  font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 12.5px; letter-spacing: .2px; white-space: nowrap;
+  transition: opacity .5s; max-width: 94vw; overflow: hidden; text-overflow: ellipsis;
+}
+.hub-tip.fade { opacity: 0; }
+#hubLabels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.hub-plabel {
+  position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 4px 11px 5px; border-radius: 14px; background: rgba(255, 255, 255, .95); border: 2.5px solid var(--ink);
+  box-shadow: 0 3px 0 rgba(27, 43, 69, .3); color: var(--ink); white-space: nowrap; will-change: transform, opacity;
+}
+.hub-plabel i { font-style: normal; font-size: 20px; line-height: 1.05; }
+.hub-plabel b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-weight: 400; font-size: 14.5px; line-height: 1.1; }
+.hub-plabel small { font-size: 8.5px; font-weight: 800; letter-spacing: .7px; color: var(--muted); }
+.hub-plabel.near { border-color: var(--pcol, #2f8bff); box-shadow: 0 0 0 3px var(--pcol, #2f8bff), 0 4px 0 rgba(27, 43, 69, .3); }
+.hub-plr {
+  position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 9px 3px; border-radius: 999px; background: rgba(12, 22, 44, .82); color: #fff;
+  border: 2px solid rgba(255, 255, 255, .88); font-weight: 800; font-size: 12.5px; white-space: nowrap; will-change: transform;
+}
+.hub-plr b { font-weight: 800; }
+.hub-plr .hpr-b { font-style: normal; font-size: 9.5px; font-weight: 800; }
+.hub-plr .hpr-b.owner { color: #ffe066; }
+.hub-plr .hpr-b.sub { color: #7df6ff; }
+.hub-lbpanel {
+  position: absolute; left: 0; top: 0; width: 300px; padding: 8px 12px 9px; border-radius: 12px;
+  background: rgba(7, 19, 40, .88); border: 2px solid rgba(255, 211, 77, .92); box-shadow: 0 0 24px rgba(255, 211, 77, .25);
+  color: #fff; font-family: 'Barlow Condensed', 'Pretendard', sans-serif; pointer-events: none; will-change: transform, opacity;
+  transform-origin: 50% 0%;
+}
+.hub-lbpanel .hlb-title { text-align: center; font-weight: 800; font-size: 14px; letter-spacing: 1.4px; color: #ffd34d; margin-bottom: 4px; }
+.hub-lbpanel .hlb-row { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 7px; font-size: 13px; line-height: 1.35; }
+.hub-lbpanel .hlb-row.r0 { background: rgba(255, 211, 77, .22); }
+.hub-lbpanel .hlb-row.r1 { background: rgba(201, 212, 226, .14); }
+.hub-lbpanel .hlb-row.r2 { background: rgba(232, 160, 90, .14); }
+.hub-lbpanel .hlb-rk { width: 18px; text-align: center; font-weight: 800; }
+.hub-lbpanel .hlb-name { flex: 1; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-lbpanel .hlb-row em { font-style: normal; font-weight: 800; color: #ffe066; }
+.hub-lbpanel .hlb-load { text-align: center; font-size: 12px; opacity: .82; padding: 4px 0 2px; }
+.hub-prompt {
+  position: absolute; left: 50%; bottom: calc(16px + var(--safe-b)); transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 9px; height: 54px; padding: 0 16px 0 12px; border-radius: 16px;
+  background: linear-gradient(180deg, #ffe866, #ffc72c); border: 3px solid var(--ink); box-shadow: 0 4px 0 rgba(27, 43, 69, .34);
+  color: var(--ink); cursor: pointer; pointer-events: auto;
+}
+.hub-prompt .hp-ic { font-size: 24px; line-height: 1; }
+.hub-prompt .hp-tx { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; text-align: left; }
+.hub-prompt .hp-tx small { font-size: 9px; font-weight: 800; letter-spacing: 1.1px; color: #7a4a00; }
+.hub-prompt .hp-tx b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-weight: 400; font-size: 18px; }
+.hub-prompt kbd { font-family: 'Barlow Condensed', monospace; font-weight: 800; font-size: 12px; background: var(--ink); color: #ffe066; padding: 2px 7px; border-radius: 6px; }
+.hub-stick-zone { position: absolute; left: 0; bottom: 0; width: 42%; height: 80%; pointer-events: auto; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.hub-look-zone { position: absolute; right: 0; bottom: 0; width: 58%; height: 80%; pointer-events: auto; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+body.pc-input .hub-stick-zone, body.pc-input .hub-look-zone { display: none; }
+#hubStickBase {
+  position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, .85); background: radial-gradient(circle, rgba(47, 139, 255, .30), rgba(20, 40, 70, .36));
+  opacity: 0; pointer-events: none; transition: opacity .12s; box-shadow: 0 0 22px rgba(0, 0, 0, .35), inset 0 0 18px rgba(255, 255, 255, .18);
+}
+#hubStickBase.on { opacity: 1; }
+#hubStickKnob {
+  position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #d9f6ff, #4aa8ff 62%, #1a63d6); border: 2.5px solid #fff; box-shadow: 0 3px 12px rgba(0, 0, 0, .5);
+  pointer-events: none;
+}
+.hub-jump {
+  position: absolute; right: calc(16px + var(--safe-r)); bottom: calc(16px + var(--safe-b)); width: 68px; height: 68px; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; color: #fff;
+  background: rgba(15, 23, 42, .44); border: 2px solid rgba(255, 255, 255, .88);
+  -webkit-backdrop-filter: blur(8px) saturate(1.25); backdrop-filter: blur(8px) saturate(1.25);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .34);
+  font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 10.5px; pointer-events: auto; touch-action: manipulation;
+}
+.hub-jump .ic { width: 26px; height: 26px; fill: currentColor; }
+.hub-jump:active { transform: scale(.92); background: rgba(255, 255, 255, .26); }
+body.in-hub #chatFab { top: calc(8px + var(--safe-t)); bottom: auto; right: calc(10px + var(--safe-r)); height: 42px; padding: 0 12px; font-size: 13px; z-index: 46; }
+
+/* ---- landscape phone (844×390 / 932×430) hub + rotate overlay tuning ---- */
+@media (orientation: landscape) and (max-height: 520px) {
+  .hub-cta { height: 36px; margin-top: 4px; padding: 0 10px 0 8px; gap: 6px; border-width: 2.5px; }
+  .hub-cta-tx b { font-size: 13px; }
+  .hub-cta-tx small { display: none; }
+  .hub-cta-ic { font-size: 17px; }
+  .hub-cta-arrow { width: 13px; height: 13px; }
+  .hub-top { top: calc(4px + var(--safe-t)); left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); }
+  .hub-exit { height: 36px; padding: 0 11px; font-size: 12.5px; border-width: 2.5px; border-radius: 10px; }
+  .hub-online { height: 32px; padding: 0 12px; font-size: 12px; border-width: 2px; }
+  .hub-online b { font-size: 15px; }
+  .hub-tip { top: calc(42px + var(--safe-t)); font-size: 11px; padding: 3px 11px; }
+  .hub-plabel { padding: 2px 8px 3px; border-width: 2px; border-radius: 11px; }
+  .hub-plabel i { font-size: 16px; }
+  .hub-plabel b { font-size: 12px; }
+  .hub-plabel small { font-size: 7.5px; }
+  .hub-plr { font-size: 11px; padding: 1px 7px 2px; }
+  .hub-lbpanel { width: 230px; padding: 5px 8px 6px; }
+  .hub-lbpanel .hlb-title { font-size: 11.5px; margin-bottom: 2px; }
+  .hub-lbpanel .hlb-row { font-size: 11px; padding: 1px 4px; }
+  .hub-prompt { height: 44px; bottom: calc(10px + var(--safe-b)); padding: 0 12px 0 9px; gap: 7px; border-width: 2.5px; border-radius: 13px; }
+  .hub-prompt .hp-ic { font-size: 19px; }
+  .hub-prompt .hp-tx b { font-size: 14.5px; }
+  .hub-prompt kbd { display: none; }
+  .hub-jump { width: 58px; height: 58px; right: calc(12px + var(--safe-r)); bottom: calc(10px + var(--safe-b)); font-size: 9.5px; }
+  .hub-jump .ic { width: 22px; height: 22px; }
+  #hubStickBase { width: 96px; height: 96px; margin: -48px 0 0 -48px; }
+  #hubStickKnob { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
+  body.in-hub #chatFab { top: calc(4px + var(--safe-t)); right: calc(8px + var(--safe-r)); height: 36px; padding: 0 10px; font-size: 12px; border-width: 2.5px; }
+  /* landscape menus: shrink the floating chat pill so it never covers the deploy button */
+  #chatFab { height: 40px; padding: 0 11px; font-size: 12px; bottom: calc(48px + var(--safe-b)); right: calc(8px + var(--safe-r)); border-width: 2.5px; }
+  .chat-fab-lbl { display: none; }
+}
+/* ---- portrait rotate overlay card scaling on small phones ---- */
+@media (max-width: 400px) {
+  .rotate-title { font-size: 22px; white-space: normal; }
+  .rotate-sub { font-size: 12.5px; }
+}
+
+/* hub: hide the menu tab bar while inside the walkable 3D hub */
+body.in-hub #tabbar { display: none !important; }
+body.in-hub #chatHudBtn { display: none !important; }
+
+/* ---- v7.0 landscape armory avatar shop: 2-column (live preview left · cosmetic rows right) ---- */
+@media (orientation: landscape) and (max-height: 520px) {
+  #armoryAvatar { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 10px; align-items: start; }
+  #armoryAvatar .av-stage { margin-bottom: 0; padding: 4px 6px 0; border-radius: 14px; }
+  #armoryAvatar #avCanvas { width: 186px; height: auto; max-height: 210px; }
+  #armoryAvatar .av-stage-tag { left: 6px; top: 5px; font-size: 8px; padding: 2px 6px; letter-spacing: 1px; }
+  #armoryAvatar #avCats { margin-top: 0; }
+  #armoryAvatar .av-cat { margin-top: 5px; }
+  #armoryAvatar .av-cat-head { margin-bottom: 3px; }
+  #armoryAvatar .av-cat-head b { font-size: 13.5px; }
+  #armoryAvatar .av-cat-head em { font-size: 9px; }
+  #armoryAvatar .av-row { padding: 2px 2px 5px; gap: 6px; }
+  #armoryAvatar .av-card { flex: 0 0 104px; padding: 4px 4px 5px; border-width: 2px; border-radius: 12px; }
+  #armoryAvatar .av-thumb { height: 80px; border-radius: 8px; }
+  #armoryAvatar .av-card b { font-size: 11.5px; }
+  #armoryAvatar .av-card em { font-size: 7.5px; }
+  #armoryAvatar .av-card .skin-btn { min-height: 28px; height: 28px; font-size: 11px; margin-top: 2px; border-width: 2px; }
+  .armory-head { padding: 0 2px 4px; }
+  .armory-head .tagline { display: none; }
+  .armory-head .screen-title { font-size: 24px; }
+  .armory-head .hero-kicker { font-size: 10px; }
+  .armory-cta > span { display: none; }
+  .armory-cta .wallet.big { height: 36px; }
+  .armory-seg { margin-bottom: 4px; }
+  #armoryTabs button { height: 34px; font-size: 13px; }
+}
+
+/* v7.0 landscape armory: drop the big header block so the 2-column avatar shop (preview + rows) fits */
+@media (orientation: landscape) and (max-height: 520px) {
+  #armory .armory-head { display: none; }
+  #armory .lobby-wrap { padding-top: calc(4px + var(--safe-t)); }
+}

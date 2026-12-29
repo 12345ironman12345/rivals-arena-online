@@ -329,19 +329,27 @@ window.RA = window.RA || {};
 
       var ownedAv = (p.owned_avatar && typeof p.owned_avatar === 'object') ? p.owned_avatar : {};
       var eqAv = (p.equipped_avatar && typeof p.equipped_avatar === 'object') ? p.equipped_avatar : {};
-      ['head', 'outfit', 'face'].forEach(function (kind) {
+      (RA.AVATAR_KINDS || ['head', 'outfit', 'face']).forEach(function (kind) {
         var list = RA.AVATAR[kind + 's'], byId = RA.AVATAR[kind + 's_BY_ID'];
-        var ownedList = Array.isArray(ownedAv[kind]) ? ownedAv[kind] : [];
+        if (!list) return;
+        var hasOwn = Array.isArray(ownedAv[kind]);
+        var hasEq = typeof eqAv[kind] === 'string' && !!byId[eqAv[kind]];
+        // v7.0 — old server profiles have no back/aura keys: keep this device's local cosmetics untouched
+        if (kind !== 'head' && kind !== 'outfit' && kind !== 'face' && !hasOwn && !hasEq) return;
+        var ownedList = hasOwn ? ownedAv[kind] : [];
         var ownMap = {}; ownedList.forEach(function (id) { ownMap[id] = 1; });
         list.forEach(function (it) {
-          var own = it.price === 0 || !!ownMap[it.id];
+          var free = (RA.AVATAR_FREE ? RA.AVATAR_FREE(it) : it.price === 0);
+          var localOwn = !!s['av_own_' + kind + '_' + it.id];
+          // key(🔑)-purchased cosmetics are device-earned: keep local ownership even if the server list lacks them
+          var own = free || !!ownMap[it.id] || (it.keyPrice ? localOwn : false);
           s['av_own_' + kind + '_' + it.id] = own ? 1 : 0;
           try {
             if (own) acctSet('ra_av_own_' + kind + '_' + it.id, '1');
             else acctRemove('ra_av_own_' + kind + '_' + it.id);
           } catch (e5) {}
         });
-        var wantEq = eqAv[kind];
+        var wantEq = hasEq ? eqAv[kind] : s['av_' + kind];
         if (!wantEq || !byId[wantEq] || !s['av_own_' + kind + '_' + wantEq]) wantEq = list[0].id;
         s['av_' + kind] = wantEq;
         try { acctSet('ra_av_' + kind, wantEq); } catch (e6) {}
@@ -387,7 +395,7 @@ window.RA = window.RA || {};
     (RA.STARTER_WEAPONS || []).forEach(function (w) { if (weapons.indexOf(w) < 0) weapons.push(w); });
     var ownedSkins = (RA.SKINS || []).filter(function (sk) { return !!s['skin_own_' + sk.id]; }).map(function (sk) { return sk.id; });
     var ownedAvatar = {};
-    ['head', 'outfit', 'face'].forEach(function (k) {
+    (RA.AVATAR_KINDS || ['head', 'outfit', 'face']).forEach(function (k) {
       ownedAvatar[k] = (RA.AVATAR[k + 's'] || []).filter(function (it) { return !!s['av_own_' + k + '_' + it.id]; }).map(function (it) { return it.id; });
     });
     var stats = {};
@@ -409,7 +417,7 @@ window.RA = window.RA || {};
       loadout: loadout,
       owned_skins: ownedSkins,
       owned_avatar: ownedAvatar,
-      equipped_avatar: { head: s.av_head, outfit: s.av_outfit, face: s.av_face },
+      equipped_avatar: (function () { var e = {}; (RA.AVATAR_KINDS || ['head', 'outfit', 'face']).forEach(function (k) { e[k] = s['av_' + k]; }); return e; })(),
       quests: G.quests || {},
       stats: stats
     };

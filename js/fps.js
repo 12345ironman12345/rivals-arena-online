@@ -2090,7 +2090,7 @@ window.RA = window.RA || {};
     var spHide = (RA.Core && RA.Core.spectateTarget) ? RA.Core.spectateTarget() : null;
     for (var i = 1; i < G.ents.length; i++) {
       var e = G.ents[i]; if (!e.alive || e === spHide) continue;
-      pushBot(arr, e);
+      pushBot(arr, e, time);
     }
     if (G.targets) for (var t = 0; t < G.targets.length; t++) pushTarget(arr, G.targets[t]);
     // projectiles: grenades, rockets, arrows
@@ -2168,111 +2168,33 @@ window.RA = window.RA || {};
     return new Float32Array(arr);
   }
 
-  function pushBot(arr, e) {
-    // v5.1 — PvP team color badge follows the real room team (BLUE=0 / RED=1), not the local orientation.
+  function nameSeed(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
+  function pushBot(arr, e, time) {
+    // v7.0 — classic blocky R6 avatar + expanded cosmetics via the shared js/avatar3d.js renderer.
+    // Team colour (BLUE ally / RED enemy) stays readable on trim, headband, shoulder caps & sneakers.
     var ally = (e.pvpTeam != null) ? e.pvpTeam === 0 : e.team === 0;
-    // blocky arcade avatar: flat smooth plastic colors (zero grain), charcoal tactical
-    // limbs, vivid team-colored torso + headband, wide blocky head with dark eyes & smile,
-    // separated sweeping legs, right arm extended forward holding the gun.
-    var FLAT = 15; // flat white atlas tile -> clean solid shading
     var team = ally ? '#19a9e0' : '#e6283f';
     var teamLt = ally ? '#6aeeff' : '#ff6b80';
-    var charcoal = '#252b36';
-    var charcoalLt = '#39424f';
-    var skin = '#f2c69d';
-    var dark = '#161b24';
-    var gunDark = '#202733';
-    var gunLt = '#3d4654';
     // v6.0 — remote gun picks up the live weapon (PvP pos packet w:) — OP weapons glow in their own skin
+    var gunDark = '#202733', gunLt = '#3d4654';
     var gunDef = (RA.WEAPONS && RA.WEAPONS[e.weapon || e.botWeapon]) || null;
     if (gunDef && gunDef.opSkin) { gunDark = gunDef.opSkin.dark || gunDark; gunLt = gunDef.opSkin.glow || gunDef.opSkin.accent || gunLt; }
     else if (gunDef && (gunDef.beam || gunDef.projectile || gunDef.fxColor)) { gunLt = gunDef.fxColor || gunLt; }
-    var S = e.boss ? 2.4 : 1; // v5.0 — MEGA BOSS is 2.4x taller
-    if (e.boss) { team = '#6d28d9'; teamLt = '#ffb347'; charcoal = '#1b1424'; charcoalLt = '#33264a'; skin = '#b48cff'; gunDark = '#2a2036'; gunLt = '#ffb347'; }
-    var flash = e.hitFlash > 0.35;
-    if (flash) { team = '#ffffff'; teamLt = '#ffffff'; charcoal = '#e8eef5'; charcoalLt = '#ffffff'; gunLt = '#ffffff'; }
-    if (!flash && e.slowT > 0) { team = '#3fa8ff'; teamLt = '#c4f0ff'; }
-    if (!flash && e.burn) { team = '#ff7a2a'; teamLt = '#ffd27a'; }
-    var R = Geo.rotY3(-e.yaw);
-    var tx = e.pos.x, ty = e.pos.y, tz = e.pos.z;
-    var ai = e.ai;
-    var walk = ai ? ai.walkPhase : 0, mv = ai ? clamp(ai.moving / 4.2, 0, 1) : 0;
-    var stride = Math.sin(walk) * 0.62 * mv;
-    var bob = Math.abs(Math.sin(walk)) * 0.04 * mv;
-    var air = !e.onGround;
-    var legL = stride + (air ? 0.42 : 0), legR = -stride - (air ? 0.24 : 0);
-    var armL = -stride * 0.55 + (air ? -0.5 : 0);
-    var pitch = clamp(e.pitch || 0, -0.8, 0.8);
-    var armR = 1.22 + pitch * 0.5;
-
-    // box rotated around a local X-axis pivot (hip/shoulder) for walk stride
-    function limb(cx, cy, cz, sx, sy, sz, hex, ang, pivotY) {
-      cx *= S; cy *= S; cz *= S; sx *= S; sy *= S; sz *= S; pivotY *= S;
-      var RR = R, dy = cy + bob * S, dz = cz;
-      if (ang) {
-        var c = Math.cos(ang), s = Math.sin(ang), oy = cy - pivotY;
-        RR = Geo.mul3(R, Geo.rotX3(ang));
-        dy = oy * c - cz * s + pivotY + bob * S;
-        dz = oy * s + cz * c;
-      }
-      Geo.pushBoxR(arr, RR, tx, ty, tz, cx, dy, dz, sx, sy, sz, col4(hex, 0), FLAT, 0.9);
+    if (e.av == null && RA.Avatar3D && RA.Avatar3D.botAvatar) {
+      var seed = nameSeed(e.name) + Math.round((e.spawn ? e.spawn.x * 3 + e.spawn.z * 5 : (e.pos ? e.pos.x * 3 + e.pos.z * 5 : 0)));
+      e.av = RA.Avatar3D.botAvatar(seed || 7);
     }
-    function pb(cx, cy, cz, sx, sy, sz, hex) {
-      cx *= S; cy *= S; cz *= S; sx *= S; sy *= S; sz *= S;
-      Geo.pushBoxR(arr, R, tx, ty, tz, cx, cy + bob * S, cz, sx, sy, sz, col4(hex, 0), FLAT, 0.9);
-    }
-
-    // ---- legs + sneakers (separated blocks, smooth stride animation) ----
-    limb(-0.165, 0.40, 0, 0.25, 0.62, 0.29, charcoal, legL, 0.72);
-    limb(0.165, 0.40, 0, 0.25, 0.62, 0.29, charcoal, legR, 0.72);
-    limb(-0.165, 0.09, -0.02, 0.26, 0.16, 0.35, teamLt, legL, 0.72);
-    limb(0.165, 0.09, -0.02, 0.26, 0.16, 0.35, teamLt, legR, 0.72);
-
-    // ---- torso: classic rectangular blocky torso with hoodie trim ----
-    pb(0, 1.07, 0, 0.54, 0.68, 0.30, team);
-    pb(0, 1.355, 0, 0.56, 0.085, 0.32, teamLt);
-    pb(0, 1.06, -0.155, 0.05, 0.54, 0.02, teamLt);
-    pb(0, 1.235, -0.16, 0.19, 0.10, 0.02, teamLt);
-    pb(0, 0.755, 0, 0.56, 0.055, 0.32, charcoalLt);
-
-    // ---- arms: chunky blocks; left swings, right points forward holding the gun ----
-    limb(-0.375, 1.10, 0, 0.21, 0.60, 0.25, charcoal, armL, 1.38);
-    limb(-0.375, 0.80, 0, 0.215, 0.075, 0.255, team, armL, 1.38);
-    limb(-0.375, 0.68, 0, 0.20, 0.16, 0.23, skin, armL, 1.38);
-    limb(0.375, 1.10, 0, 0.21, 0.60, 0.25, charcoal, armR, 1.38);
-    limb(0.375, 0.80, 0, 0.215, 0.075, 0.255, team, armR, 1.38);
-    limb(0.375, 0.68, 0, 0.20, 0.16, 0.23, skin, armR, 1.38);
-
-    // ---- head: iconic wide blocky head, hair cap, team headband, dark eyes + classic smile ----
-    pb(0, 1.70, 0, 0.46, 0.42, 0.44, skin);
-    pb(0, 1.875, 0.008, 0.47, 0.085, 0.45, dark);
-    pb(0, 1.795, 0, 0.475, 0.055, 0.455, teamLt);
-    pb(-0.09, 1.70, -0.226, 0.07, 0.11, 0.02, dark);
-    pb(0.09, 1.70, -0.226, 0.07, 0.11, 0.02, dark);
-    pb(0, 1.60, -0.223, 0.07, 0.024, 0.02, dark);
-    pb(-0.06, 1.615, -0.223, 0.024, 0.024, 0.02, dark);
-    pb(0.06, 1.615, -0.223, 0.024, 0.024, 0.02, dark);
-
-    // ---- weapon held by the right hand ----
-    var handY = 1.38 - 0.67 * Math.cos(armR) + bob;
-    var handZ = -0.67 * Math.sin(armR);
-    var gx = 0.375, gy = handY + 0.05;
-    pb(gx, gy, handZ - 0.30, 0.09, 0.12, 0.62, gunDark);
-    pb(gx, gy + 0.075, handZ - 0.36, 0.05, 0.045, 0.34, gunLt);
-    pb(gx, gy, handZ - 0.65, 0.055, 0.055, 0.16, gunDark);
-    pb(gx, gy, handZ - 0.75, 0.085, 0.085, 0.06, teamLt);
-    pb(gx, gy - 0.12, handZ - 0.24, 0.06, 0.16, 0.09, gunLt);
-    pb(gx, gy - 0.02, handZ + 0.02, 0.065, 0.10, 0.20, gunDark);
-
-    // ---- v5.0 — MEGA BOSS gold horns + glowing eyes ----
-    if (e.boss) {
-      pb(-0.20, 2.02, 0, 0.08, 0.34, 0.08, '#ffd34d');
-      pb(0.20, 2.02, 0, 0.08, 0.34, 0.08, '#ffd34d');
-      pb(-0.09, 1.70, -0.238, 0.09, 0.06, 0.02, '#ffe45c');
-      pb(0.09, 1.70, -0.238, 0.09, 0.06, 0.02, '#ffe45c');
-      pb(0, 1.26, -0.17, 0.30, 0.08, 0.03, '#ffd34d');
+    if (RA.Avatar3D && RA.Avatar3D.pushFigure) {
+      RA.Avatar3D.pushFigure(arr, {
+        x: e.pos.x, y: e.pos.y || 0, z: e.pos.z, yaw: e.yaw,
+        walk: e.ai ? e.ai.walkPhase : 0, moving: e.ai ? clamp(e.ai.moving / 4.2, 0, 1) : 0,
+        air: !e.onGround, time: time || 0, av: e.av, team: { c: team, lt: teamLt },
+        flash: e.hitFlash > 0.35, slow: e.slowT > 0, burn: !!e.burn, owner: !!e.owner, boss: !!e.boss,
+        weapon: e.weapon || e.botWeapon || 'ar', pitch: e.pitch || 0, gunDark: gunDark, gunLt: gunLt
+      });
     }
   }
+
 
   function pushTarget(arr, t) {
     if (!t.alive) return;
@@ -2932,6 +2854,210 @@ window.RA = window.RA || {};
     ]
   };
 
+
+  /* ============================================================
+     v7.0 — UPGRADED 3D WEAPON VIEWMODELS: detail kit per weapon class
+     (picatinny rail teeth, iron/red-dot sights, charging handles, mag plates,
+      suppressors/muzzle brakes, foregrips, lasers, frequency coils, glowing OP cores)
+     Every added part uses the skin tags (dark/body/accent/steel/glow) so all 10 skins
+     wrap around the upgraded parts identically.
+     ============================================================ */
+  var VM_DETAIL = {
+    rifle: [
+      [0, 0.142, -0.05, 0.038, 0.02, 0.04, 'steel', 4, 0], [0, 0.142, -0.12, 0.038, 0.02, 0.04, 'steel', 4, 0],
+      [0, 0.142, -0.19, 0.038, 0.02, 0.04, 'steel', 4, 0], [0, 0.142, -0.26, 0.038, 0.02, 0.04, 'steel', 4, 0],
+      [0, 0.142, -0.33, 0.038, 0.02, 0.04, 'steel', 4, 0], [0, 0.142, -0.40, 0.038, 0.02, 0.04, 'steel', 4, 0],
+      [0, 0.168, -0.05, 0.042, 0.03, 0.016, 'dark', 4, 0], [0, 0.172, -0.05, 0.02, 0.02, 0.012, 'glow', 6, 1],
+      [0, 0.172, -0.50, 0.018, 0.05, 0.02, 'steel', 4, 0], [0, 0.196, -0.50, 0.042, 0.014, 0.02, 'glow', 6, 1],
+      [0.062, 0.10, -0.10, 0.045, 0.022, 0.06, 'steel', 4, 0],
+      [0.052, 0.072, -0.24, 0.012, 0.04, 0.10, 'dark', 4, 0],
+      [0, -0.115, -0.46, 0.045, 0.11, 0.09, 'dark', 4, 0], [0, -0.10, -0.40, 0.05, 0.06, 0.10, 'steel', 4, 0],
+      [0, -0.275, -0.10, 0.07, 0.035, 0.115, 'accent', 4, 0],
+      [0, -0.18, -0.10, 0.066, 0.012, 0.106, 'steel', 4, 0], [0, -0.22, -0.10, 0.066, 0.012, 0.106, 'steel', 4, 0],
+      [0.03, 0.03, -0.765, 0.02, 0.05, 0.065, 'steel', 4, 0], [-0.03, 0.03, -0.765, 0.02, 0.05, 0.065, 'steel', 4, 0],
+      [0, 0.03, -0.80, 0.04, 0.04, 0.03, 'glow', 6, 2],
+      [0.055, 0.0, -0.50, 0.03, 0.035, 0.10, 'dark', 4, 0], [0.055, 0.0, -0.56, 0.018, 0.018, 0.02, 'glow', 6, 2],
+      [0.047, 0.045, -0.36, 0.008, 0.02, 0.18, 'glow', 6, 1], [-0.047, 0.045, -0.36, 0.008, 0.02, 0.18, 'glow', 6, 1]
+    ],
+    smg: [
+      [0, 0.108, -0.05, 0.036, 0.02, 0.04, 'steel', 4, 0], [0, 0.108, -0.12, 0.036, 0.02, 0.04, 'steel', 4, 0],
+      [0, 0.108, -0.19, 0.036, 0.02, 0.04, 'steel', 4, 0], [0, 0.108, -0.26, 0.036, 0.02, 0.04, 'steel', 4, 0],
+      [0, 0.14, -0.20, 0.06, 0.05, 0.03, 'dark', 4, 0], [0, 0.155, -0.20, 0.032, 0.03, 0.02, 'glow', 6, 2],
+      [0.034, 0.145, -0.20, 0.012, 0.06, 0.03, 'dark', 4, 0], [-0.034, 0.145, -0.20, 0.012, 0.06, 0.03, 'dark', 4, 0],
+      [0, 0.03, -0.585, 0.072, 0.072, 0.10, 'dark', 4, 0], [0, 0.03, -0.63, 0.078, 0.03, 0.03, 'steel', 4, 0],
+      [0, -0.19, -0.34, 0.045, 0.12, 0.06, 'dark', 4, 0], [0, -0.25, -0.10, 0.052, 0.05, 0.082, 'accent', 4, 0],
+      [0.03, 0.02, 0.06, 0.014, 0.05, 0.14, 'steel', 4, 0], [-0.03, 0.02, 0.06, 0.014, 0.05, 0.14, 'steel', 4, 0],
+      [0, 0.102, -0.05, 0.03, 0.03, 0.05, 'steel', 4, 0],
+      [0.05, 0.02, -0.36, 0.028, 0.03, 0.08, 'dark', 4, 0], [0.05, 0.02, -0.405, 0.016, 0.016, 0.02, 'glow', 6, 2],
+      [0.045, 0.05, -0.24, 0.008, 0.018, 0.16, 'glow', 6, 1], [-0.045, 0.05, -0.24, 0.008, 0.018, 0.16, 'accent', 6, 1]
+    ],
+    pistol: [
+      [0.048, 0.03, -0.12, 0.012, 0.05, 0.012, 'accent', 4, 0], [0.048, 0.03, -0.16, 0.012, 0.05, 0.012, 'accent', 4, 0],
+      [0.048, 0.03, -0.20, 0.012, 0.05, 0.012, 'accent', 4, 0],
+      [0, 0.106, -0.06, 0.036, 0.022, 0.02, 'dark', 4, 0], [0, 0.11, -0.06, 0.01, 0.02, 0.01, 'glow', 6, 1],
+      [0, 0.102, -0.46, 0.016, 0.022, 0.02, 'steel', 4, 0],
+      [0, -0.035, -0.36, 0.04, 0.025, 0.16, 'dark', 4, 0],
+      [0, -0.052, -0.31, 0.042, 0.012, 0.025, 'steel', 4, 0], [0, -0.052, -0.37, 0.042, 0.012, 0.025, 'steel', 4, 0], [0, -0.052, -0.43, 0.042, 0.012, 0.025, 'steel', 4, 0],
+      [0, 0.02, -0.525, 0.046, 0.046, 0.03, 'glow', 6, 2],
+      [0, -0.055, -0.06, 0.035, 0.03, 0.08, 'dark', 4, 0],
+      [0.04, 0.04, -0.30, 0.01, 0.016, 0.16, 'glow', 6, 1], [-0.04, 0.04, -0.30, 0.01, 0.016, 0.16, 'glow', 6, 1]
+    ],
+    sniper: [
+      [0, 0.135, -0.585, 0.115, 0.115, 0.03, 'steel', 4, 0], [0, 0.135, -0.605, 0.086, 0.086, 0.02, 'glow', 6, 2],
+      [0.062, 0.135, -0.30, 0.03, 0.03, 0.03, 'dark', 4, 0], [0, 0.20, -0.30, 0.03, 0.03, 0.03, 'dark', 4, 0],
+      [0.06, 0.06, -0.02, 0.05, 0.02, 0.08, 'steel', 4, 0], [0.10, 0.045, 0.0, 0.03, 0.03, 0.03, 'steel', 4, 0],
+      [0, 0.085, 0.18, 0.06, 0.045, 0.16, 'dark', 4, 0],
+      [0.055, -0.14, -0.80, 0.02, 0.22, 0.02, 'steel', 4, 0], [-0.055, -0.14, -0.80, 0.02, 0.22, 0.02, 'steel', 4, 0],
+      [0.07, -0.255, -0.80, 0.035, 0.02, 0.05, 'dark', 4, 0], [-0.07, -0.255, -0.80, 0.035, 0.02, 0.05, 'dark', 4, 0],
+      [0.05, 0.02, -0.34, 0.012, 0.03, 0.24, 'glow', 6, 1],
+      [0, 0.03, -1.115, 0.088, 0.088, 0.05, 'steel', 4, 0], [0.03, 0.03, -1.125, 0.02, 0.03, 0.03, 'glow', 6, 2], [-0.03, 0.03, -1.125, 0.02, 0.03, 0.03, 'glow', 6, 2],
+      [0, -0.29, -0.16, 0.06, 0.02, 0.09, 'steel', 4, 0],
+      [0.052, 0.03, -0.92, 0.01, 0.024, 0.20, 'glow', 6, 1]
+    ],
+    shotgun: [
+      [0, 0.098, -0.55, 0.022, 0.018, 0.46, 'steel', 4, 0],
+      [0, 0.122, -0.80, 0.024, 0.024, 0.024, 'glow', 6, 2],
+      [-0.065, -0.02, -0.10, 0.035, 0.06, 0.05, 'accent', 4, 0], [-0.065, -0.02, -0.17, 0.035, 0.06, 0.05, 'accent', 4, 0], [-0.065, -0.02, -0.24, 0.035, 0.06, 0.05, 'accent', 4, 0],
+      [0, -0.03, -0.50, 0.09, 0.07, 0.025, 'dark', 4, 0], [0, -0.03, -0.56, 0.09, 0.07, 0.025, 'dark', 4, 0], [0, -0.03, -0.62, 0.09, 0.07, 0.025, 'dark', 4, 0],
+      [0, 0.06, -0.50, 0.06, 0.025, 0.30, 'dark', 4, 0],
+      [0, -0.03, 0.318, 0.095, 0.16, 0.025, 'dark', 4, 0],
+      [0, 0.04, -0.858, 0.086, 0.086, 0.04, 'steel', 4, 0], [0, 0.04, -0.876, 0.05, 0.05, 0.02, 'glow', 6, 2],
+      [0.06, -0.02, -0.72, 0.03, 0.035, 0.08, 'dark', 4, 0], [0.06, -0.02, -0.77, 0.022, 0.022, 0.015, 'glow', 6, 2],
+      [0.07, 0.0, -0.24, 0.03, 0.06, 0.22, 'glow', 6, 1]
+    ],
+    melee: [
+      [0, 0.031, -0.12, 0.03, 0.012, 0.32, 'steel', 4, 0],
+      [0, 0, 0.06, 0.135, 0.04, 0.02, 'steel', 4, 0],
+      [0, 0, 0.24, 0.06, 0.066, 0.03, 'accent', 4, 0],
+      [0, 0, -0.10, 0.008, 0.016, 0.22, 'glow', 6, 1],
+      [0, -0.04, 0.22, 0.03, 0.03, 0.02, 'dark', 4, 0],
+      [0, 0, 0.16, 0.054, 0.06, 0.02, 'dark', 4, 0], [0, 0, 0.19, 0.054, 0.06, 0.02, 'dark', 4, 0]
+    ],
+    blunt: [
+      [0, 0, 0.20, 0.06, 0.066, 0.03, 'accent', 4, 0], [0, 0, 0.10, 0.06, 0.066, 0.02, 'accent', 4, 0],
+      [0, 0, -0.30, 0.065, 0.07, 0.03, 'steel', 4, 0],
+      [0, 0.05, -0.60, 0.04, 0.03, 0.04, 'glow', 6, 2],
+      [0, 0.02, -0.78, 0.24, 0.04, 0.16, 'steel', 4, 0],
+      [0, -0.02, 0.02, 0.062, 0.07, 0.04, 'dark', 4, 0]
+    ],
+    heavy: [
+      [0.0, -0.14, -0.24, 0.05, 0.045, 0.035, 'accent', 4, 0], [0.0, -0.17, -0.29, 0.05, 0.045, 0.035, 'accent', 4, 0],
+      [0.0, -0.19, -0.34, 0.05, 0.045, 0.035, 'accent', 4, 0], [0.0, -0.19, -0.34, 0.02, 0.02, 0.04, 'glow', 6, 1],
+      [0, 0.075, -0.52, 0.05, 0.025, 0.05, 'steel', 4, 0], [0, 0.075, -0.62, 0.05, 0.025, 0.05, 'steel', 4, 0],
+      [0, 0.075, -0.72, 0.05, 0.025, 0.05, 'steel', 4, 0], [0, 0.075, -0.82, 0.05, 0.025, 0.05, 'steel', 4, 0],
+      [0, 0.14, -0.24, 0.04, 0.03, 0.22, 'dark', 4, 0],
+      [0, -0.27, -0.12, 0.12, 0.03, 0.12, 'steel', 4, 0],
+      [0, 0.02, -0.90, 0.09, 0.09, 0.04, 'steel', 4, 0],
+      [0.05, 0.02, -0.92, 0.022, 0.03, 0.03, 'glow', 6, 2], [-0.05, 0.02, -0.92, 0.022, 0.03, 0.03, 'glow', 6, 2],
+      [0, -0.20, -0.50, 0.045, 0.06, 0.05, 'dark', 4, 0],
+      [0, 0.05, -0.36, 0.06, 0.03, 0.14, 'glow', 6, 2],
+      [0.105, 0.02, -0.30, 0.01, 0.02, 0.24, 'glow', 6, 1], [-0.105, 0.02, -0.30, 0.01, 0.02, 0.24, 'glow', 6, 1]
+    ],
+    launcher: [
+      [0, 0.03, -0.20, 0.165, 0.165, 0.035, 'steel', 4, 0], [0, 0.03, 0.25, 0.155, 0.155, 0.035, 'steel', 4, 0],
+      [0, 0.16, -0.30, 0.03, 0.09, 0.02, 'dark', 4, 0], [0, 0.20, -0.30, 0.06, 0.02, 0.02, 'steel', 4, 0],
+      [0, -0.12, -0.05, 0.05, 0.04, 0.08, 'dark', 4, 0],
+      [0, 0.03, 0.40, 0.11, 0.11, 0.05, 'glow', 6, 1],
+      [0, 0.03, -0.86, 0.145, 0.145, 0.04, 'steel', 4, 0],
+      [0.09, 0.03, -0.10, 0.012, 0.03, 0.30, 'glow', 6, 1], [-0.09, 0.03, -0.10, 0.012, 0.03, 0.30, 'accent', 4, 0]
+    ],
+    energy: [
+      [0, 0.06, -0.30, 0.09, 0.09, 0.03, 'steel', 4, 0], [0, 0.06, -0.30, 0.06, 0.06, 0.036, 'glow', 6, 2],
+      [0, 0.06, -0.42, 0.09, 0.09, 0.03, 'steel', 4, 0], [0, 0.06, -0.42, 0.06, 0.06, 0.036, 'glow', 6, 2],
+      [0, 0.06, -0.54, 0.09, 0.09, 0.03, 'steel', 4, 0], [0, 0.06, -0.54, 0.06, 0.06, 0.036, 'glow', 6, 2],
+      [0.06, 0.02, -0.10, 0.015, 0.08, 0.14, 'dark', 4, 0], [-0.06, 0.02, -0.10, 0.015, 0.08, 0.14, 'dark', 4, 0],
+      [0, 0.13, -0.10, 0.04, 0.05, 0.12, 'glow', 6, 2],
+      [0, 0.05, -0.81, 0.082, 0.082, 0.03, 'steel', 4, 0], [0, 0.05, -0.835, 0.055, 0.055, 0.02, 'glow', 6, 2],
+      [0, 0.02, -0.40, 0.012, 0.02, 0.30, 'glow', 6, 1]
+    ],
+    bow: [
+      [0.02, 0.0, -0.08, 0.03, 0.03, 0.04, 'glow', 6, 2],
+      [0.02, 0.0, -0.14, 0.03, 0.03, 0.10, 'dark', 4, 0],
+      [0.02, 0.0, -0.99, 0.06, 0.06, 0.03, 'glow', 6, 2],
+      [0.10, 0.0, -0.06, 0.035, 0.20, 0.05, 'dark', 4, 0],
+      [0.10, 0.11, -0.06, 0.03, 0.03, 0.03, 'accent', 4, 0], [0.10, -0.11, -0.06, 0.03, 0.03, 0.03, 'accent', 4, 0],
+      [0.02, 0.0, 0.09, 0.02, 0.05, 0.05, 'accent', 4, 0]
+    ],
+    grenade: [
+      [0.10, 0.11, -0.02, 0.035, 0.012, 0.035, 'steel', 4, 0], [0.02, 0.15, 0.02, 0.02, 0.02, 0.10, 'steel', 4, 0],
+      [0, 0.02, -0.02, 0.185, 0.03, 0.185, 'steel', 4, 0], [0, 0.13, -0.02, 0.05, 0.03, 0.05, 'dark', 4, 0],
+      [0, 0.02, -0.10, 0.08, 0.08, 0.012, 'glow', 6, 2]
+    ]
+  };
+  /* v7.0 — extra glowing energy cores / fins / coils for ALL 9 owner OP weapons (plus aliases) */
+  var VM_OP_KIT = {
+    op_railgun: [
+      [0, 0.03, -0.40, 0.16, 0.07, 0.04, 'glow', 6, 2], [0, 0.03, -0.64, 0.16, 0.08, 0.04, 'glow', 6, 2],
+      [0, 0.03, -0.86, 0.15, 0.09, 0.04, 'glow', 6, 2], [0.055, 0.09, -0.10, 0.035, 0.06, 0.22, 'glow', 6, 2],
+      [0, 0.12, -0.15, 0.05, 0.03, 0.28, 'accent', 4, 0], [0, 0.03, -1.06, 0.12, 0.12, 0.03, 'glow', 6, 2],
+      [0, 0.15, -0.40, 0.03, 0.02, 0.05, 'steel', 4, 0], [0, 0.15, -0.52, 0.03, 0.02, 0.05, 'steel', 4, 0],
+      [0.07, 0.03, -0.26, 0.012, 0.03, 0.16, 'glow', 6, 1], [-0.07, 0.03, -0.26, 0.012, 0.03, 0.16, 'glow', 6, 1],
+      [0.07, 0.03, -0.80, 0.012, 0.03, 0.16, 'glow', 6, 1], [-0.07, 0.03, -0.80, 0.012, 0.03, 0.16, 'glow', 6, 1]
+    ],
+    op_mega_launcher: [
+      [0.12, 0.03, -0.52, 0.03, 0.18, 0.12, 'accent', 4, 0], [-0.12, 0.03, -0.52, 0.03, 0.18, 0.12, 'accent', 4, 0],
+      [0, 0.03, -0.66, 0.17, 0.17, 0.05, 'glow', 6, 2], [0, 0.03, -0.84, 0.26, 0.26, 0.04, 'accent', 4, 0],
+      [0, 0.03, -0.895, 0.19, 0.19, 0.03, 'glow', 6, 2], [0, 0.03, 0.57, 0.15, 0.15, 0.04, 'glow', 6, 2],
+      [0.10, 0.03, -0.20, 0.012, 0.03, 0.26, 'glow', 6, 1], [-0.10, 0.03, -0.20, 0.012, 0.03, 0.26, 'glow', 6, 1],
+      [0.10, 0.03, 0.15, 0.012, 0.03, 0.20, 'glow', 6, 1], [-0.10, 0.03, 0.15, 0.012, 0.03, 0.20, 'glow', 6, 1]
+    ],
+    op_gold_minigun: [
+      [0, 0.01, -0.42, 0.16, 0.16, 0.04, 'accent', 4, 0], [0, 0.01, -0.66, 0.15, 0.15, 0.04, 'accent', 4, 0],
+      [0, 0.06, -0.30, 0.08, 0.05, 0.20, 'glow', 6, 2], [0, -0.2, 0.0, 0.26, 0.03, 0.28, 'glow', 6, 1],
+      [0, 0.01, -0.85, 0.13, 0.13, 0.04, 'glow', 6, 2],
+      [0.10, 0.14, -0.16, 0.025, 0.06, 0.10, 'glow', 6, 2], [-0.10, 0.14, -0.16, 0.025, 0.06, 0.10, 'glow', 6, 2],
+      [0, 0.14, -0.16, 0.025, 0.07, 0.10, 'glow', 6, 2],
+      [0.065, -0.10, -0.30, 0.012, 0.03, 0.24, 'glow', 6, 1], [-0.065, -0.10, -0.30, 0.012, 0.03, 0.24, 'glow', 6, 1]
+    ],
+    op_lightsaber: [
+      [0, 0, -0.56, 0.032, 0.032, 1.0, 'glow', 6, 2],
+      [0, 0, -0.05, 0.11, 0.12, 0.03, 'glow', 6, 2],
+      [0, 0, 0.10, 0.07, 0.08, 0.02, 'accent', 4, 0], [0, 0, 0.20, 0.07, 0.08, 0.02, 'accent', 4, 0],
+      [0, 0, 0.30, 0.07, 0.08, 0.03, 'glow', 6, 1],
+      [0.05, 0, -0.50, 0.015, 0.015, 0.7, 'glow', 6, 1], [-0.05, 0, -0.50, 0.015, 0.015, 0.7, 'glow', 6, 1],
+      [0, 0.05, -0.50, 0.015, 0.015, 0.7, 'glow', 6, 1], [0, -0.05, -0.50, 0.015, 0.015, 0.7, 'glow', 6, 1],
+      [0, 0, -1.10, 0.055, 0.055, 0.04, 'glow', 6, 2]
+    ],
+    op_blackhole_grenade: [
+      [0, 0.02, -0.02, 0.27, 0.27, 0.02, 'glow', 6, 2], [0, 0.02, -0.02, 0.10, 0.10, 0.10, 'glow', 6, 2],
+      [0.15, 0.02, -0.02, 0.025, 0.03, 0.03, 'accent', 4, 0], [-0.15, 0.02, -0.02, 0.025, 0.03, 0.03, 'accent', 4, 0],
+      [0, 0.02, 0.12, 0.025, 0.03, 0.03, 'accent', 4, 0], [0, 0.02, -0.16, 0.025, 0.03, 0.03, 'accent', 4, 0],
+      [0, 0.17, -0.02, 0.03, 0.025, 0.03, 'accent', 4, 0],
+      [0, 0.02, -0.02, 0.05, 0.29, 0.02, 'glow', 6, 1], [0, 0.02, -0.02, 0.29, 0.05, 0.02, 'glow', 6, 1]
+    ],
+    op_plasma_pistol: [
+      [0, 0.03, -0.20, 0.035, 0.025, 0.20, 'glow', 6, 2],
+      [0, 0.03, -0.45, 0.07, 0.07, 0.03, 'glow', 6, 2],
+      [0, 0.06, -0.30, 0.09, 0.055, 0.025, 'steel', 4, 0], [0, 0.06, -0.18, 0.09, 0.055, 0.025, 'steel', 4, 0],
+      [0.048, 0.02, -0.18, 0.01, 0.03, 0.10, 'glow', 6, 1], [-0.048, 0.02, -0.18, 0.01, 0.03, 0.10, 'glow', 6, 1],
+      [0, 0.115, -0.18, 0.02, 0.03, 0.10, 'glow', 6, 2], [0, -0.09, 0.0, 0.04, 0.03, 0.05, 'glow', 6, 1]
+    ],
+    op_annihilator: [
+      [0.19, 0.02, -0.02, 0.03, 0.06, 0.06, 'glow', 6, 2], [-0.19, 0.02, -0.02, 0.03, 0.06, 0.06, 'glow', 6, 2],
+      [0, 0.21, -0.02, 0.06, 0.03, 0.06, 'glow', 6, 2], [0, -0.17, -0.02, 0.06, 0.03, 0.06, 'glow', 6, 2],
+      [0, 0.02, -0.02, 0.09, 0.09, 0.20, 'glow', 6, 2],
+      [0.12, 0.0, -0.02, 0.03, 0.08, 0.05, 'accent', 4, 0], [-0.12, 0.0, -0.02, 0.03, 0.08, 0.05, 'accent', 4, 0],
+      [0.14, 0.15, -0.02, 0.02, 0.02, 0.02, 'glow', 6, 1], [-0.14, 0.15, -0.02, 0.02, 0.02, 0.02, 'glow', 6, 1],
+      [0.14, -0.11, -0.02, 0.02, 0.02, 0.02, 'glow', 6, 1], [-0.14, -0.11, -0.02, 0.02, 0.02, 0.02, 'glow', 6, 1]
+    ],
+    op_orbital_laser: [
+      [0, 0.10, -0.30, 0.16, 0.04, 0.16, 'steel', 4, 0], [0, 0.03, -0.72, 0.14, 0.05, 0.05, 'glow', 6, 2],
+      [0, 0.14, -0.50, 0.05, 0.05, 0.05, 'glow', 6, 2], [0, 0.03, -0.40, 0.16, 0.07, 0.04, 'glow', 6, 2],
+      [0, 0.03, -0.64, 0.16, 0.08, 0.04, 'glow', 6, 2], [0, 0.03, -0.86, 0.15, 0.09, 0.04, 'glow', 6, 2],
+      [0, 0.03, -1.06, 0.12, 0.12, 0.03, 'glow', 6, 2], [0.07, 0.03, -0.26, 0.012, 0.03, 0.16, 'glow', 6, 1],
+      [-0.07, 0.03, -0.26, 0.012, 0.03, 0.16, 'glow', 6, 1]
+    ],
+    op_star_blaster: [
+      [0, 0.02, -0.80, 0.05, 0.16, 0.03, 'glow', 6, 2], [0, 0.02, -0.80, 0.16, 0.05, 0.03, 'glow', 6, 2],
+      [0, 0.02, -0.50, 0.09, 0.09, 0.04, 'glow', 6, 2],
+      [0.08, 0.06, -0.20, 0.02, 0.10, 0.16, 'accent', 4, 0], [-0.08, 0.06, -0.20, 0.02, 0.10, 0.16, 'accent', 4, 0],
+      [0, 0.06, -0.30, 0.09, 0.09, 0.03, 'steel', 4, 0], [0, 0.06, -0.42, 0.09, 0.09, 0.03, 'steel', 4, 0],
+      [0, 0.06, -0.30, 0.06, 0.06, 0.036, 'glow', 6, 2], [0, 0.06, -0.42, 0.06, 0.06, 0.036, 'glow', 6, 2],
+      [0, 0.13, -0.10, 0.04, 0.05, 0.12, 'glow', 6, 2],
+      [0, 0.02, -0.40, 0.012, 0.02, 0.30, 'glow', 6, 1]
+    ]
+  };
+
   function buildViewmodel(p, time) {
     var arr = [];
     var w = RA.WEAPONS[p.weapon], skin = skinOf(p.weapon);
@@ -3048,6 +3174,26 @@ window.RA = window.RA || {};
       var exHex = colorFor(ex[6]);
       var exTile = (ex[7] === 4 || ex[7] === 1) ? 15 : ex[7];
       Geo.pushBoxR(arr, R, ox, oy, oz, ex[0] * VS, ex[1] * VS, ex[2] * VS, ex[3] * VS, ex[4] * VS, ex[5] * VS, col4(exHex, ex[8] || 0), exTile, 0.95);
+    }
+    // v7.0 — upgraded detail kit (rails, sights, brakes, mags, coils) + OP glowing cores
+    var blunty = (p.weapon === 'hammer' || p.weapon === 'axe' || p.weapon === 'baseball');
+    var kit = blunty ? VM_DETAIL.blunt : (VM_DETAIL[clsV] || VM_DETAIL.rifle);
+    if (p.weapon === 'op_orbital_laser') kit = VM_DETAIL.energy;
+    if (p.weapon === 'op_star_blaster') kit = VM_DETAIL.energy;
+    for (var di = 0; di < kit.length; di++) {
+      var dp = kit[di];
+      var dHex = colorFor(dp[6]);
+      var dTile = (dp[7] === 4 || dp[7] === 1) ? 15 : dp[7];
+      Geo.pushBoxR(arr, R, ox, oy, oz, dp[0] * VS, dp[1] * VS, dp[2] * VS, dp[3] * VS, dp[4] * VS, dp[5] * VS, col4(dHex, dp[8] || 0), dTile, 0.95);
+    }
+    var opKit = VM_OP_KIT[p.weapon] || VM_OP_KIT[VM_ALIAS[p.weapon]];
+    if (opKit) {
+      for (var oi = 0; oi < opKit.length; oi++) {
+        var op = opKit[oi];
+        var oHex = colorFor(op[6]);
+        var oTile = (op[7] === 4 || op[7] === 1) ? 15 : op[7];
+        Geo.pushBoxR(arr, R, ox, oy, oz, op[0] * VS, op[1] * VS, op[2] * VS, op[3] * VS, op[4] * VS, op[5] * VS, col4(oHex, op[8] || 0), oTile, 0.95);
+      }
     }
     // muzzle in camera space
     var ml = VM_MUZZLE[p.weapon] || VM_MUZZLE[VM_ALIAS[p.weapon]] || VM_MUZZLE.ar;

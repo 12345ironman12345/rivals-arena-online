@@ -319,6 +319,10 @@ window.RA = window.RA || {};
     } catch (e) {}
     return '';
   }
+  /* v7.0 — compact avatar config broadcast via Presence metadata (hub + PvP rooms alike) */
+  function myAvatar() {
+    try { return (RA.Avatar3D && RA.Avatar3D.myCompact) ? RA.Avatar3D.myCompact() : null; } catch (e) { return null; }
+  }
   function eligibleFor(teamSize) {
     if (RA.eligibleMaps) return RA.eligibleMaps(teamSize);
     return (RA.MAP_ORDER || []).slice();
@@ -413,7 +417,7 @@ window.RA = window.RA || {};
     return {
       kind: 'r', id: myCid(), pid: myPid(), name: myName(),
       team: r.myTeam, creator: !!r.isCreator, cfg: hostCid === myCid() ? r.cfg : null,
-      joinedAt: r.joinedAt, badge: myRole()
+      joinedAt: r.joinedAt, badge: myRole(), av: myAvatar()
     };
   }
   function teamHumans(roster) {
@@ -531,7 +535,8 @@ window.RA = window.RA || {};
     // push my presence when my team / cfg is out of sync with what the server holds for me
     var want = roomPayload();
     var metaOk = me && me.team === want.team && (!!me.creator === !!want.creator) &&
-      ((JSON.stringify(me.cfg || null)) === (JSON.stringify(want.cfg || null)));
+      ((JSON.stringify(me.cfg || null)) === (JSON.stringify(want.cfg || null))) &&
+      ((JSON.stringify(me.av || null)) === (JSON.stringify(want.av || null)));
     if (!metaOk) r.channel.syncPresence(want);
 
     // quick match: host auto-starts when both teams have at least one human
@@ -802,9 +807,10 @@ window.RA = window.RA || {};
       for (var i = 0; i < cap; i++) {
         var m = th[t][i];
         if (m) {
-          slots.push({ key: 'h:' + m.id, cid: m.id, pid: m.pid || '', name: m.name || '플레이어', team: t, isAI: false, idx: i, badge: m.badge || '' });
+          slots.push({ key: 'h:' + m.id, cid: m.id, pid: m.pid || '', name: m.name || '플레이어', team: t, isAI: false, idx: i, badge: m.badge || '', av: m.av || null });
         } else if (fillAI) {
-          slots.push({ key: 'ai:' + t + ':' + i, cid: null, pid: '', name: 'AI ' + names[bi % names.length], team: t, isAI: true, idx: i, botWeapon: weapons[bi % weapons.length] });
+          var aiAv = (RA.Avatar3D && RA.Avatar3D.botAvatar) ? RA.Avatar3D.botAvatar(t * 17 + i * 7 + bi * 13 + 3) : null;
+          slots.push({ key: 'ai:' + t + ':' + i, cid: null, pid: '', name: 'AI ' + names[bi % names.length], team: t, isAI: true, idx: i, botWeapon: weapons[bi % weapons.length], av: aiAv });
           bi++;
         }
       }
@@ -891,7 +897,7 @@ window.RA = window.RA || {};
       var e = {
         id: 0, isPlayer: false, team: localTeam, pvpTeam: slot.team, pvpSlotKey: slot.key,
         name: slot.name || (slot.isAI ? 'AI' : 'PLAYER'), botWeapon: slot.botWeapon || 'ar',
-        badge: slot.badge || '', owner: (slot.badge === 'owner'),
+        badge: slot.badge || '', owner: (slot.badge === 'owner'), av: slot.av || null,
         pos: { x: sp.x, y: 0, z: sp.z }, vel: { x: 0, y: 0, z: 0 }, spawn: { x: sp.x, z: sp.z, yaw: sp.yaw },
         spawnYaw: sp.yaw, yaw: sp.yaw, pitch: 0, hp: 150, maxHp: 150, alive: true,
         kills: 0, deaths: 0, headshots: 0, damage: 0, onGround: true, ai: null, hitFlash: 0, revealT: 0, padCd: 0
@@ -1634,6 +1640,11 @@ window.RA = window.RA || {};
   PvP.roomCode = function () { return S.room ? S.room.code : null; };
   // v6.0 — re-publish this player's room presence (e.g. right after a 👑 owner login so the 👑 OWNER badge shows)
   PvP.refreshPresence = function () { try { if (S.room && S.room.channel && S.room.channel.joined) S.room.channel.syncPresence(roomPayload()); } catch (e) {} };
+  // v7.0 — shared Phoenix channel client + identity helpers for the 3D Lobby Hub (js/hub.js)
+  PvP.Channel = Channel;
+  PvP.myCid = myCid;
+  PvP.myName = myName;
+  PvP.myRole = myRole;
   PvP.debugState = function () {
     G = G || RA.G;
     var ctx = S.matchCtx;

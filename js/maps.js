@@ -1,4 +1,4 @@
-/* RIVALS ARENA v6.0 — static game data: 21 distinct, larger maps (MEGA UPDATE), 48 weapons (+9 OP), skins, ranks, difficulties */
+/* RIVALS ARENA v7.0 — static game data: 21 distinct, larger maps (MEGA UPDATE), 48 weapons (+9 OP), skins, ranks, difficulties, expanded avatar cosmetics (head · face · outfit · back · aura) */
 window.RA = window.RA || {};
 (function (RA) {
   'use strict';
@@ -1784,7 +1784,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '6.0';
+  RA.VERSION = '7.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -1970,7 +1970,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '6.0';
+  RA.VERSION = '7.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {
@@ -2128,7 +2128,9 @@ window.RA = window.RA || {};
   RA.SKIN_BY_ID = {};
   RA.SKINS.forEach(function (s) { RA.SKIN_BY_ID[s.id] = s; });
 
-  /* ============================== AVATAR CATALOG ============================== */
+  /* ============================== AVATAR CATALOG (v7.0 expanded cosmetics) ==============================
+     price: 리바(💠 · 관리자 지급 전용) / keyPrice: 열쇠(🔑 · 플레이로 획득) / 둘 다 없으면 기본 무료.
+     kinds: head · face · outfit · back · aura  */
   RA.AVATAR = {
     heads: [
       { id: 'none', name: '기본', sub: 'CLASSIC HAIR', price: 0, rarity: 'common', desc: '기본 헤어 스타일' },
@@ -2136,15 +2138,29 @@ window.RA = window.RA || {};
       { id: 'beanie', name: '비니', sub: 'KNIT BEANIE', price: 150, rarity: 'common', desc: '니트 비니', color: '#2f6df6' },
       { id: 'headset', name: '헤드셋', sub: 'GAMING HEADSET', price: 220, rarity: 'rare', desc: '게이밍 헤드셋', color: '#1e2530', glow: '#00e5ff' },
       { id: 'goggles', name: '고글', sub: 'SPORT GOGGLES', price: 280, rarity: 'rare', desc: '스포츠 고글', color: '#ffc93c', glass: '#ffd35a' },
-      { id: 'crown', name: '골드 크라운', sub: 'GOLD CROWN', price: 500, rarity: 'legendary', desc: '챔피언 크라운', color: '#ffd34d', gem: '#ff3b5c' }
+      { id: 'crown', name: '골드 크라운', sub: 'GOLD CROWN', price: 500, rarity: 'legendary', desc: '챔피언 크라운', color: '#ffd34d', gem: '#ff3b5c' },
+      /* ---- v7.0 new 6 (keys) ---- */
+      { id: 'helmet', name: '전투 헬멧', sub: 'COMBAT HELMET', keyPrice: 2, rarity: 'common', desc: '터프한 전투 헬멧', color: '#3b4a63', glow: '#00e5ff' },
+      { id: 'headband', name: '닌자 머리띠', sub: 'NINJA HEADBAND', keyPrice: 2, rarity: 'common', desc: '바람에 나부끼는 머리띠', color: '#e6283f', glow: '#ff6b80' },
+      { id: 'bunny', name: '토끼 귀', sub: 'BUNNY EARS', keyPrice: 3, rarity: 'rare', desc: '쫑긋 토끼 귀', color: '#f4f7fb', inner: '#ff8fb1' },
+      { id: 'cat', name: '고양이 귀', sub: 'CAT EARS', keyPrice: 3, rarity: 'rare', desc: '야옹 고양이 귀', color: '#2b3340', inner: '#ff7aa2' },
+      { id: 'halo', name: '천사 링', sub: 'ANGEL HALO', keyPrice: 5, rarity: 'epic', desc: '머리 위 빛나는 링', color: '#ffe066', glow: '#fff3b0' },
+      { id: 'horns', name: '데빌 혼', sub: 'DEVIL HORNS', keyPrice: 5, rarity: 'epic', desc: '뾰족한 악마 뿔', color: '#e6283f', glow: '#ff6b80' }
     ],
     outfits: [
+      /* v7.0 — classic starter blocky colorway: bright yellow head & arms · bright blue torso · green legs */
+      { id: 'classic', name: '클래식 블록키', sub: 'CLASSIC BLOCKY', price: 0, rarity: 'common', desc: '옐로 헤드 · 블루 토르소 · 그린 레그', skin: '#f5d43c', body: '#0f6fd6', dark: '#0b4a93', sleeve: '#f5d43c', trim: '#0b4f9e', pants: '#3f9b4a', shoe: '#2c6e37' },
       { id: 'charcoal', name: '클래식 차콜', sub: 'CLASSIC CHARCOAL', price: 0, rarity: 'common', desc: '기본 차콜 후디', body: '#3b4453', dark: '#242a35', sleeve: '#5b6678', trim: '#00e5ff', pants: '#262c38', shoe: '#00e5ff' },
       { id: 'cyan', name: '시안 테크', sub: 'CYAN TECH', price: 180, rarity: 'rare', desc: '시안 테크웨어', body: '#0f93b8', dark: '#0b3a4a', sleeve: '#163e4c', trim: '#5ef2ff', pants: '#163642', shoe: '#5ef2ff' },
       { id: 'crimson', name: '크림슨 스트리트', sub: 'CRIMSON STREET', price: 220, rarity: 'rare', desc: '크림슨 스트리트', body: '#c4203a', dark: '#4a0d18', sleeve: '#2a1c22', trim: '#ff6b80', pants: '#2a1c22', shoe: '#ff6b80' },
       { id: 'white', name: '화이트 클린', sub: 'WHITE CLEAN', price: 260, rarity: 'rare', desc: '클린 화이트', body: '#dfe8f2', dark: '#8ea2b8', sleeve: '#b8c8da', trim: '#00c8e8', pants: '#2a323f', shoe: '#00e5ff' },
       { id: 'gold', name: '골드 엘리트', sub: 'GOLD ELITE', price: 420, rarity: 'epic', desc: '골드 엘리트', body: '#d4a01f', dark: '#5a4210', sleeve: '#3a3224', trim: '#ffe9a0', pants: '#2b2922', shoe: '#ffe08a' },
-      { id: 'purple', name: '미드나잇 퍼플', sub: 'MIDNIGHT PURPLE', price: 360, rarity: 'epic', desc: '미드나잇 퍼플', body: '#5a35a8', dark: '#1d1038', sleeve: '#2a1f42', trim: '#c48bff', pants: '#1f1a30', shoe: '#c48bff' }
+      { id: 'purple', name: '미드나잇 퍼플', sub: 'MIDNIGHT PURPLE', price: 360, rarity: 'epic', desc: '미드나잇 퍼플', body: '#5a35a8', dark: '#1d1038', sleeve: '#2a1f42', trim: '#c48bff', pants: '#1f1a30', shoe: '#c48bff' },
+      /* ---- v7.0 new 4 (keys) ---- */
+      { id: 'sky', name: '스카이 블루', sub: 'SKY BLUE', keyPrice: 2, rarity: 'rare', desc: '맑은 하늘빛 후디', body: '#2f8bff', dark: '#143a6b', sleeve: '#1c5fbd', trim: '#9fe8ff', pants: '#17304f', shoe: '#9fe8ff' },
+      { id: 'forest', name: '포레스트 캠퍼', sub: 'FOREST CAMPER', keyPrice: 2, rarity: 'rare', desc: '숲속 캠퍼 룩', body: '#2f8f52', dark: '#143d24', sleeve: '#1f5c36', trim: '#b6ff8a', pants: '#20301f', shoe: '#d9a441' },
+      { id: 'pink', name: '네온 핑크', sub: 'NEON PINK', keyPrice: 3, rarity: 'epic', desc: '킥 받는 네온 핑크', body: '#ff3d8b', dark: '#5a0f33', sleeve: '#3d1430', trim: '#ffd1ea', pants: '#2a1524', shoe: '#ffd1ea' },
+      { id: 'shadow', name: '섀도우 블랙', sub: 'SHADOW BLACK', keyPrice: 3, rarity: 'epic', desc: '올블랙 스텔스', body: '#1a1f2b', dark: '#0a0d14', sleeve: '#262d3d', trim: '#7c8cff', pants: '#0e1219', shoe: '#7c8cff' }
     ],
     faces: [
       { id: 'classic', name: '클래식', sub: 'CLASSIC', price: 0, rarity: 'common', desc: '기본 블록 얼굴', eyes: '#1b202b' },
@@ -2152,10 +2168,33 @@ window.RA = window.RA || {};
       { id: 'serious', name: '진지', sub: 'SERIOUS', price: 100, rarity: 'common', desc: '진지한 표정', eyes: '#1b202b' },
       { id: 'shades', name: '쿨 선글라스', sub: 'COOL SHADES', price: 140, rarity: 'rare', desc: '블록 선글라스', eyes: '#0c1018' },
       { id: 'visor', name: '사이버 바이저', sub: 'CYBER VISOR', price: 240, rarity: 'epic', desc: '시안 발광 바이저', eyes: '#00e5ff', glow: '#00e5ff' },
-      { id: 'neon', name: '네온 글로우', sub: 'NEON GLOW', price: 320, rarity: 'legendary', desc: '네온 발광 눈', eyes: '#7df6ff', glow: '#7df6ff' }
+      { id: 'neon', name: '네온 글로우', sub: 'NEON GLOW', price: 320, rarity: 'legendary', desc: '네온 발광 눈', eyes: '#7df6ff', glow: '#7df6ff' },
+      /* ---- v7.0 new 3 (keys) ---- */
+      { id: 'cyber', name: '사이버 고글', sub: 'CYBER GOGGLES', keyPrice: 4, rarity: 'epic', desc: '듀얼 렌즈 사이버 고글', eyes: '#00e5ff', glow: '#00e5ff', frame: '#1e2530' },
+      { id: 'mask', name: '배틀 마스크', sub: 'BATTLE MASK', keyPrice: 3, rarity: 'rare', desc: '필터 달린 배틀 마스크', eyes: '#1b202b', color: '#2b3444', glow: '#00e5ff' },
+      { id: 'star', name: '별 글래스', sub: 'STAR GLASSES', keyPrice: 4, rarity: 'epic', desc: '별모양 반짝 글래스', eyes: '#ffd43b', glow: '#ffe066' }
+    ],
+    backs: [
+      { id: 'none', name: '없음', sub: 'NONE', price: 0, rarity: 'common', desc: '등 장식 없음' },
+      { id: 'backpack', name: '택티컬 백팩', sub: 'TACTICAL BACKPACK', keyPrice: 2, rarity: 'common', desc: '든든한 택티컬 백팩', color: '#3b4a63', trim: '#00e5ff' },
+      { id: 'cape', name: '히어로 망토', sub: 'HERO CAPE', keyPrice: 3, rarity: 'rare', desc: '바람을 가르는 망토', color: '#e6283f', trim: '#ffd34d' },
+      { id: 'katana', name: '카타나 꽂이', sub: 'KATANA SHEATH', keyPrice: 3, rarity: 'rare', desc: '등에 멘 카타나', color: '#1b202b', trim: '#e8f6ff', glow: '#7df6ff' },
+      { id: 'shield', name: '배틀 실드', sub: 'BATTLE SHIELD', keyPrice: 4, rarity: 'epic', desc: '등에 멘 라운드 실드', color: '#2f8bff', trim: '#ffe066' },
+      { id: 'wings', name: '네온 윙', sub: 'NEON WINGS', keyPrice: 5, rarity: 'epic', desc: '빛나는 네온 날개', color: '#7df6ff', glow: '#00e5ff' },
+      { id: 'jetpack', name: '제트팩', sub: 'JETPACK', keyPrice: 5, rarity: 'epic', desc: '불꽃 뿜는 제트팩', color: '#ff8a3d', trim: '#39424f', glow: '#ffe066' }
+    ],
+    auras: [
+      { id: 'none', name: '없음', sub: 'NONE', price: 0, rarity: 'common', desc: '오라 없음' },
+      { id: 'ring', name: '글로우 링', sub: 'GLOW RING', keyPrice: 1, rarity: 'common', desc: '발밑 글로우 링', color: '#00e5ff', glow: '#9ff8ff' },
+      { id: 'spark', name: '스파크', sub: 'SPARK TRAIL', keyPrice: 3, rarity: 'rare', desc: '톡톡 튀는 스파크', color: '#ffe066', glow: '#fff7c2' },
+      { id: 'inferno', name: '이모탈 파이어', sub: 'INFERNO AURA', keyPrice: 5, rarity: 'epic', desc: '타오르는 불꽃 오라', color: '#ff6a2a', glow: '#ffe066' },
+      { id: 'frost', name: '프로스트 오라', sub: 'FROST AURA', keyPrice: 5, rarity: 'epic', desc: '서리 결정 오라', color: '#8fe8ff', glow: '#e8fbff' },
+      { id: 'rainbow', name: '레인보우 오라', sub: 'RAINBOW AURA', keyPrice: 8, rarity: 'legendary', desc: '무지갯빛 오라', color: '#ff5cf0', glow: '#7df9ff' }
     ]
   };
-  ['heads', 'outfits', 'faces'].forEach(function (cat) { RA.AVATAR[cat + '_BY_ID'] = {}; RA.AVATAR[cat].forEach(function (it) { RA.AVATAR[cat + '_BY_ID'][it.id] = it; }); });
+  ['heads', 'outfits', 'faces', 'backs', 'auras'].forEach(function (cat) { RA.AVATAR[cat + '_BY_ID'] = {}; RA.AVATAR[cat].forEach(function (it) { RA.AVATAR[cat + '_BY_ID'][it.id] = it; }); });
+  RA.AVATAR_KINDS = ['head', 'outfit', 'face', 'back', 'aura'];
+  RA.AVATAR_FREE = function (it) { return !!it && ((!it.price && !it.keyPrice) || it.price === 0); }; 
 
   /* ============================== RANKS ============================== */
   RA.RANKS = [

@@ -140,12 +140,13 @@ window.RA = window.RA || {};
     });
     // (v3.5) admin mode now lives ONLY in an in-memory server session (see js/auth.js)
     // and is never restored from localStorage. Legacy ra_admin keys are wiped on boot.
-    // avatar customization: individual keys ra_av_head / ra_av_outfit / ra_av_face + ra_av_own_{kind}_{id}
-    ['head', 'outfit', 'face'].forEach(function (k) {
+    // avatar customization: individual keys ra_av_{kind} / ra_av_own_{kind}_{id} for every catalog kind
+    // (v7.0: head · outfit · face · back · aura — free starter items need no key)
+    (RA.AVATAR_KINDS || ['head', 'outfit', 'face', 'back', 'aura']).forEach(function (k) {
       var list = RA.AVATAR[k + 's'], byId = RA.AVATAR[k + 's_BY_ID'];
       list.forEach(function (it) {
         var v = get('av_own_' + k + '_' + it.id);
-        s['av_own_' + k + '_' + it.id] = (it.price === 0 || v === '1') ? 1 : 0;
+        s['av_own_' + k + '_' + it.id] = (RA.AVATAR_FREE ? RA.AVATAR_FREE(it) : it.price === 0) || v === '1' ? 1 : 0;
       });
       var cur = get('av_' + k);
       s['av_' + k] = (cur && byId[cur] && s['av_own_' + k + '_' + cur]) ? cur : list[0].id;
@@ -495,6 +496,7 @@ window.RA = window.RA || {};
   };
   Core.avatar = function (kind) {
     var list = RA.AVATAR[kind + 's'], byId = RA.AVATAR[kind + 's_BY_ID'];
+    if (!list) return { id: 'none', name: '기본', sub: 'NONE' };
     return (byId && byId[G.save['av_' + kind]]) || list[0];
   };
   function walletText() { return Core.canCheat() ? '∞' : String(G.save.coins); }
@@ -1644,6 +1646,7 @@ window.RA = window.RA || {};
 
   Core.startMatch = function (opts) {
     opts = opts || {};
+    if (RA.Hub && RA.Hub.hardStop) { try { RA.Hub.hardStop(); } catch (eH0) {} }
     // v4.2 — never let an injected / stale OP weapon or admin-only mode slip into a match.
     Core.sanitizeOpAccess();
     if (G.sel.mode === 'one10' && !Core.isAdmin()) G.sel.mode = 'duel';
@@ -1886,6 +1889,7 @@ window.RA = window.RA || {};
 
   function toLobby(tab) {
     closeModal();
+    if (RA.Hub && RA.Hub.hardStop) { try { RA.Hub.hardStop(); } catch (eHub) {} }
     if (picker.open) closePickerUI();
     var toOnline = tab === 'online';
     G.screen = 'lobby'; G.state = 'lobby'; G.paused = false;
@@ -2407,20 +2411,35 @@ window.RA = window.RA || {};
   /* ============================================================
      AVATAR CUSTOMIZATION (chunky blocky R6/R15 preview + shop)
      ============================================================ */
+  function avatarCfg() {
+    return { head: Core.avatar('head'), face: Core.avatar('face'), outfit: Core.avatar('outfit'), back: Core.avatar('back'), aura: Core.avatar('aura') };
+  }
+  Core.avatarCfg = avatarCfg;
+  /* notify live listeners (3D Lobby presence + PvP room presence) after an avatar change */
+  function avatarChanged() {
+    try { if (RA.Hub && RA.Hub.refreshPresence) RA.Hub.refreshPresence(); } catch (e1) {}
+    try { if (RA.PVP && RA.PVP.refreshPresence) RA.PVP.refreshPresence(); } catch (e2) {}
+    drawShowcase();
+  }
+  Core.avatarChanged = avatarChanged;
+
   function renderAvatarShop() {
     var s = G.save;
     paintWallets();
-    drawAvatarPreview($('avCanvas'), Core.avatar('head').id, Core.avatar('outfit').id, Core.avatar('face').id, 1);
+    var curAv = avatarCfg();
+    drawAvatarPreview($('avCanvas'), curAv.head.id, curAv.outfit.id, curAv.face.id, 1, { av: curAv });
     var tag = $('avStageTag');
-    if (tag) tag.textContent = 'MY AVATAR · ' + Core.avatar('outfit').sub;
+    if (tag) tag.textContent = 'MY AVATAR · ' + curAv.outfit.sub;
     var wrap = $('avCats');
     var prevScroll = {};
     Array.prototype.forEach.call(wrap.children, function (sec) { var rr = sec.querySelector('.av-row'); if (rr) prevScroll[sec.dataset.cat] = rr.scrollLeft; });
     wrap.innerHTML = '';
     var CATS = [
-      { kind: 'head', label: '헤어 / 모자', en: 'HEAD' },
+      { kind: 'head', label: '헤드기어', en: 'HEADGEAR' },
+      { kind: 'face', label: '아이웨어 / 페이스', en: 'EYEWEAR · FACE' },
       { kind: 'outfit', label: '복장', en: 'OUTFIT' },
-      { kind: 'face', label: '표정 / 바이저', en: 'FACE' }
+      { kind: 'back', label: '백기어 / 윙', en: 'BACK GEAR' },
+      { kind: 'aura', label: '오라 / 트레일', en: 'AURA · TRAIL' }
     ];
     CATS.forEach(function (c) {
       var list = RA.AVATAR[c.kind + 's'], cur = s['av_' + c.kind];
@@ -2430,7 +2449,7 @@ window.RA = window.RA || {};
       sec.appendChild(head);
       var row = document.createElement('div'); row.className = 'av-row';
       list.forEach(function (it) {
-        var owned = !!s['av_own_' + c.kind + '_' + it.id];
+        var owned = !!s['av_own_' + c.kind + '_' + it.id] || RA.AVATAR_FREE(it);
         var equipped = cur === it.id;
         var card = document.createElement('div');
         var rar = RA.RARITIES[it.rarity] || RA.RARITIES.common;
@@ -2441,22 +2460,41 @@ window.RA = window.RA || {};
         card.style.setProperty('--rglow', rar.glow);
         var btnCls = equipped ? 'equipped' : (owned ? 'owned' : 'locked');
         var admA = Core.canCheat();
-        var btnTxt = equipped ? '<svg class="ic"><use href="#i-check"></use></svg> 장착 중' : (owned ? '장착' : '<svg class="ic"><use href="#i-pickles"></use></svg>' + Core.priceLabelHtml(it.price, admA));
+        var kp = it.keyPrice || 0;
+        var btnTxt = equipped ? '<svg class="ic"><use href="#i-check"></use></svg> 장착 중' : (owned ? '장착' : (kp > 0 ? '<svg class="ic"><use href="#i-key"></use></svg>' + (admA ? '∞' : kp) : '<svg class="ic"><use href="#i-pickles"></use></svg>' + Core.priceLabelHtml(it.price, admA)));
         card.innerHTML = '<div class="av-thumb"><canvas width="232" height="208"></canvas><span class="rar-badge">' + rar.name + '</span></div><b>' + it.name + '</b><em>' + it.sub + ' · ' + rar.en + '</em><button class="skin-btn ' + btnCls + '">' + btnTxt + '</button>';
-        var thHead = Core.avatar('head').id, thOutfit = Core.avatar('outfit').id, thFace = Core.avatar('face').id;
-        if (c.kind === 'head') thHead = it.id; else if (c.kind === 'outfit') thOutfit = it.id; else thFace = it.id;
-        drawAvatarPreview(card.querySelector('canvas'), thHead, thOutfit, thFace, 0);
+        var thAv = avatarCfg();
+        thAv[c.kind] = it;
+        drawAvatarPreview(card.querySelector('canvas'), thAv.head.id, thAv.outfit.id, thAv.face.id, 0, { av: thAv });
         card.querySelector('.skin-btn').addEventListener('click', function (ev) {
           ev.stopPropagation();
           if (equipped) return;
-          var itPrice = Core.priceOf(it.price);
-          if (owned) {
-            Core.saveSet('av_' + c.kind, it.id); RA.Sfx.play('equip'); toast(it.name + ' 장착 완료'); renderAvatarShop();
-          } else if (Core.canCheat() || s.coins >= itPrice) {
-            if (!Core.canCheat()) { s.coins -= itPrice; Core.saveSet('coins', s.coins); }
+          function equip() {
+            Core.saveSet('av_' + c.kind, it.id); RA.Sfx.play('equip'); toast(it.name + ' 장착 완료'); avatarChanged(); renderAvatarShop();
+          }
+          if (owned) { equip(); return; }
+          if (Core.canCheat()) {
             Core.saveSet('av_own_' + c.kind + '_' + it.id, 1); Core.saveSet('av_' + c.kind, it.id);
-            Core.questEvent('purchase', 1);
-            RA.Sfx.play('buy'); toast(it.name + ' 해금 · 장착 완료!' + (Core.canCheat() ? ' (관리자 ∞ 해금)' : '')); renderAvatarShop();
+            Core.questEvent('purchase', 1); avatarChanged();
+            RA.Sfx.play('buy'); toast(it.name + ' 해금 · 장착 완료! (관리자 ∞ 해금)'); renderAvatarShop(); return;
+          }
+          if (kp > 0) {
+            if (s.keys >= kp) {
+              Core.addKeys(-kp);
+              Core.saveSet('av_own_' + c.kind + '_' + it.id, 1); Core.saveSet('av_' + c.kind, it.id);
+              Core.questEvent('purchase', 1); avatarChanged();
+              RA.Sfx.play('buy'); toast(it.name + ' 해금 · 장착 완료! · 🔑 ' + kp + ' 사용'); renderAvatarShop();
+            } else {
+              RA.Sfx.play('deny'); toast('열쇠가 부족합니다 · 🔑 ' + (kp - s.keys) + '개 더 필요');
+            }
+            return;
+          }
+          var itPrice = Core.priceOf(it.price);
+          if (s.coins >= itPrice) {
+            s.coins -= itPrice; Core.saveSet('coins', s.coins);
+            Core.saveSet('av_own_' + c.kind + '_' + it.id, 1); Core.saveSet('av_' + c.kind, it.id);
+            Core.questEvent('purchase', 1); avatarChanged();
+            RA.Sfx.play('buy'); toast(it.name + ' 해금 · 장착 완료!'); renderAvatarShop();
           } else {
             RA.Sfx.play('deny'); toast('리바가 부족합니다 · ' + (itPrice - s.coins) + ' 리바 더 필요');
           }
@@ -2477,16 +2515,31 @@ window.RA = window.RA || {};
     opts = opts || {};
     var W = canvas.width, H = canvas.height;
     if (!opts.noClear) ctx.clearRect(0, 0, W, H);
-    var headIt = RA.AVATAR.heads_BY_ID[headId] || RA.AVATAR.heads[0];
-    var outIt = RA.AVATAR.outfits_BY_ID[outfitId] || RA.AVATAR.outfits[0];
-    var faceIt = RA.AVATAR.faces_BY_ID[faceId] || RA.AVATAR.faces[0];
-    var s = opts.scale != null ? opts.scale : (big ? 252 : 98);
-    var cx = opts.cx != null ? opts.cx : W / 2, feet = opts.feet != null ? opts.feet : (big ? H - 18 : H - 6);
-    var skin = '#f2c69d', hair = '#1d222d';
+    var fallbackAv = opts.av || avatarCfg();
+    var headIt = (headId && RA.AVATAR.heads_BY_ID[headId]) || fallbackAv.head || RA.AVATAR.heads[0];
+    var outIt = (outfitId && RA.AVATAR.outfits_BY_ID[outfitId]) || fallbackAv.outfit || RA.AVATAR.outfits[0];
+    var faceIt = (faceId && RA.AVATAR.faces_BY_ID[faceId]) || fallbackAv.face || RA.AVATAR.faces[0];
+    var backIt = fallbackAv.back || RA.AVATAR.backs[0];
+    var auraIt = fallbackAv.aura || RA.AVATAR.auras[0];
+    var s = opts.scale != null ? opts.scale : (big ? 236 : 96);
+    var cx = opts.cx != null ? opts.cx : W / 2, feet = opts.feet != null ? opts.feet : (big ? H - 16 : H - 5);
+    var skin = outIt.skin || '#f2c69d', hair = '#1d222d';
     function X(m) { return cx + m * s; }
     function Y(m) { return feet - m * s; }
+    // ===== AURA GROUND RING =====
+    if (auraIt && auraIt.id !== 'none') {
+      var ac = auraIt.color || '#00e5ff', ag = auraIt.glow || ac;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      var gr = ctx.createRadialGradient(cx, feet - 0.04 * s, 0.05 * s, cx, feet - 0.04 * s, 0.72 * s);
+      gr.addColorStop(0, hexA(ac, 0.34)); gr.addColorStop(0.62, hexA(ac, 0.22)); gr.addColorStop(1, hexA(ac, 0));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(cx, feet - 0.04 * s, 0.72 * s, 0.20 * s, 0, 0, 6.3); ctx.fill();
+      ctx.strokeStyle = ac; ctx.lineWidth = Math.max(2, s * 0.018); ctx.shadowColor = ag; ctx.shadowBlur = big ? 18 : 8;
+      ctx.beginPath(); ctx.ellipse(cx, feet - 0.04 * s, 0.58 * s, 0.15 * s, 0, 0, 6.3); ctx.stroke();
+      ctx.restore();
+    }
     // soft ground shadow ellipse
-    var shR = 0.60 * s;
+    var shR = 0.58 * s;
     var sg = ctx.createRadialGradient(cx, feet + 3, 0, cx, feet + 3, shR);
     sg.addColorStop(0, 'rgba(0,0,0,.46)'); sg.addColorStop(0.55, 'rgba(0,0,0,.24)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.save(); ctx.translate(cx, feet + 3); ctx.scale(1, 0.24); ctx.translate(-cx, -(feet + 3));
@@ -2499,7 +2552,7 @@ window.RA = window.RA || {};
     function block(x0, y0, w, h, color, opt) {
       opt = opt || {};
       var px = X(x0), py = Y(y0 + h), pw = w * s, ph = h * s;
-      var r = Math.min(pw, ph) * (opt.r == null ? 0.16 : opt.r);
+      var r = Math.min(pw, ph) * (opt.r == null ? 0.14 : opt.r);
       if (opt.glow) { ctx.save(); ctx.shadowColor = opt.glow; ctx.shadowBlur = big ? 18 : 8; }
       ctx.fillStyle = color; rrPath(px, py, pw, ph, r); ctx.fill();
       if (opt.glow) ctx.restore();
@@ -2511,111 +2564,248 @@ window.RA = window.RA || {};
       ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(px, py, pw, Math.max(1, ph * 0.07));
       ctx.restore();
     }
-    function eyes(dark, glow, narrow) {
-      var rx = 0.036 * s, ry = (narrow ? 0.048 : 0.062) * s;
-      [-0.09, 0.09].forEach(function (ex) {
-        ctx.save();
-        if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = big ? 14 : 7; }
-        ctx.fillStyle = dark;
-        ctx.beginPath(); ctx.ellipse(X(ex), Y(1.70), rx, ry, 0, 0, 6.3); ctx.fill();
-        ctx.restore();
-      });
+    function hexA(hex, a) {
+      try {
+        var h = String(hex || '#00e5ff').replace('#', ''); if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        return 'rgba(' + (parseInt(h.slice(0, 2), 16) || 0) + ',' + (parseInt(h.slice(2, 4), 16) || 0) + ',' + (parseInt(h.slice(4, 6), 16) || 0) + ',' + a + ')';
+      } catch (e) { return 'rgba(0,229,255,' + a + ')'; }
     }
-    // ===== LEGS (chunky straight block limbs) =====
-    block(-0.285, 0.13, 0.245, 0.57, outIt.pants);
-    block(0.04, 0.13, 0.245, 0.57, outIt.pants);
-    block(-0.30, 0.0, 0.27, 0.15, outIt.shoe);
-    block(0.03, 0.0, 0.27, 0.15, outIt.shoe);
-    // ===== TORSO (classic rectangular R6 torso) =====
-    block(-0.27, 0.71, 0.54, 0.69, outIt.body);
-    block(-0.28, 1.32, 0.56, 0.085, outIt.trim);
-    block(-0.028, 0.79, 0.056, 0.55, outIt.trim);
-    block(-0.105, 1.15, 0.21, 0.115, outIt.trim);
-    block(-0.065, 1.175, 0.13, 0.065, outIt.dark, { r: 0.2 });
-    block(-0.275, 0.72, 0.55, 0.055, outIt.dark);
-    // ===== ARMS (chunky straight blocks at the sides) =====
-    block(-0.47, 0.80, 0.20, 0.60, outIt.sleeve);
-    block(-0.47, 0.77, 0.20, 0.075, outIt.trim);
-    block(-0.465, 0.63, 0.19, 0.16, skin, { r: 0.2 });
-    block(0.27, 0.80, 0.20, 0.60, outIt.sleeve);
-    block(0.27, 0.77, 0.20, 0.075, outIt.trim);
-    block(0.275, 0.63, 0.19, 0.16, skin, { r: 0.2 });
-    // ===== HEAD (iconic wide blocky head) =====
-    block(-0.23, 1.49, 0.46, 0.42, skin, { r: 0.2 });
-    block(-0.235, 1.815, 0.47, 0.10, hair, { r: 0.24 });
-    block(-0.235, 1.70, 0.038, 0.125, hair, { r: 0.3 });
-    block(0.197, 1.70, 0.038, 0.125, hair, { r: 0.3 });
-    block(-0.085, 1.80, 0.17, 0.045, hair, { r: 0.3 });
+
+    // ===== BACK GEAR (behind the body) =====
+    if (backIt && backIt.id !== 'none') {
+      var bc = backIt.color || '#3b4a63', bt = backIt.trim || '#00e5ff', bg = backIt.glow || bc;
+      if (backIt.id === 'backpack') {
+        block(-0.40, 0.86, 0.14, 0.54, shadeHex(bc, 0.82), { r: 0.26 });
+        block(0.26, 0.86, 0.14, 0.54, shadeHex(bc, 0.82), { r: 0.26 });
+        block(-0.10, 1.37, 0.20, 0.10, shadeHex(bc, 0.7), { r: 0.35 });
+        block(-0.40, 1.16, 0.14, 0.05, bt, { plain: true, r: 0.4 });
+        block(0.26, 1.16, 0.14, 0.05, bt, { plain: true, r: 0.4 });
+      } else if (backIt.id === 'cape') {
+        ctx.save();
+        ctx.fillStyle = bc; ctx.beginPath();
+        ctx.moveTo(X(-0.33), Y(1.40)); ctx.lineTo(X(0.33), Y(1.40)); ctx.lineTo(X(0.47), Y(0.26)); ctx.lineTo(X(-0.47), Y(0.26)); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = bt; ctx.fillRect(X(-0.47), Y(0.32), 0.94 * s, 0.07 * s);
+        ctx.restore();
+      } else if (backIt.id === 'wings') {
+        ctx.save();
+        ctx.shadowColor = bg; ctx.shadowBlur = big ? 18 : 8;
+        [-1, 1].forEach(function (sg2) {
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.moveTo(X(sg2 * 0.26), Y(1.38)); ctx.lineTo(X(sg2 * 0.86), Y(1.62)); ctx.lineTo(X(sg2 * 0.98), Y(1.30)); ctx.lineTo(X(sg2 * 0.72), Y(1.02)); ctx.lineTo(X(sg2 * 0.34), Y(0.96)); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = bc;
+          ctx.beginPath();
+          ctx.moveTo(X(sg2 * 0.30), Y(1.32)); ctx.lineTo(X(sg2 * 0.74), Y(1.46)); ctx.lineTo(X(sg2 * 0.80), Y(1.22)); ctx.lineTo(X(sg2 * 0.52), Y(1.06)); ctx.closePath(); ctx.fill();
+        });
+        ctx.restore();
+      } else if (backIt.id === 'jetpack') {
+        [-1, 1].forEach(function (sg3) {
+          block(sg3 > 0 ? 0.30 : -0.46, 0.84, 0.16, 0.54, bc, { r: 0.3 });
+          block(sg3 > 0 ? 0.30 : -0.46, 1.30, 0.16, 0.07, bt, { r: 0.3 });
+          ctx.save(); ctx.shadowColor = bg; ctx.shadowBlur = big ? 14 : 6; ctx.fillStyle = bg;
+          ctx.beginPath(); ctx.moveTo(X(sg3 > 0 ? 0.31 : -0.45), Y(0.84)); ctx.lineTo(X(sg3 > 0 ? 0.45 : -0.31), Y(0.84)); ctx.lineTo(X(sg3 > 0 ? 0.38 : -0.38), Y(0.62)); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        });
+      } else if (backIt.id === 'katana') {
+        ctx.save();
+        ctx.translate(X(0), Y(1.12)); ctx.rotate(-0.5);
+        ctx.fillStyle = bc; rrPath(-0.035 * s, -0.52 * s, 0.07 * s, 1.04 * s, 0.03 * s); ctx.fill();
+        ctx.fillStyle = bt; rrPath(-0.055 * s, -0.62 * s, 0.11 * s, 0.12 * s, 0.02 * s); ctx.fill();
+        ctx.fillStyle = bg; rrPath(-0.03 * s, -0.76 * s, 0.06 * s, 0.16 * s, 0.02 * s); ctx.fill();
+        ctx.restore();
+      } else if (backIt.id === 'shield') {
+        ctx.save();
+        ctx.fillStyle = bc; ctx.beginPath(); ctx.arc(X(0), Y(1.08), 0.42 * s, 0, 6.3); ctx.fill();
+        ctx.fillStyle = bt; ctx.beginPath(); ctx.arc(X(0), Y(1.08), 0.27 * s, 0, 6.3); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X(0), Y(1.08), 0.10 * s, 0, 6.3); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // ===== LEGS (thick blocky rectangular legs) =====
+    block(-0.29, 0.04, 0.26, 0.68, outIt.pants);
+    block(0.03, 0.04, 0.26, 0.68, outIt.pants);
+    block(-0.29, 0.585, 0.26, 0.035, shadeHex(outIt.pants, 1.14), { plain: true, r: 0.05 });
+    block(0.03, 0.585, 0.26, 0.035, shadeHex(outIt.pants, 1.14), { plain: true, r: 0.05 });
+    block(-0.30, 0.0, 0.28, 0.16, outIt.shoe);
+    block(0.02, 0.0, 0.28, 0.16, outIt.shoe);
+    block(-0.30, 0.13, 0.28, 0.035, shadeHex(outIt.shoe, 1.25), { plain: true, r: 0.3 });
+    block(0.02, 0.13, 0.28, 0.035, shadeHex(outIt.shoe, 1.25), { plain: true, r: 0.3 });
+
+    // ===== TORSO (chunky flat 2:2:1 block: 0.56 w × 0.68 h) =====
+    block(-0.28, 0.72, 0.56, 0.68, outIt.body);
+    block(-0.29, 1.36, 0.58, 0.075, outIt.trim);
+    block(-0.024, 0.78, 0.048, 0.56, outIt.trim);
+    block(-0.10, 1.17, 0.20, 0.115, outIt.trim);
+    block(-0.06, 1.195, 0.12, 0.065, '#ffd34d', { plain: true, r: 0.25 });
+    block(-0.285, 0.725, 0.57, 0.055, outIt.dark);
+    block(-0.285, 1.06, 0.012, 0.55, shadeHex(outIt.body, 0.84), { plain: true, r: 0.1 });
+    block(0.273, 1.06, 0.012, 0.55, shadeHex(outIt.body, 0.84), { plain: true, r: 0.1 });
+
+    // ===== ARMS (thick blocky rectangular arms, shoulder caps + cuffs) =====
+    block(-0.50, 0.73, 0.21, 0.67, outIt.sleeve);
+    block(-0.505, 0.74, 0.22, 0.075, outIt.trim);
+    block(-0.495, 0.58, 0.20, 0.17, skin);
+    block(0.29, 0.73, 0.21, 0.67, outIt.sleeve);
+    block(0.285, 0.74, 0.22, 0.075, outIt.trim);
+    block(0.295, 0.58, 0.20, 0.17, skin);
+    block(-0.505, 1.36, 0.22, 0.07, outIt.trim);
+    block(0.285, 1.36, 0.22, 0.07, outIt.trim);
+
+    // ===== HEAD (smooth beveled-drum / cylinder with classic friendly face) =====
+    var hy0 = 1.42, hh = 0.50;
+    block(-0.26, hy0, 0.52, hh, shadeHex(skin, 0.86), { r: 0.5 });           // back rim (bevel shade)
+    block(-0.255, hy0 + 0.015, 0.51, hh - 0.03, skin, { r: 0.46 });          // drum face
+    block(-0.20, hy0 + hh - 0.035, 0.40, 0.035, shadeHex(skin, 1.16), { plain: true, r: 0.5 });  // top bevel light
+    block(-0.20, hy0 + 0.005, 0.40, 0.03, shadeHex(skin, 0.8), { plain: true, r: 0.5 });         // bottom bevel shade
+    if (headIt.id === 'none') {
+      // subtle side hair blocks (keeps the iconic bald drum head readable)
+      block(-0.255, 1.82, 0.05, 0.13, hair, { r: 0.4 });
+      block(0.205, 1.82, 0.05, 0.13, hair, { r: 0.4 });
+      block(-0.17, 1.875, 0.34, 0.055, hair, { r: 0.5 });
+    }
     // ===== FACE =====
-    var coverEyes = (faceIt.id === 'shades' || faceIt.id === 'visor' || headIt.id === 'goggles');
-    if (!coverEyes) {
-      if (faceIt.id === 'neon') eyes(faceIt.eyes, faceIt.glow, false);
-      else eyes(faceIt.eyes, null, faceIt.id === 'serious');
+    var fid = faceIt.id || 'classic';
+    var coverEyes = (fid === 'shades' || fid === 'visor' || fid === 'cyber' || fid === 'star' || headIt.id === 'goggles');
+    function eye(ex, ey, rx, ry, c, glow) {
       ctx.save();
-      ctx.strokeStyle = faceIt.eyes; ctx.lineWidth = Math.max(1.5, s * 0.014); ctx.lineCap = 'round';
-      if (faceIt.id === 'smile') { ctx.beginPath(); ctx.arc(X(0), Y(1.665), 0.075 * s, 0.14 * Math.PI, 0.86 * Math.PI); ctx.stroke(); }
-      else if (faceIt.id === 'serious') { ctx.beginPath(); ctx.moveTo(X(-0.06), Y(1.60)); ctx.lineTo(X(0.06), Y(1.60)); ctx.stroke(); }
-      else if (faceIt.id === 'classic') { ctx.beginPath(); ctx.arc(X(0), Y(1.66), 0.055 * s, 0.16 * Math.PI, 0.84 * Math.PI); ctx.stroke(); }
+      if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = big ? 14 : 7; }
+      ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(X(ex), Y(ey), rx * s, ry * s, 0, 0, 6.3); ctx.fill();
       ctx.restore();
     }
-    if (faceIt.id === 'shades') {
-      block(-0.20, 1.635, 0.40, 0.115, faceIt.eyes, { r: 0.3 });
-      block(-0.185, 1.71, 0.13, 0.022, 'rgba(255,255,255,.34)', { plain: true, r: 0.4 });
-      block(-0.20, 1.67, 0.02, 0.035, '#2a3140', { plain: true, r: 0.3 });
-      block(0.18, 1.67, 0.02, 0.035, '#2a3140', { plain: true, r: 0.3 });
-    } else if (faceIt.id === 'visor') {
-      block(-0.205, 1.63, 0.41, 0.125, '#0b1d25', { r: 0.32 });
-      block(-0.18, 1.665, 0.36, 0.055, faceIt.eyes, { glow: faceIt.glow, plain: true, r: 0.45 });
-      block(-0.15, 1.688, 0.30, 0.012, 'rgba(255,255,255,.65)', { plain: true, r: 0.5 });
+    function glint(ex, ey) {
+      ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.beginPath(); ctx.ellipse(X(ex - 0.018), Y(ey + 0.024), 0.014 * s, 0.017 * s, 0, 0, 6.3); ctx.fill();
+    }
+    function smile(bw, curve) {
+      ctx.save(); ctx.strokeStyle = faceIt.eyes || '#1b202b'; ctx.lineWidth = Math.max(2, s * 0.024); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(X(0), Y(1.63), bw * s, curve ? 0.12 * Math.PI : 0.18 * Math.PI, curve ? 0.88 * Math.PI : 0.82 * Math.PI); ctx.stroke();
+      ctx.restore();
+    }
+    if (!coverEyes) {
+      if (fid === 'neon') { eye(-0.115, 1.74, 0.042, 0.058, faceIt.eyes, faceIt.glow); eye(0.115, 1.74, 0.042, 0.058, faceIt.eyes, faceIt.glow); glint(-0.115, 1.74); glint(0.115, 1.74); smile(0.085, false); }
+      else if (fid === 'mask') { eye(-0.115, 1.74, 0.040, 0.052, faceIt.eyes, null); eye(0.115, 1.74, 0.040, 0.052, faceIt.eyes, null); }
+      else if (fid === 'smile') { eye(-0.115, 1.74, 0.042, 0.056, faceIt.eyes, null); eye(0.115, 1.74, 0.042, 0.056, faceIt.eyes, null); glint(-0.115, 1.74); glint(0.115, 1.74); smile(0.115, true); }
+      else if (fid === 'serious') {
+        eye(-0.115, 1.735, 0.040, 0.040, faceIt.eyes, null); eye(0.115, 1.735, 0.040, 0.040, faceIt.eyes, null);
+        ctx.save(); ctx.strokeStyle = faceIt.eyes; ctx.lineWidth = Math.max(2, s * 0.022); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(X(-0.17), Y(1.815)); ctx.lineTo(X(-0.065), Y(1.78)); ctx.moveTo(X(0.17), Y(1.815)); ctx.lineTo(X(0.065), Y(1.78)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(X(-0.07), Y(1.60)); ctx.lineTo(X(0.07), Y(1.60)); ctx.stroke(); ctx.restore();
+      } else {
+        // classic: bright crisp round black eyes + friendly smile
+        eye(-0.115, 1.74, 0.043, 0.057, faceIt.eyes, null); eye(0.115, 1.74, 0.043, 0.057, faceIt.eyes, null);
+        glint(-0.115, 1.74); glint(0.115, 1.74); smile(0.10, false);
+      }
+    }
+    if (fid === 'shades') {
+      block(-0.205, 1.685, 0.41, 0.115, faceIt.eyes, { r: 0.32 });
+      block(-0.185, 1.75, 0.13, 0.022, 'rgba(255,255,255,.34)', { plain: true, r: 0.4 });
+      block(-0.245, 1.72, 0.03, 0.03, '#2a3140', { plain: true, r: 0.3 });
+      block(0.215, 1.72, 0.03, 0.03, '#2a3140', { plain: true, r: 0.3 });
+    } else if (fid === 'visor') {
+      block(-0.215, 1.67, 0.43, 0.13, '#0b1d25', { r: 0.32 });
+      block(-0.185, 1.705, 0.37, 0.06, faceIt.eyes, { glow: faceIt.glow, plain: true, r: 0.45 });
+      block(-0.15, 1.73, 0.30, 0.012, 'rgba(255,255,255,.65)', { plain: true, r: 0.5 });
+      block(-0.255, 1.70, 0.03, 0.035, '#0b1d25', { plain: true, r: 0.3 });
+      block(0.225, 1.70, 0.03, 0.035, '#0b1d25', { plain: true, r: 0.3 });
+    } else if (fid === 'cyber') {
+      block(-0.23, 1.66, 0.46, 0.16, faceIt.frame || '#1e2530', { r: 0.28 });
+      [-0.105, 0.105].forEach(function (gx) {
+        block(gx - 0.075, 1.685, 0.15, 0.10, '#0b1d25', { r: 0.34 });
+        block(gx - 0.055, 1.71, 0.11, 0.055, faceIt.eyes, { glow: faceIt.glow, plain: true, r: 0.45 });
+        block(gx - 0.04, 1.735, 0.035, 0.016, '#ffffff', { plain: true, r: 0.5 });
+      });
+      block(-0.02, 1.71, 0.04, 0.04, faceIt.frame || '#1e2530', { plain: true, r: 0.3 });
+      block(0.20, 1.70, 0.035, 0.13, faceIt.eyes, { glow: faceIt.glow, plain: true, r: 0.4 });
+    } else if (fid === 'star') {
+      [-0.115, 0.115].forEach(function (gx) {
+        ctx.save(); ctx.shadowColor = faceIt.glow; ctx.shadowBlur = big ? 12 : 6; ctx.fillStyle = faceIt.eyes;
+        ctx.beginPath();
+        for (var i = 0; i < 10; i++) {
+          var ang = -Math.PI / 2 + i * Math.PI / 5, rad = (i % 2 ? 0.032 : 0.072) * s;
+          var px2 = X(gx) + Math.cos(ang) * rad, py2 = Y(1.74) + Math.sin(ang) * rad;
+          if (i === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+        }
+        ctx.closePath(); ctx.fill(); ctx.restore();
+      });
+      block(-0.04, 1.728, 0.08, 0.024, faceIt.eyes, { plain: true, r: 0.4 });
+    } else if (fid === 'mask') {
+      block(-0.21, 1.44, 0.42, 0.22, faceIt.color || '#2b3444', { r: 0.2 });
+      block(-0.15, 1.525, 0.30, 0.035, faceIt.glow || '#00e5ff', { glow: faceIt.glow, plain: true, r: 0.5 });
+      block(-0.16, 1.47, 0.10, 0.065, faceIt.glow || '#00e5ff', { glow: faceIt.glow, plain: true, r: 0.4 });
+      block(0.06, 1.47, 0.10, 0.065, faceIt.glow || '#00e5ff', { glow: faceIt.glow, plain: true, r: 0.4 });
+      block(-0.245, 1.50, 0.035, 0.05, faceIt.color || '#2b3444', { plain: true, r: 0.3 });
+      block(0.21, 1.50, 0.035, 0.05, faceIt.color || '#2b3444', { plain: true, r: 0.3 });
     }
     // ===== HEAD GEAR =====
-    if (headIt.id === 'cap') {
-      block(-0.25, 1.80, 0.50, 0.155, headIt.color, { r: 0.42 });
-      block(-0.275, 1.765, 0.55, 0.055, shadeHex(headIt.color, 0.72), { r: 0.4 });
-      ctx.fillStyle = shadeHex(headIt.color, 1.18); ctx.beginPath(); ctx.arc(X(0), Y(1.955), 0.022 * s, 0, 6.3); ctx.fill();
-      block(-0.02, 1.90, 0.06, 0.04, shadeHex(headIt.color, 1.2), { plain: true, r: 0.5 });
-    } else if (headIt.id === 'beanie') {
-      block(-0.245, 1.76, 0.49, 0.225, headIt.color, { r: 0.36 });
-      block(-0.25, 1.755, 0.50, 0.075, shadeHex(headIt.color, 0.74), { r: 0.35 });
-      ctx.fillStyle = shadeHex(headIt.color, 1.22); ctx.beginPath(); ctx.arc(X(0), Y(2.0), 0.05 * s, 0, 6.3); ctx.fill();
-    } else if (headIt.id === 'headset') {
+    var hid = headIt.id;
+    if (hid === 'cap') {
+      block(-0.265, 1.83, 0.53, 0.16, headIt.color, { r: 0.46 });
+      block(-0.30, 1.80, 0.56, 0.055, shadeHex(headIt.color, 0.72), { r: 0.4 });
+      block(-0.02, 1.965, 0.06, 0.04, shadeHex(headIt.color, 1.2), { plain: true, r: 0.5 });
+    } else if (hid === 'beanie') {
+      block(-0.265, 1.79, 0.53, 0.23, headIt.color, { r: 0.4 });
+      block(-0.27, 1.785, 0.54, 0.08, shadeHex(headIt.color, 0.74), { r: 0.35 });
+      ctx.fillStyle = shadeHex(headIt.color, 1.22); ctx.beginPath(); ctx.arc(X(0), Y(2.045), 0.052 * s, 0, 6.3); ctx.fill();
+    } else if (hid === 'headset') {
       ctx.save();
       ctx.strokeStyle = headIt.color; ctx.lineWidth = Math.max(3, s * 0.04); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(X(0), Y(1.70), 0.255 * s, Math.PI, 2 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(X(0), Y(1.70), 0.265 * s, Math.PI, 2 * Math.PI); ctx.stroke();
       ctx.restore();
-      block(-0.305, 1.61, 0.085, 0.17, headIt.color, { r: 0.32 });
-      block(0.22, 1.61, 0.085, 0.17, headIt.color, { r: 0.32 });
-      block(-0.295, 1.665, 0.04, 0.06, headIt.glow, { glow: headIt.glow, plain: true, r: 0.4 });
-      block(0.255, 1.665, 0.04, 0.06, headIt.glow, { glow: headIt.glow, plain: true, r: 0.4 });
-      ctx.save();
-      ctx.strokeStyle = headIt.color; ctx.lineWidth = Math.max(2, s * 0.022); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(X(0.235), Y(1.64)); ctx.quadraticCurveTo(X(0.20), Y(1.55), X(0.075), Y(1.575)); ctx.stroke();
-      ctx.fillStyle = headIt.glow; ctx.beginPath(); ctx.arc(X(0.07), Y(1.575), 0.024 * s, 0, 6.3); ctx.fill();
-      ctx.restore();
-    } else if (headIt.id === 'goggles') {
-      block(-0.245, 1.755, 0.49, 0.055, '#222833', { r: 0.4 });
-      [-0.095, 0.095].forEach(function (gx) {
-        ctx.save();
-        ctx.shadowColor = headIt.glass; ctx.shadowBlur = big ? 10 : 4;
-        ctx.fillStyle = 'rgba(255, 211, 90, .46)';
-        ctx.beginPath(); ctx.arc(X(gx), Y(1.71), 0.088 * s, 0, 6.3); ctx.fill();
-        ctx.restore();
-        ctx.strokeStyle = headIt.color; ctx.lineWidth = Math.max(2, s * 0.024);
-        ctx.beginPath(); ctx.arc(X(gx), Y(1.71), 0.088 * s, 0, 6.3); ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(X(gx - 0.028), Y(1.742), 0.022 * s, 0, 6.3); ctx.fill();
+      block(-0.32, 1.615, 0.085, 0.17, headIt.color, { r: 0.32 });
+      block(0.235, 1.615, 0.085, 0.17, headIt.color, { r: 0.32 });
+      block(-0.31, 1.67, 0.04, 0.06, headIt.glow, { glow: headIt.glow, plain: true, r: 0.4 });
+      block(0.27, 1.67, 0.04, 0.06, headIt.glow, { glow: headIt.glow, plain: true, r: 0.4 });
+    } else if (hid === 'goggles') {
+      block(-0.265, 1.865, 0.53, 0.055, '#222833', { r: 0.4 });
+      [-0.105, 0.105].forEach(function (gx) {
+        ctx.save(); ctx.shadowColor = headIt.glass; ctx.shadowBlur = big ? 10 : 4;
+        ctx.fillStyle = 'rgba(255, 211, 90, .5)'; ctx.beginPath(); ctx.arc(X(gx), Y(1.76), 0.088 * s, 0, 6.3); ctx.fill(); ctx.restore();
+        ctx.strokeStyle = headIt.color; ctx.lineWidth = Math.max(2, s * 0.024); ctx.beginPath(); ctx.arc(X(gx), Y(1.76), 0.088 * s, 0, 6.3); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.arc(X(gx - 0.028), Y(1.79), 0.022 * s, 0, 6.3); ctx.fill();
       });
-      ctx.strokeStyle = headIt.color; ctx.lineWidth = Math.max(2, s * 0.02);
-      ctx.beginPath(); ctx.moveTo(X(-0.012), Y(1.72)); ctx.lineTo(X(0.012), Y(1.72)); ctx.stroke();
-    } else if (headIt.id === 'crown') {
+      block(-0.018, 1.752, 0.036, 0.018, headIt.color, { plain: true, r: 0.4 });
+    } else if (hid === 'crown') {
       ctx.fillStyle = headIt.color;
       ctx.beginPath();
-      ctx.moveTo(X(-0.20), Y(1.87)); ctx.lineTo(X(-0.21), Y(2.01)); ctx.lineTo(X(-0.13), Y(1.94)); ctx.lineTo(X(-0.06), Y(2.04));
-      ctx.lineTo(X(0), Y(1.95)); ctx.lineTo(X(0.06), Y(2.04)); ctx.lineTo(X(0.13), Y(1.94)); ctx.lineTo(X(0.21), Y(2.01)); ctx.lineTo(X(0.20), Y(1.87));
+      ctx.moveTo(X(-0.21), Y(1.90)); ctx.lineTo(X(-0.22), Y(2.05)); ctx.lineTo(X(-0.13), Y(1.98)); ctx.lineTo(X(-0.06), Y(2.09));
+      ctx.lineTo(X(0), Y(1.99)); ctx.lineTo(X(0.06), Y(2.09)); ctx.lineTo(X(0.13), Y(1.98)); ctx.lineTo(X(0.22), Y(2.05)); ctx.lineTo(X(0.21), Y(1.90));
       ctx.closePath(); ctx.fill();
-      block(-0.21, 1.845, 0.42, 0.06, shadeHex(headIt.color, 0.8), { r: 0.35 });
-      [-0.11, 0, 0.11].forEach(function (gx) {
-        ctx.fillStyle = gx === 0 ? headIt.gem : '#fff6c8';
-        ctx.beginPath(); ctx.arc(X(gx), Y(1.875), 0.022 * s, 0, 6.3); ctx.fill();
+      block(-0.215, 1.885, 0.43, 0.06, shadeHex(headIt.color, 0.8), { r: 0.35 });
+      [-0.11, 0, 0.11].forEach(function (gx) { ctx.fillStyle = gx === 0 ? headIt.gem : '#fff6c8'; ctx.beginPath(); ctx.arc(X(gx), Y(1.915), 0.022 * s, 0, 6.3); ctx.fill(); });
+    } else if (hid === 'helmet') {
+      block(-0.29, 1.85, 0.58, 0.16, headIt.color, { r: 0.44 });
+      block(-0.30, 1.80, 0.60, 0.07, shadeHex(headIt.color, 0.74), { r: 0.35 });
+      block(-0.28, 1.72, 0.07, 0.16, headIt.color, { r: 0.3 });
+      block(0.21, 1.72, 0.07, 0.16, headIt.color, { r: 0.3 });
+      block(-0.15, 1.835, 0.30, 0.035, headIt.glow, { glow: headIt.glow, plain: true, r: 0.5 });
+      block(-0.05, 2.01, 0.10, 0.055, headIt.glow, { glow: headIt.glow, plain: true, r: 0.4 });
+    } else if (hid === 'headband') {
+      block(-0.265, 1.80, 0.53, 0.085, headIt.color, { r: 0.25 });
+      block(-0.14, 1.818, 0.28, 0.05, shadeHex(headIt.color, 1.35), { plain: true, r: 0.4 });
+      ctx.save(); ctx.fillStyle = headIt.color;
+      ctx.beginPath(); ctx.moveTo(X(0.22), Y(1.83)); ctx.lineTo(X(0.42), Y(1.78)); ctx.lineTo(X(0.36), Y(1.70)); ctx.lineTo(X(0.24), Y(1.78)); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(X(0.20), Y(1.83)); ctx.lineTo(X(0.44), Y(1.71)); ctx.lineTo(X(0.43), Y(1.61)); ctx.lineTo(X(0.20), Y(1.78)); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    } else if (hid === 'bunny') {
+      [-1, 1].forEach(function (sg4) {
+        block(sg4 > 0 ? 0.055 : -0.20, 1.90, 0.145, 0.42, headIt.color, { r: 0.5 });
+        block(sg4 > 0 ? 0.095 : -0.16, 1.94, 0.065, 0.32, headIt.inner, { r: 0.5 });
+      });
+    } else if (hid === 'cat') {
+      [-1, 1].forEach(function (sg5) {
+        ctx.fillStyle = headIt.color; ctx.beginPath();
+        ctx.moveTo(X(sg5 * 0.10), Y(1.90)); ctx.lineTo(X(sg5 * 0.30), Y(1.93)); ctx.lineTo(X(sg5 * 0.24), Y(2.13)); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = headIt.inner; ctx.beginPath();
+        ctx.moveTo(X(sg5 * 0.15), Y(1.94)); ctx.lineTo(X(sg5 * 0.26), Y(1.955)); ctx.lineTo(X(sg5 * 0.22), Y(2.07)); ctx.closePath(); ctx.fill();
+      });
+    } else if (hid === 'halo') {
+      ctx.save(); ctx.strokeStyle = headIt.color; ctx.lineWidth = Math.max(3, s * 0.035); ctx.shadowColor = headIt.glow; ctx.shadowBlur = big ? 16 : 8;
+      ctx.beginPath(); ctx.ellipse(X(0), Y(2.12), 0.24 * s, 0.075 * s, 0, 0, 6.3); ctx.stroke(); ctx.restore();
+    } else if (hid === 'horns') {
+      [-1, 1].forEach(function (sg6) {
+        ctx.fillStyle = headIt.color; ctx.beginPath();
+        ctx.moveTo(X(sg6 * 0.13), Y(1.91)); ctx.lineTo(X(sg6 * 0.35), Y(1.99)); ctx.lineTo(X(sg6 * 0.27), Y(2.17)); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = headIt.glow; ctx.beginPath(); ctx.arc(X(sg6 * 0.27), Y(2.15), 0.035 * s, 0, 6.3); ctx.fill();
       });
     }
     if (opts.weapon) drawHeldWeapon(ctx, X, Y, s, opts.weapon, opts.skinId);
@@ -2732,11 +2922,12 @@ window.RA = window.RA || {};
     var W = cv.width, H = cv.height;
     drawShowcaseBackdrop(ctx, W, H);
     var head = Core.avatar('head'), outfit = Core.avatar('outfit'), face = Core.avatar('face');
+    var avCfg = avatarCfg();
     var wid = (G.save.loadout && G.save.loadout.primary && RA.WEAPONS[G.save.loadout.primary]) ? G.save.loadout.primary : (G.save.last_weapon && RA.WEAPONS[G.save.last_weapon] ? G.save.last_weapon : 'ar');
     if (!Core.isWeaponUnlocked(wid)) wid = 'ar';
     var w = RA.WEAPONS[wid];
     var sk = RA.SKIN_BY_ID[G.save['skin_' + wid]] || RA.SKINS[0];
-    drawAvatarPreview(cv, head.id, outfit.id, face.id, true, { noClear: true, cx: W * 0.34, feet: H - 22, scale: 118, weapon: wid, skinId: sk.id });
+    drawAvatarPreview(cv, head.id, outfit.id, face.id, true, { noClear: true, cx: W * 0.34, feet: H - 22, scale: 110, weapon: wid, skinId: sk.id, av: avCfg });
     var chip = $('showcaseChip'), info = $('showcaseInfo');
     if (chip) chip.textContent = 'MY OPERATOR · ' + outfit.name;
     if (info) {
@@ -3311,6 +3502,7 @@ window.RA = window.RA || {};
   var loopErrCount = 0, loopErrWarned = false;
   function loop(ts) {
     requestAnimationFrame(loop);
+    if (G.screen === 'hub') { if (RA.Hub && RA.Hub.frame) { try { RA.Hub.frame(ts); } catch (eH) {} } return; }
     if (G.screen !== 'game') return;
     if (!lastTs) { lastTs = ts; return; }
     var dt = Math.min(0.05, (ts - lastTs) / 1000);
@@ -3351,9 +3543,49 @@ window.RA = window.RA || {};
   /* ============================================================
      BINDINGS & BOOT
      ============================================================ */
+  /* ============================================================
+     v7.0 — LANDSCAPE-ONLY EXPERIENCE (rotate overlay + safe orientation lock)
+     ============================================================ */
+  var orientationLockTried = false;
+  function isTouchDevice() { return (navigator.maxTouchPoints > 0) || ('ontouchstart' in window); }
+  Core.updateRotateLock = function () {
+    var touch = isTouchDevice();
+    var portrait = window.innerHeight > window.innerWidth;
+    var on = !!(portrait && touch && window.innerWidth < 900);
+    if (document.body) document.body.classList.toggle('rotate-lock', on);
+    var ov = document.getElementById('rotateOverlay');
+    if (ov) ov.setAttribute('aria-hidden', on ? 'false' : 'true');
+    if (on && G && G.screen === 'game' && !G.paused && G.state !== 'matchend') { try { togglePause(); } catch (e) {} }
+    return on;
+  };
+  Core.tryLockLandscape = function () {
+    try {
+      if (typeof screen !== 'undefined' && screen.orientation && screen.orientation.lock) {
+        var pr = screen.orientation.lock('landscape');
+        if (pr && pr.catch) pr.catch(function () {});
+      }
+    } catch (e) {}
+  };
+  function bindRotateOverlay() {
+    window.addEventListener('resize', function () { Core.updateRotateLock(); });
+    window.addEventListener('orientationchange', function () { setTimeout(Core.updateRotateLock, 120); setTimeout(Core.updateRotateLock, 420); });
+    document.addEventListener('fullscreenchange', function () { Core.updateRotateLock(); if (document.fullscreenElement) Core.tryLockLandscape(); });
+    function onFirstGesture() { if (!orientationLockTried) { orientationLockTried = true; if (window.innerHeight > window.innerWidth) Core.tryLockLandscape(); } }
+    window.addEventListener('pointerdown', onFirstGesture, true);
+    window.addEventListener('keydown', onFirstGesture, true);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) Core.updateRotateLock(); });
+    Core.updateRotateLock();
+  }
+
   function bindUI() {
     $('btnDeploy').addEventListener('click', function () { RA.Sfx.init(); RA.Sfx.play('ui'); Core.startMatch(); });
     $('deployFixed').addEventListener('click', function () { RA.Sfx.init(); RA.Sfx.play('ui'); Core.startMatch(); });
+    var btnHub = $('btnHub');
+    if (btnHub) btnHub.addEventListener('click', function () {
+      RA.Sfx.init(); RA.Sfx.play('ui');
+      if (RA.Hub && RA.Hub.enter) RA.Hub.enter();
+    });
+    bindRotateOverlay();
     // v4.0 — match-start 4-slot loadout picker bindings
     var mlpSlots = $('mlpSlots'), mlpPool = $('mlpPool');
     if (mlpSlots) mlpSlots.addEventListener('click', function (e) {
@@ -3568,9 +3800,11 @@ window.RA = window.RA || {};
     cdEl = $('matchCountdown'); cdNumEl = $('matchCountdownNum'); cdSubEl = $('matchCountdownSub');
     ksEl = $('killstreak'); ksTxtEl = $('killstreakTxt'); ksSubEl = $('killstreakSub');
     r = new RA.Renderer($('gl'));
+    Core.getRenderer = function () { return r; };
     RA.FPS.init(G, r, $('fx'));
     RA.TD.init(G, $('td'));
     bindUI();
+    if (Core.updateRotateLock) Core.updateRotateLock();
     renderLobby();
     if (RA.Auth && RA.Auth.init) { try { RA.Auth.init(G); } catch (e) {} }
     if (RA.Online && RA.Online.init) { try { RA.Online.init(G); } catch (e2) {} }

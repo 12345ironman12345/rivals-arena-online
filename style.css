@@ -3324,3 +3324,51 @@ body.sheet-open #chatFab { display: none !important; }
   .sheet-back { height: 40px; padding: 0 10px; font-size: 12.5px; }
   .sheet-close { width: 50px; height: 40px; }
 }
+
+/* =====================================================================
+   RIVALS ARENA v15.0 — MODULAR AVATAR STUDIO BAR (combo counter · random · presets · HEX pickers · body sliders)
+   ===================================================================== */
+.av-studio-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; margin: 2px 0 4px; border-radius: 16px; border: 3px solid var(--ink); background: linear-gradient(180deg, #fffbe6, #e9f5ff); box-shadow: 0 4px 0 rgba(27, 43, 69, .22); }
+.av-combo { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 220px; }
+.av-combo b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-weight: 400; font-size: 16px; color: var(--ink); letter-spacing: .2px; line-height: 1.2; }
+.av-combo span { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 10.5px; letter-spacing: .6px; color: var(--blue-d); }
+.av-combo em { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--muted); }
+.av-tools { display: flex; gap: 6px; flex: 0 0 auto; }
+.av-tool-btn { height: 36px; padding: 0 12px; border-radius: 12px; border: 2.5px solid var(--ink); background: #fff; font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-weight: 400; font-size: 13px; color: var(--ink); cursor: pointer; box-shadow: 0 3px 0 rgba(27, 43, 69, .3); white-space: nowrap; }
+.av-tool-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(27, 43, 69, .3); }
+.av-tool-btn.rand { background: linear-gradient(180deg, #ffe066, #ffc93c); }
+.av-presets { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
+.av-pre { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px 3px 8px; border-radius: 12px; border: 2px dashed rgba(27, 43, 69, .35); background: #fff; }
+.av-pre.on { border-style: solid; border-color: var(--ink); background: #eafff1; }
+.av-pre b { font-size: 11.5px; font-weight: 800; color: var(--ink); }
+.av-pre button { height: 26px; padding: 0 7px; border-radius: 8px; border: 2px solid var(--ink); background: #fff; font-family: inherit; font-size: 11px; font-weight: 800; color: var(--ink); cursor: pointer; }
+.av-pre button[disabled] { opacity: .4; cursor: default; }
+.av-colors { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.av-color { display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; border-radius: 10px; border: 2px solid rgba(27, 43, 69, .3); background: #fff; }
+.av-color.on { border-color: var(--ink); background: #fff9d6; }
+.av-color span { font-size: 11px; font-weight: 800; color: var(--ink); }
+.av-color input[type=color] { width: 30px; height: 26px; border: 2px solid var(--ink); border-radius: 7px; padding: 0; background: none; cursor: pointer; }
+.av-cauto { height: 24px; padding: 0 6px; border-radius: 7px; border: 2px solid var(--ink); background: #fff; font-family: inherit; font-size: 10px; font-weight: 800; color: var(--ink); cursor: pointer; }
+.av-cauto[disabled] { opacity: .45; cursor: default; }
+.av-body { display: flex; flex-wrap: wrap; gap: 8px; }
+.av-body-row { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 10px; border: 2px solid rgba(27, 43, 69, .3); background: #fff; }
+.av-body-row span { font-size: 11.5px; font-weight: 800; color: var(--ink); min-width: 54px; }
+.av-body-row input[type=range] { width: 120px; accent-color: #ffc93c; }
+.av-body-row output { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 12px; color: var(--blue-d); min-width: 34px; text-align: right; }
+.av-thumb.glyph { display: flex; align-items: center; justify-content: center; }
+.av-glyph-wrap { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+.av-glyph { font-style: normal; font-size: 38px; line-height: 1; filter: drop-shadow(0 2px 0 rgba(27, 43, 69, .25)); }
+.av-swatch { display: block; width: 52px; height: 52px; border-radius: 50%; border: 3px solid var(--ink); box-shadow: 0 3px 0 rgba(27, 43, 69, .25); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .av-studio-bar { padding: 5px 7px; gap: 5px; border-width: 2px; border-radius: 12px; }
+  .av-combo b { font-size: 12.5px; }
+  .av-combo span, .av-combo em { font-size: 8.5px; }
+  .av-tool-btn { height: 28px; font-size: 11px; padding: 0 8px; border-width: 2px; }
+  .av-pre { padding: 2px 4px 2px 6px; }
+  .av-pre b { font-size: 10px; }
+  .av-pre button { height: 22px; font-size: 10px; }
+  .av-color span { font-size: 10px; }
+  .av-color input[type=color] { width: 26px; height: 22px; }
+  .av-body-row input[type=range] { width: 90px; }
+  .av-glyph { font-size: 28px; }
+}

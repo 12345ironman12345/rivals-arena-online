@@ -1,0 +1,1296 @@
+/* RIVALS ARENA — v10.0 MapDeco (js/mapdeco.js)
+   "탈-밤티" curved-mesh decoration layer for all 24 battle maps + training range.
+   · tiled themed floor overlays, wall pilasters / cornices / corner rotundas, distant themed skylines
+   · torus arches, round-cluster trees (oak / sakura / pine / palm), globe lamps, domes, spires, crystals, banners
+   · collision / nav / hit boxes stay in map.boxes untouched. Boxes tagged dv:1 are hidden from the GL mesh only
+     and redrawn here as curved geometry (the 2D canvas fallback still draws every box).
+   Vertex layout is the same 13-float layout as gl.js: pos3 n3 uv2 rgba4 tile. Static mesh, 1 VBO per map. */
+window.RA = window.RA || {};
+(function (RA) {
+  'use strict';
+  var TP = Math.PI * 2, PI = Math.PI, FLAT = 15;
+
+  function cA(hex, em) { return RA.Geo.colA(hex || '#ffffff', em || 0); }
+  function mv(A, x, y, z, nx, ny, nz, u, v, c, tile) { A.push(x, y, z, nx, ny, nz, u, v, c[0], c[1], c[2], c[3], tile); }
+  function wuv(x, z, k) { return [x * k + 0.37, z * k + 0.37]; }
+  function mixHex(a, b, t) {
+    function p6(h) { h = String(h || '#ffffff').replace('#', ''); if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0]; }
+    function h2(n) { n = Math.round(Math.max(0, Math.min(255, n))); return (n < 16 ? '0' : '') + n.toString(16); }
+    var a2 = p6(a), b2 = p6(b);
+    return '#' + h2(a2[0] + (b2[0] - a2[0]) * t) + h2(a2[1] + (b2[1] - a2[1]) * t) + h2(a2[2] + (b2[2] - a2[2]) * t);
+  }
+  function mkRnd(seed) { var s = ((seed | 0) * 9301 + 49297) % 233280; return function () { s = (s * 9301 + 49297) % 233280; return s / 233280; }; }
+  function clampN(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+  /* ============================================================
+     EMITTERS
+     ============================================================ */
+  function mQuad(A, p0, p1, p2, p3, c, tile, uvs) {
+    var ax = p1[0] - p0[0], ay = p1[1] - p0[1], az = p1[2] - p0[2], bx = p2[0] - p0[0], by = p2[1] - p0[1], bz = p2[2] - p0[2];
+    var nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    var l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l;
+    var P = [p0, p1, p2, p0, p2, p3];
+    var U = uvs || [[0.37, 0.37], [0.47, 0.37], [0.47, 0.47], [0.37, 0.47]];
+    var I = [0, 1, 2, 0, 2, 3];
+    for (var k = 0; k < 6; k++) { var i = I[k], p = P[k], u = U[i]; mv(A, p[0], p[1], p[2], nx, ny, nz, u[0], u[1], c, tile); }
+  }
+  /* flat disc (normal +y / -y) */
+  function mDisc(A, cx, cz, y, r, segs, c, tile, uvK, down) {
+    var ny = down ? -1 : 1;
+    for (var s = 0; s < segs; s++) {
+      var a0 = s / segs * TP, a1 = (s + 1) / segs * TP;
+      var P0 = [cx + r * Math.cos(a0), y, cz + r * Math.sin(a0)], P1 = [cx + r * Math.cos(a1), y, cz + r * Math.sin(a1)], C0 = [cx, y, cz];
+      var seq = down ? [C0, P1, P0, C0, P0, P0] : [C0, P0, P1, C0, P1, P1];
+      for (var k = 0; k < 6; k++) { var p = seq[k]; var u = uvK ? wuv(p[0], p[2], uvK) : [0.37, 0.37]; mv(A, p[0], p[1], p[2], 0, ny, 0, u[0], u[1], c, tile); }
+    }
+  }
+  /* flat ring / ring sector (normal +y) */
+  function mRing(A, cx, cz, y, r0, r1, segs, c, tile, uvK, a0, a1) {
+    a0 = a0 == null ? 0 : a0; a1 = a1 == null ? TP : a1;
+    for (var s = 0; s < segs; s++) {
+      var t0 = a0 + (a1 - a0) * s / segs, t1 = a0 + (a1 - a0) * (s + 1) / segs;
+      var c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
+      var P0 = [cx + r0 * c0, y, cz + r0 * s0], P1 = [cx + r1 * c0, y, cz + r1 * s0], P2 = [cx + r1 * c1, y, cz + r1 * s1], P3 = [cx + r0 * c1, y, cz + r0 * s1];
+      var U = [P0, P3, P2, P1].map(function (p) { return uvK ? wuv(p[0], p[2], uvK) : [0.37, 0.37]; });
+      mQuad(A, P0, P3, P2, P1, c, tile, U);
+    }
+  }
+  /* vertical tapered cylinder / cone (optional caps, optional arc, optional rotation) */
+  function mCyl(A, cx, cz, y0, y1, r0, r1, segs, c, tile, uvK, capTop, capBot, arc0, arc1, rot) {
+    arc0 = arc0 == null ? 0 : arc0; arc1 = arc1 == null ? TP : arc1;
+    rot = rot || 0;
+    var dy = y1 - y0, dr = r1 - r0, nr = dy, ny = -dr;
+    var full = Math.abs((arc1 - arc0) - TP) < 1e-4;
+    var nl = Math.sqrt(nr * nr + ny * ny) || 1; var nX = nr / nl, nY = ny / nl;
+    for (var s = 0; s < segs; s++) {
+      var t0 = rot + arc0 + (arc1 - arc0) * s / segs, t1 = rot + arc0 + (arc1 - arc0) * (s + 1) / segs;
+      var c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
+      var B0 = [cx + r0 * c0, y0, cz + r0 * s0], T0 = [cx + r1 * c0, y1, cz + r1 * s0], T1 = [cx + r1 * c1, y1, cz + r1 * s1], B1 = [cx + r0 * c1, y0, cz + r0 * s1];
+      var nA = [nX * c0, nY, nX * s0], nB = [nX * c1, nY, nX * s1];
+      var rm = (r0 + r1) * 0.5, u0 = (t0 - rot) * rm * uvK, u1 = (t1 - rot) * rm * uvK, v0 = y0 * uvK, v1 = y1 * uvK;
+      mv(A, B0[0], B0[1], B0[2], nA[0], nA[1], nA[2], u0, v0, c, tile);
+      mv(A, T0[0], T0[1], T0[2], nA[0], nA[1], nA[2], u0, v1, c, tile);
+      mv(A, T1[0], T1[1], T1[2], nB[0], nB[1], nB[2], u1, v1, c, tile);
+      mv(A, B0[0], B0[1], B0[2], nA[0], nA[1], nA[2], u0, v0, c, tile);
+      mv(A, T1[0], T1[1], T1[2], nB[0], nB[1], nB[2], u1, v1, c, tile);
+      mv(A, B1[0], B1[1], B1[2], nB[0], nB[1], nB[2], u1, v0, c, tile);
+    }
+    if (full) {
+      if (capTop && r1 > 0.001) mDisc(A, cx, cz, y1, r1, segs, c, tile, uvK, false);
+      if (capBot && r0 > 0.001) mDisc(A, cx, cz, y0, r0, segs, c, tile, uvK, true);
+    }
+  }
+  /* cylinder between two arbitrary points (pipes / rails / cables / barrels) */
+  function mCylBetween(A, x0, y0, z0, x1, y1, z1, r0, r1, segs, c, tile, uvK) {
+    var ax = x1 - x0, ay = y1 - y0, az = z1 - z0;
+    var len = Math.sqrt(ax * ax + ay * ay + az * az) || 1; ax /= len; ay /= len; az /= len;
+    var ux, uy, uz;
+    if (Math.abs(ay) < 0.92) { ux = -az; uy = 0; uz = ax; } else { ux = 1; uy = 0; uz = 0; }
+    var ul = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+    var vx = ay * uz - az * uy, vy = az * ux - ax * uz, vz = ax * uy - ay * ux;
+    uvK = uvK || 0.5;
+    for (var s = 0; s < segs; s++) {
+      var t0 = s / segs * TP, t1 = (s + 1) / segs * TP;
+      var ca0 = Math.cos(t0), sa0 = Math.sin(t0), ca1 = Math.cos(t1), sa1 = Math.sin(t1);
+      var n0 = [ux * ca0 + vx * sa0, uy * ca0 + vy * sa0, uz * ca0 + vz * sa0];
+      var n1 = [ux * ca1 + vx * sa1, uy * ca1 + vy * sa1, uz * ca1 + vz * sa1];
+      var A0 = [x0 + n0[0] * r0, y0 + n0[1] * r0, z0 + n0[2] * r0], B0 = [x1 + n0[0] * r1, y1 + n0[1] * r1, z1 + n0[2] * r1];
+      var A1 = [x0 + n1[0] * r0, y0 + n1[1] * r0, z0 + n1[2] * r0], B1 = [x1 + n1[0] * r1, y1 + n1[1] * r1, z1 + n1[2] * r1];
+      var u0 = t0 * r0 * uvK, u1 = t1 * r0 * uvK;
+      mv(A, A0[0], A0[1], A0[2], n0[0], n0[1], n0[2], u0, 0, c, tile);
+      mv(A, B0[0], B0[1], B0[2], n0[0], n0[1], n0[2], u0, len * uvK, c, tile);
+      mv(A, B1[0], B1[1], B1[2], n1[0], n1[1], n1[2], u1, len * uvK, c, tile);
+      mv(A, A0[0], A0[1], A0[2], n0[0], n0[1], n0[2], u0, 0, c, tile);
+      mv(A, B1[0], B1[1], B1[2], n1[0], n1[1], n1[2], u1, len * uvK, c, tile);
+      mv(A, A1[0], A1[1], A1[2], n1[0], n1[1], n1[2], u1, 0, c, tile);
+    }
+  }
+  /* uv-sphere (optionally squashed on Y) */
+  function mSphere(A, cx, cy, cz, r, rings, segs, c, tile, squash, uvK) {
+    uvK = uvK == null ? 0.4 : uvK;
+    if (!squash) squash = 1;
+    for (var i = 0; i < rings; i++) {
+      var f0 = -PI / 2 + PI * i / rings, f1 = -PI / 2 + PI * (i + 1) / rings;
+      var cf0 = Math.cos(f0), sf0 = Math.sin(f0), cf1 = Math.cos(f1), sf1 = Math.sin(f1);
+      for (var s = 0; s < segs; s++) {
+        var t0 = TP * s / segs, t1 = TP * (s + 1) / segs;
+        var c0 = Math.cos(t0), s0 = Math.sin(t0), c1 = Math.cos(t1), s1 = Math.sin(t1);
+        var P00 = [cx + r * cf0 * c0, cy + r * sf0 * squash, cz + r * cf0 * s0, cf0 * c0, sf0, cf0 * s0];
+        var P01 = [cx + r * cf0 * c1, cy + r * sf0 * squash, cz + r * cf0 * s1, cf0 * c1, sf0, cf0 * s1];
+        var P11 = [cx + r * cf1 * c1, cy + r * sf1 * squash, cz + r * cf1 * s1, cf1 * c1, sf1, cf1 * s1];
+        var P10 = [cx + r * cf1 * c0, cy + r * sf1 * squash, cz + r * cf1 * s0, cf1 * c0, sf1, cf1 * s0];
+        var q = [P00, P01, P11, P00, P11, P10];
+        for (var k = 0; k < 6; k++) {
+          var p = q[k];
+          var uu = (k === 0 || k === 3 || k === 5) ? t0 : t1;
+          var vv = (k === 0 || k === 1 || k === 3) ? f0 : f1;
+          mv(A, p[0], p[1], p[2], p[3], p[4], p[5], uu * uvK + 0.37, vv * uvK + 0.37, c, tile);
+        }
+      }
+    }
+  }
+  /* dome (upper hemisphere with optional height scale) */
+  function mDome(A, cx, cz, y0, r, h, rings, segs, c, tile, uvK) {
+    uvK = uvK == null ? 0.4 : uvK;
+    for (var i = 0; i < rings; i++) {
+      var f0 = (PI / 2) * i / rings, f1 = (PI / 2) * (i + 1) / rings;
+      var cf0 = Math.cos(f0), sf0 = Math.sin(f0), cf1 = Math.cos(f1), sf1 = Math.sin(f1);
+      for (var s = 0; s < segs; s++) {
+        var t0 = TP * s / segs, t1 = TP * (s + 1) / segs;
+        var co0 = Math.cos(t0), si0 = Math.sin(t0), co1 = Math.cos(t1), si1 = Math.sin(t1);
+        var P00 = [cx + r * cf0 * co0, y0 + h * sf0, cz + r * cf0 * si0, cf0 * co0, sf0, cf0 * si0];
+        var P01 = [cx + r * cf0 * co1, y0 + h * sf0, cz + r * cf0 * si1, cf0 * co1, sf0, cf0 * si1];
+        var P11 = [cx + r * cf1 * co1, y0 + h * sf1, cz + r * cf1 * si1, cf1 * co1, sf1, cf1 * si1];
+        var P10 = [cx + r * cf1 * co0, y0 + h * sf1, cz + r * cf1 * si0, cf1 * co0, sf1, cf1 * si0];
+        var q = [P00, P01, P11, P00, P11, P10];
+        for (var k = 0; k < 6; k++) {
+          var p = q[k];
+          var uu = (k === 0 || k === 3 || k === 5) ? t0 : t1;
+          var vv = (k === 0 || k === 1 || k === 3) ? f0 : f1;
+          mv(A, p[0], p[1], p[2], p[3], p[4], p[5], uu * uvK + 0.37, vv * uvK + 0.37, c, tile);
+        }
+      }
+    }
+  }
+  /* torus arc in the plane spanned by (u, up), tube around normal n */
+  function mTorus(A, ox, oy, oz, ux, uz, nx, nz, R, tube, th0, th1, segU, segV, c, tile, uvK) {
+    uvK = uvK == null ? 0.3 : uvK;
+    function pt(th, ph) {
+      var ct = Math.cos(th), st = Math.sin(th), cp = Math.cos(ph), sp = Math.sin(ph);
+      var dx = ux * ct * cp + nx * sp, dy = st * cp, dz = uz * ct * cp + nz * sp;
+      return [ox + ux * ct * R + dx * tube, oy + st * R + dy * tube, oz + uz * ct * R + dz * tube, dx, dy, dz];
+    }
+    for (var i = 0; i < segU; i++) {
+      var t0 = th0 + (th1 - th0) * i / segU, t1 = th0 + (th1 - th0) * (i + 1) / segU;
+      for (var j = 0; j < segV; j++) {
+        var p0 = j / segV * TP, p1 = (j + 1) / segV * TP;
+        var A0 = pt(t0, p0), B0 = pt(t0, p1), C0 = pt(t1, p1), D0 = pt(t1, p0);
+        var q = [A0, B0, C0, A0, C0, D0];
+        for (var k = 0; k < 6; k++) {
+          var p = q[k];
+          var uu = (k === 0 || k === 1 || k === 3) ? t0 : t1;
+          var vv = (k === 0 || k === 3 || k === 5) ? p0 : p1;
+          mv(A, p[0], p[1], p[2], p[3], p[4], p[5], uu * R * uvK + 0.37, vv * tube * uvK + 0.37, c, tile);
+        }
+      }
+    }
+  }
+  /* elliptical torus arc (low arch): horizontal radius Ru, vertical radius Rv */
+  function mTorusE(A, ox, oy, oz, ux, uz, nx, nz, Ru, Rv, tube, th0, th1, segU, segV, c, tile, uvK) {
+    uvK = uvK == null ? 0.3 : uvK;
+    function base(th) { var ct = Math.cos(th), st = Math.sin(th); return [ox + ux * ct * Ru, oy + st * Rv, oz + uz * ct * Ru]; }
+    function tang(th) { var ct = Math.cos(th), st = Math.sin(th); var tx = ux * (-st) * Ru, ty = ct * Rv, tz = uz * (-st) * Ru; var l = Math.sqrt(tx * tx + ty * ty + tz * tz) || 1; return [tx / l, ty / l, tz / l]; }
+    function pt(th, ph) {
+      var b = base(th), t = tang(th);
+      // normal in plane (perp to tangent, pointing outward/up), plus out-of-plane n
+      var px = -uz, pz = ux; // in-plane normal perpendicular to u direction (horizontal); cross with t
+      var n2x = (t[1] * pz - t[2] * 0) , n2y = (t[2] * 0 - t[0] * pz), n2z = (t[0] * 0 - t[1] * px);
+      var nl = Math.sqrt(n2x * n2x + n2y * n2y + n2z * n2z) || 1; n2x /= nl; n2y /= nl; n2z /= nl;
+      // choose outward direction (radially away from arc centre)
+      var rx = b[0] - ox, ry = b[1] - oy, rz = b[2] - oz;
+      if (n2x * rx + n2y * ry + n2z * rz < 0) { n2x = -n2x; n2y = -n2y; n2z = -n2z; }
+      var cp = Math.cos(ph), sp = Math.sin(ph);
+      var dx = n2x * cp + nx * sp, dy = n2y * cp + 0 * sp, dz = n2z * cp + nz * sp;
+      return [b[0] + dx * tube, b[1] + dy * tube, b[2] + dz * tube, dx, dy, dz];
+    }
+    for (var i = 0; i < segU; i++) {
+      var t0 = th0 + (th1 - th0) * i / segU, t1 = th0 + (th1 - th0) * (i + 1) / segU;
+      for (var j = 0; j < segV; j++) {
+        var p0 = j / segV * TP, p1 = (j + 1) / segV * TP;
+        var A0 = pt(t0, p0), B0 = pt(t0, p1), C0 = pt(t1, p1), D0 = pt(t1, p0);
+        var q = [A0, B0, C0, A0, C0, D0];
+        for (var k = 0; k < 6; k++) {
+          var p = q[k];
+          mv(A, p[0], p[1], p[2], p[3], p[4], p[5], 0.37, 0.37, c, tile);
+        }
+      }
+    }
+  }
+  /* axis-aligned box pushed into a raw vertex array */
+  function hb(A, cx, cy, cz, sx, sy, sz, hex, em, tile, uv) {
+    RA.Geo.pushBoxR(A, null, 0, 0, 0, cx, cy, cz, sx, sy, sz, cA(hex, em), tile || FLAT, uv || 0.5);
+  }
+  /* tiled floor rectangle (normal +y) */
+  function floorRect(A, x0, z0, x1, z1, y, tile, hex, uvK) {
+    var c = cA(hex);
+    var P = [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]];
+    var U = P.map(function (p) { return wuv(p[0], p[2], uvK); });
+    mQuad(A, P[0], P[1], P[2], P[3], c, tile, U);
+  }
+
+  /* ============================================================
+     BUILDER HELPERS
+     ============================================================ */
+  function lamp(A, x, z, h, poleHex, globeHex, em, baseHex) {
+    h = h || 3.2;
+    mCyl(A, x, z, 0, 0.26, 0.28, 0.20, 10, cA(baseHex || '#cbd9e8'), 17, 0.5, true, false);
+    mCyl(A, x, z, 0.26, h - 0.42, 0.09, 0.06, 8, cA(poleHex || '#b6c7da'), 17, 0.6, false, false);
+    mCyl(A, x, z, h - 0.42, h - 0.26, 0.09, 0.30, 10, cA(baseHex || '#dde8f3'), 17, 0.5, true, false);
+    mSphere(A, x, h, z, 0.30, 5, 9, cA(globeHex || '#fff3c4', em == null ? 2 : em), FLAT, 1);
+    mRing(A, x, z, h - 0.27, 0.20, 0.31, 10, cA(globeHex || '#fff3c4', 1), FLAT, 0);
+  }
+  function column(A, x, z, r, h, hex, tile, capHex, em, y0) {
+    y0 = y0 || 0;
+    mCyl(A, x, z, y0, y0 + r * 0.5, r * 1.28, r * 1.12, 12, cA(mixHex(hex, '#000000', 0.12)), tile == null ? 17 : tile, 0.5, false, false);
+    mCyl(A, x, z, y0 + r * 0.5, y0 + h - r * 0.7, r, r * 0.88, 12, cA(hex), tile == null ? 17 : tile, 0.5, false, false);
+    mCyl(A, x, z, y0 + h - r * 0.7, y0 + h - r * 0.35, r * 0.88, r * 1.22, 12, cA(mixHex(hex, '#ffffff', 0.18)), tile == null ? 17 : tile, 0.5, true, false);
+    if (capHex) {
+      mCyl(A, x, z, y0 + h - r * 0.35, y0 + h - r * 0.1, r * 1.30, r * 1.30, 12, cA(capHex, em == null ? 1 : em), FLAT, 0.4, true, false);
+    }
+  }
+  function buildRoundTree(A, x, z, s, seed, greens) {
+    var rnd = mkRnd(seed * 13 + 7);
+    var trunkH = 2.0 * s + rnd() * 0.5;
+    var bark = cA('#c79a6b'), barkD = cA('#a87c52');
+    mCyl(A, x, z, 0, 0.30 * s, 0.38 * s, 0.24 * s, 9, barkD, FLAT, 0.6, false, false);
+    mCyl(A, x, z, 0.30 * s, trunkH * 0.62, 0.24 * s, 0.17 * s, 9, bark, FLAT, 0.6, false, false);
+    mCyl(A, x, z, trunkH * 0.62, trunkH, 0.17 * s, 0.10 * s, 9, barkD, FLAT, 0.6, false, false);
+    var gr = greens || ['#58cc70', '#43bd5e', '#74dc88', '#93e8a0'];
+    for (var i = 0; i < 4; i++) {
+      var ang = i / 4 * TP + rnd() * 0.7;
+      var rr = (i === 0 ? 0 : 0.66 + rnd() * 0.32) * s;
+      var cx = x + Math.cos(ang) * rr, cz = z + Math.sin(ang) * rr;
+      var cy = trunkH + (0.45 + rnd() * 0.45) * s + (i === 0 ? 0.5 * s : 0);
+      var rad = (i === 0 ? 1.12 : 0.70 + rnd() * 0.26) * s;
+      mSphere(A, cx, cy, cz, rad, 4, 7, cA(gr[i % gr.length]), FLAT, 0.84, 0.5);
+    }
+  }
+  function buildSakuraTree(A, x, z, s, seed) {
+    var rnd = mkRnd(seed * 11 + 5);
+    var trunkH = 2.3 * s + rnd() * 0.4;
+    var bark = cA('#7a5330'), barkD = cA('#5f3f24');
+    mCyl(A, x, z, 0, 0.34 * s, 0.42 * s, 0.26 * s, 9, barkD, FLAT, 0.6, false, false);
+    mCyl(A, x, z, 0.34 * s, trunkH * 0.6, 0.26 * s, 0.18 * s, 9, bark, FLAT, 0.6, false, false);
+    mCyl(A, x, z, trunkH * 0.6, trunkH, 0.18 * s, 0.10 * s, 9, barkD, FLAT, 0.6, false, false);
+    var pinks = ['#ff9ec4', '#ffb7d5', '#ffd1e3', '#ffc2dc', '#ff8fb8'];
+    for (var i = 0; i < 6; i++) {
+      var ang = i / 6 * TP + rnd() * 0.8;
+      var rr = (i === 0 ? 0 : 0.75 + rnd() * 0.5) * s;
+      var cx = x + Math.cos(ang) * rr, cz = z + Math.sin(ang) * rr;
+      var cy = trunkH + (0.55 + rnd() * 0.55) * s + (i === 0 ? 0.55 * s : 0);
+      var rad = (i === 0 ? 1.2 : 0.72 + rnd() * 0.32) * s;
+      mSphere(A, cx, cy, cz, rad, 4, 7, cA(pinks[i % pinks.length]), FLAT, 0.78, 0.5);
+    }
+  }
+  function buildPineTree(A, x, z, s, leafHex, snow) {
+    leafHex = leafHex || '#2f7d4f';
+    var lc = cA(leafHex), lcD = cA(mixHex(leafHex, '#000000', 0.18)), lcL = cA(mixHex(leafHex, '#ffffff', 0.16));
+    var snC = cA('#f6fcff');
+    mCyl(A, x, z, 0, 1.5 * s, 0.32 * s, 0.22 * s, 8, cA('#6b4a2a'), FLAT, 0.7, false, false);
+    var tiers = 4;
+    for (var i = 0; i < tiers; i++) {
+      var y0 = (1.1 + i * 1.05) * s, y1 = y0 + (2.0 - i * 0.18) * s;
+      var rad = (1.55 - i * 0.31) * s;
+      mCyl(A, x, z, y0, y1, rad, rad * 0.24, 10, i % 2 ? lcD : lc, FLAT, 0.55, false, false);
+      if (snow) mCyl(A, x, z, y1 - 0.28 * s, y1 + 0.12 * s, rad * 0.34, 0.04, 9, snC, FLAT, 0.5, false, false);
+      else if (i === tiers - 1) mCyl(A, x, z, y1, y1 + 0.5 * s, rad * 0.24, 0.02, 8, lcL, FLAT, 0.5, false, false);
+    }
+  }
+  function buildPalmTree(A, x, z, s) {
+    s = s || 1;
+    var bark = cA('#c99a62'), barkD = cA('#a87c44');
+    // gently curved trunk (3 leaning segments)
+    var px = x, pz = z, py = 0, lean = 0.35 * s;
+    for (var i = 0; i < 4; i++) {
+      var nx = x + lean * (i + 1) * (i + 1) * 0.11, ny = py + 1.15 * s, r0 = (0.30 - i * 0.045) * s, r1 = (0.30 - (i + 1) * 0.045) * s;
+      mCylBetween(A, px, py, pz, nx, ny, pz, r0, r1, 8, i % 2 ? barkD : bark, FLAT, 0.6);
+      px = nx; py = ny;
+    }
+    var top = py, fr = cA('#2f9e55'), fr2 = cA('#49c172');
+    for (var f = 0; f < 7; f++) {
+      var a = f / 7 * TP + 0.3;
+      var dx = Math.cos(a), dz = Math.sin(a);
+      // drooping frond ribbon
+      var segN = 5, prevL = null, prevR = null;
+      for (var k = 0; k <= segN; k++) {
+        var t = k / segN;
+        var rr = t * 2.9 * s;
+        var yy = top + Math.sin(t * PI) * 0.55 * s - t * t * 1.1 * s;
+        var wd = (0.42 - Math.abs(t - 0.4) * 0.4) * s;
+        var cx2 = px + dx * rr, cz2 = pz + dz * rr;
+        var lx = cx2 - dz * wd, lz = cz2 + dx * wd, rx2 = cx2 + dz * wd, rz2 = cz2 - dx * wd;
+        var L2 = [lx, yy, lz], R2 = [rx2, yy, rz2];
+        if (prevL) mQuad(A, prevL, prevR, R2, L2, k % 2 ? fr : fr2, FLAT, null);
+        prevL = L2; prevR = R2;
+      }
+    }
+    mSphere(A, px, top - 0.05, pz, 0.34 * s, 4, 7, cA('#2a8b4a'), FLAT, 0.9, 0.6);
+  }
+  /* decorative arch over a gate (elliptical torus + glowing tube) */
+  function archDeco(A, cx, cz, along, span, h, th, colHex, tile, capHex) {
+    var hw = th * 0.5, Ru = span * 0.5;
+    var ux = along === 'x' ? 1 : 0, uz = along === 'x' ? 0 : 1;
+    var nx = along === 'x' ? 0 : 1, nz = along === 'x' ? 1 : 0;
+    var c = cA(colHex, 0), c2 = cA(mixHex(colHex, '#ffffff', 0.16), 0);
+    // pillars (rounded)
+    [-1, 1].forEach(function (s) {
+      var px = cx + ux * Ru * s, pz = cz + uz * Ru * s;
+      mCyl(A, px, pz, 0, 0.5, hw * 1.25, hw * 1.1, 10, cA(mixHex(colHex, '#000000', 0.12)), tile, 0.5, false, false);
+      mCyl(A, px, pz, 0.5, h - 0.55, hw * 1.02, hw * 0.9, 10, c, tile, 0.5, false, false);
+      mCyl(A, px, pz, h - 0.55, h, hw * 0.9, hw * 1.3, 10, c2, tile, 0.5, true, false);
+    });
+    // low elliptical arch (rises 0.6 above h, matching the collision lintel box)
+    mTorusE(A, cx, h - 0.05, cz, ux, uz, nx, nz, Ru, 0.65, th * 0.42, 0, PI, 12, 6, c, tile, 0.35);
+    if (capHex) mTorusE(A, cx, h + 0.02, cz, ux, uz, nx, nz, Ru, 0.74, th * 0.16, 0, PI, 12, 5, cA(capHex, 2), FLAT, 0.4);
+  }
+
+  /* ============================================================
+     BACKDROPS (distant silhouettes outside the arena walls)
+     ============================================================ */
+  function cityRing(A, half, o) {
+    var rnd = mkRnd(o.seed || 3);
+    var n = o.n || 26, r0 = half + (o.d0 || 14), r1 = half + (o.d1 || 34);
+    for (var i = 0; i < n; i++) {
+      var a = i / n * TP + (rnd() - 0.5) * 0.06;
+      var r = r0 + rnd() * (r1 - r0);
+      var w = 5 + rnd() * (o.wMax || 7), h = (o.hMin || 14) + rnd() * ((o.hMax || 34) - (o.hMin || 14));
+      var x = Math.cos(a) * r, z = Math.sin(a) * r;
+      var col = o.cols[(i + (o.seed || 0)) % o.cols.length];
+      var dark = cA(col, 0);
+      // main tower: slightly tapered 4-sided prism (rotated 45°) + box body so silhouette reads as a building
+      hb(A, x, h / 2 - 1.5, z, w, h, w, col, 0, FLAT, 0.25);
+      if (o.roofs) {
+        var rh = 1.8 + rnd() * 2.6;
+        mCyl(A, x, z, h - 1.5, h - 1.5 + rh, w * 0.72, w * 0.08, 4, cA(mixHex(col, '#000000', 0.18)), FLAT, 0.2, false, false, 0, TP, PI / 4);
+      }
+      if (o.win) {
+        var nw = 2 + Math.floor(rnd() * 3);
+        for (var k = 0; k < nw; k++) {
+          var wy = 1.5 + rnd() * (h - 4);
+          var side = Math.floor(rnd() * 4), ox = 0, oz = 0;
+          if (side === 0) { ox = 0; oz = -w / 2 - 0.08; } else if (side === 1) { ox = 0; oz = w / 2 + 0.08; }
+          else if (side === 2) { ox = -w / 2 - 0.08; oz = 0; } else { ox = w / 2 + 0.08; oz = 0; }
+          var sx = side < 2 ? w * 0.42 : 0.14, sz = side < 2 ? 0.14 : w * 0.42;
+          // simple glowing window slab
+          if (side < 2) hb(A, x + ox, wy, z + oz, sx, 0.55, 0.1, o.win, o.winEm == null ? 1 : o.winEm, FLAT, 0.3);
+          else hb(A, x + ox, wy, z + oz, 0.1, 0.55, sz, o.win, o.winEm == null ? 1 : o.winEm, FLAT, 0.3);
+        }
+      }
+      if (o.spire) {
+        mCyl(A, x, z, h - 1.5, h - 1.5 + 4 + rnd() * 3, 0.22, 0.03, 6, dark, FLAT, 0.4, false, false);
+        mSphere(A, x, h - 1.5 + 4.2, z, 0.28, 3, 6, cA(o.spire, 2), FLAT, 1);
+      }
+    }
+  }
+  function mountainRing(A, half, o) {
+    var rnd = mkRnd(o.seed || 11);
+    var n = o.n || 20, r0 = half + (o.d0 || 26), r1 = half + (o.d1 || 64);
+    for (var i = 0; i < n; i++) {
+      var a = i / n * TP + (rnd() - 0.5) * 0.12;
+      var r = r0 + rnd() * (r1 - r0);
+      var rad = (o.rMin || 14) + rnd() * ((o.rMax || 26) - (o.rMin || 14));
+      var h = (o.hMin || 18) + rnd() * ((o.hMax || 42) - (o.hMin || 18));
+      var x = Math.cos(a) * r, z = Math.sin(a) * r;
+      var col = o.cols[(i + (o.seed || 0)) % o.cols.length];
+      mCyl(A, x, z, -2, h, rad, rad * 0.04, 9, cA(col), FLAT, 0.12, false, false);
+      if (o.snow) {
+        mCyl(A, x, z, h * 0.66, h * 0.84, rad * 0.30, rad * 0.18, 9, cA(o.snow), FLAT, 0.14, false, false);
+      }
+    }
+  }
+  function cloudRing(A, half, o) {
+    var rnd = mkRnd(o.seed || 5);
+    var n = o.n || 14, r0 = half + (o.d0 || 10), r1 = half + (o.d1 || 40);
+    for (var i = 0; i < n; i++) {
+      var a = i / n * TP + rnd() * 0.2;
+      var r = r0 + rnd() * (r1 - r0);
+      var cx = Math.cos(a) * r, cz = Math.sin(a) * r, cy = (o.yMin || 8) + rnd() * ((o.yMax || 20) - (o.yMin || 8));
+      var base = (o.r || 5) * (0.7 + rnd() * 0.7);
+      var cc = cA(o.col || '#ffffff', 0);
+      for (var k = 0; k < 5; k++) {
+        var ox = (rnd() - 0.5) * base * 2.2, oz = (rnd() - 0.5) * base * 1.2, oy = (rnd() - 0.5) * base * 0.5;
+        mSphere(A, cx + ox, cy + oy, cz + oz, base * (0.55 + rnd() * 0.5), 4, 6, cc, FLAT, 0.6, 0.2);
+      }
+    }
+  }
+  function hillRing(A, half, o) {
+    var rnd = mkRnd(o.seed || 7);
+    var n = o.n || 16, r0 = half + (o.d0 || 18), r1 = half + (o.d1 || 44);
+    for (var i = 0; i < n; i++) {
+      var a = i / n * TP + rnd() * 0.15;
+      var r = r0 + rnd() * (r1 - r0);
+      var cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+      var rr = (o.rMin || 12) + rnd() * ((o.rMax || 22) - (o.rMin || 12));
+      var hh = (o.hMin || 4) + rnd() * ((o.hMax || 10) - (o.hMin || 4));
+      var col = o.cols ? o.cols[i % o.cols.length] : (o.col || '#7fd07a');
+      mSphere(A, cx, (o.y || -hh * 0.35), cz, rr, 5, 10, cA(col), FLAT, hh / rr, 0.16);
+    }
+  }
+  function forestRing(A, half, o) {
+    var rnd = mkRnd(o.seed || 9);
+    var n = o.n || 30, r0 = half + (o.d0 || 8), r1 = half + (o.d1 || 30);
+    for (var i = 0; i < n; i++) {
+      var a = i / n * TP + rnd() * 0.12;
+      var r = r0 + rnd() * (r1 - r0);
+      var cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+      var s = (o.s || 2.4) * (0.7 + rnd() * 0.8);
+      var col = o.cols[(i + 1) % o.cols.length];
+      var cy = (o.y || 0) + s * 1.9;
+      mSphere(A, cx, cy, cz, s * 1.15, 4, 7, cA(col), FLAT, 0.9, 0.25);
+      mSphere(A, cx + s * 0.7, cy - s * 0.5, cz + s * 0.3, s * 0.7, 4, 6, cA(mixHex(col, '#ffffff', 0.1)), FLAT, 0.9, 0.25);
+    }
+  }
+
+  /* ============================================================
+     GENERIC STRUCTURE DECORATION
+     ============================================================ */
+  function wallDeco(A, map, cfg) {
+    var half = map.half, H = map.height || 8;
+    var wc = cfg.wallCol || '#cfd8e4', cc = cfg.capCol || wc;
+    var step = cfg.step || 9;
+    var inner = half - 0.9;
+    var r = cfg.pilR || 0.42;
+    var pilC = cA(cfg.pilCol || mixHex(wc, '#ffffff', 0.22));
+    var capC = cA(cc);
+    // pilasters on each wall + round capital ring near the top
+    var pos = [];
+    for (var d = -half + step * 0.5; d <= half - step * 0.5 + 0.01; d += step) pos.push(d);
+    pos.forEach(function (d) {
+      [[inner, d, 0], [-inner, d, 0], [d, inner, 1], [d, -inner, 1]].forEach(function (p) {
+        mCyl(A, p[0], p[1], 0, H - 0.5, r, r * 0.86, 8, pilC, FLAT, 0.45, false, false);
+        mCyl(A, p[0], p[1], H - 0.5, H - 0.18, r * 0.86, r * 1.35, 8, capC, FLAT, 0.45, true, false);
+      });
+    });
+    // cornice pipes along the top inner edge (rounded trim line)
+    var cy = H - 0.32;
+    mCylBetween(A, -inner, cy, -inner, inner, cy, -inner, 0.17, 0.17, 7, capC, FLAT, 0.5);
+    mCylBetween(A, -inner, cy, inner, inner, cy, inner, 0.17, 0.17, 7, capC, FLAT, 0.5);
+    mCylBetween(A, -inner, cy, -inner, -inner, cy, inner, 0.17, 0.17, 7, capC, FLAT, 0.5);
+    mCylBetween(A, inner, cy, -inner, inner, cy, inner, 0.17, 0.17, 7, capC, FLAT, 0.5);
+    // base skirting
+    var by = 0.28;
+    mCylBetween(A, -inner, by, -inner, inner, by, -inner, 0.22, 0.22, 7, capC, FLAT, 0.5);
+    mCylBetween(A, -inner, by, inner, inner, by, inner, 0.22, 0.22, 7, capC, FLAT, 0.5);
+    mCylBetween(A, -inner, by, -inner, -inner, by, inner, 0.22, 0.22, 7, capC, FLAT, 0.5);
+    mCylBetween(A, inner, by, -inner, inner, by, inner, 0.22, 0.22, 7, capC, FLAT, 0.5);
+    // optional corner rotundas
+    if (cfg.rotunda) {
+      var ro = cfg.rotunda, cr = ro.r || 2.2, ch = ro.h || (H + 1.8), off = half - (ro.inset || 1.9);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) {
+        var x = s[0] * off, z = s[1] * off;
+        mCyl(A, x, z, 0, 0.5, cr * 1.14, cr * 1.05, 14, cA(mixHex(ro.col || wc, '#000000', 0.12)), FLAT, 0.3, false, false);
+        mCyl(A, x, z, 0.5, ch, cr, cr * 0.94, 14, cA(ro.col || wc), FLAT, 0.3, false, false);
+        mCyl(A, x, z, ch, ch + 0.42, cr * 1.1, cr * 1.1, 14, cA(ro.trim || cc), FLAT, 0.4, true, false);
+        if (ro.roof) {
+          mCyl(A, x, z, ch + 0.42, ch + 0.42 + (ro.roofH || 4.2), cr * 1.02, 0.05, 12, cA(ro.roof), FLAT, 0.35, false, false);
+          mSphere(A, x, ch + 0.42 + (ro.roofH || 4.2) + 0.25, z, 0.36, 3, 7, cA(ro.glow || '#ffd34d', 2), FLAT, 1);
+        } else {
+          mDome(A, x, z, ch + 0.42, cr * 1.02, cr * 0.72, 3, 12, cA(ro.trim || cc), FLAT, 0.4);
+          mSphere(A, x, ch + 0.42 + cr * 0.72 + 0.2, z, 0.3, 3, 7, cA(ro.glow || '#ffd34d', 2), FLAT, 1);
+        }
+      });
+    }
+  }
+
+  /* ---- map.boxes feature replay (helpers in maps.js registered these) ---- */
+  function featDeco(A, map, cfg, skipFn) {
+    var F = map.boxes && map.boxes.__feat;
+    if (!F) return;
+    var treeSeed = 1;
+    for (var i = 0; i < F.length; i++) {
+      var f = F[i];
+      if (skipFn && skipFn(f)) continue;
+      if (f.t === 'pine') {
+        buildPineTree(A, f.x, f.z, f.s, f.leaf || (cfg.treeLeaf || '#2f7d4f'), f.snow);
+      } else if (f.t === 'palm') {
+        buildPalmTree(A, f.x, f.z, f.s);
+      } else if (f.t === 'sakura') {
+        buildSakuraTree(A, f.x, f.z, f.s, i + 3);
+      } else if (f.t === 'slantern') {
+        var sx = f.x, sz = f.z, sl = cA('#bdb6a4'), sd = cA('#9a9382');
+        mCyl(A, sx, sz, 0, 0.36, 0.62, 0.54, 10, sd, FLAT, 0.5, true, false);
+        mCyl(A, sx, sz, 0.36, 1.95, 0.22, 0.18, 8, sl, FLAT, 0.5, false, false);
+        mCyl(A, sx, sz, 1.95, 2.05, 0.22, 0.52, 10, sl, FLAT, 0.5, true, false);
+        mSphere(A, sx, 2.28, sz, 0.34, 4, 8, cA('#ffe9b8', 2), FLAT, 1.0);
+        mCyl(A, sx, sz, 2.52, 2.66, 0.62, 0.30, 10, sd, FLAT, 0.5, true, false);
+        mSphere(A, sx, 2.72, sz, 0.14, 3, 6, sd, FLAT, 1.0);
+      } else if (f.t === 'arch') {
+        archDeco(A, f.cx, f.cz, f.along, f.span, f.h, f.th, f.col, f.tile, f.capCol);
+      } else if (f.t === 'ring') {
+        if (f.h <= 0.2) {
+          // flat ground ring
+          mRing(A, f.cx, f.cz, f.h + 0.015, f.r - f.w * 0.5, f.r + f.w * 0.5, Math.max(24, f.n * 2), cA(f.col), f.tile || FLAT, 0.3);
+        } else {
+          for (var k = 0; k < f.n; k++) {
+            var a = (f.a0 || 0) + k / f.n * TP;
+            var px = f.cx + Math.cos(a) * f.r, pz = f.cz + Math.sin(a) * f.r;
+            column(A, px, pz, f.w * 0.44, f.h, f.col, f.tile, f.capCol, 1);
+          }
+        }
+      } else if (f.t === 'pad') {
+        var pc = f.color || '#4fd8ff';
+        mCyl(A, f.x, f.z, 0, 0.14, 1.34, 1.30, 16, cA('#3a4763'), 17, 0.5, true, false);
+        mRing(A, f.x, f.z, 0.155, 0.92, 1.20, 16, cA(pc, 1), FLAT, 0);
+        mRing(A, f.x, f.z, 0.16, 1.22, 1.34, 16, cA('#e8f2ff'), FLAT, 0);
+        mDisc(A, f.x, f.z, 0.165, 0.42, 12, cA(mixHex(pc, '#ffffff', 0.35), 1), FLAT, 0);
+      }
+    }
+  }
+
+  /* ---- helpers to convert boxy collision boxes into rounded visuals ---- */
+  function hideBox(map, x, z, w, d, h, y) {
+    var bs = map.boxes, tol = 0.08, out = [];
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i];
+      if (b.dv) continue;
+      if (Math.abs(b.x - x) > tol || Math.abs(b.z - z) > tol) continue;
+      if (w != null && Math.abs(b.w - w) > 0.25) continue;
+      if (d != null && Math.abs(b.d - d) > 0.25) continue;
+      if (h != null && Math.abs(b.h - h) > 0.25) continue;
+      if (y != null && Math.abs((b.y || 0) - y) > 0.25) continue;
+      b.dv = 1; out.push(b);
+    }
+    return out;
+  }
+  function cylFromBox(A, b, o) {
+    o = o || {};
+    if (!b) return;
+    b.dv = 1;
+    var r = o.r != null ? o.r : Math.min(b.w, b.d) * 0.5;
+    var r1 = o.r1 != null ? o.r1 : r;
+    mCyl(A, b.x + (o.dx || 0), b.z + (o.dz || 0), (b.y || 0) + (o.y0 || 0), (b.y || 0) + b.h + (o.dy || 0), r, r1, o.segs || 12,
+      cA(o.hex || b.color), o.tile != null ? o.tile : (b.tile || FLAT), o.uv || 0.45, o.capTop !== false, !!o.capBot, 0, TP, o.rot || 0);
+  }
+
+  /* ============================================================
+     MAP CONFIG (floor overlay + generic wall/backdrop params)
+     ============================================================ */
+  var CONF = {
+    arena: { floor: ['#dbe9fb', 16, 0.30], wallCol: '#e6eef8', capCol: '#b9cbe0', step: 9,
+      rotunda: { r: 2.4, h: 11.5, col: '#eef4fb', trim: '#7fb4ff', roof: '#3f7bd6', roofH: 4.5, glow: '#ffd34d', inset: 2.2 } },
+    crossroads: { floor: ['#cfd9e4', 12, 0.30], wallCol: '#6a7890', capCol: '#3a475e', step: 10, pilCol: '#8a9ab4' },
+    starship: { floor: ['#dbe7f8', 8, 0.42], wallCol: '#c9daee', capCol: '#39e6ff', step: 9.4, pilCol: '#e8f2fd' },
+    warehouse: { floor: ['#d9c7a2', 1, 0.45], wallCol: '#c9b48c', capCol: '#8f7a55', step: 9, pilCol: '#a8946c' },
+    rooftop: { floor: ['#8a98b8', 9, 0.42], wallCol: '#59688c', capCol: '#3f4c6b', step: 9.5, pilCol: '#7385ac' },
+    desert: { floor: ['#e8cf95', 11, 0.30], wallCol: '#d2a862', capCol: '#a87f42', step: 9.4, pilCol: '#edc988',
+      rotunda: { r: 2.5, h: 11, col: '#d9b06a', trim: '#ffd34d', roof: '#c49a55', roofH: 4.4, glow: '#ffe066', inset: 2.3 } },
+    snow: { floor: ['#f2faff', 11, 0.30], wallCol: '#bfe3ff', capCol: '#e8f6ff', step: 9.4, pilCol: '#d9f0ff',
+      rotunda: { r: 2.3, h: 10.5, col: '#d6ecff', trim: '#7fd2f2', roof: '#8fd2f2', roofH: 4.2, glow: '#ffffff', inset: 2.1 } },
+    lava: { floor: ['#34283d', 12, 0.42], wallCol: '#472c3c', capCol: '#1d1522', step: 9.4, pilCol: '#5c374b' },
+    playground: { floor: ['#e8f3fb', 11, 0.32], wallCol: '#bfe6ff', capCol: '#5bb8ff', step: 9, pilCol: '#e3f3ff',
+      rotunda: { r: 1.9, h: 9, col: '#ffd34d', trim: '#ff8a5c', roof: '#ff5a5a', roofH: 3.2, glow: '#fff3b0', inset: 1.9 } },
+    castle: { floor: ['#9aa3ad', 12, 0.36], wallCol: '#8a929b', capCol: '#5f6771', step: 9.4, pilCol: '#a3abb5' },
+    station: { floor: ['#cfd8e2', 16, 0.32], wallCol: '#cfd8e3', capCol: '#1f5fd0', step: 9.4, pilCol: '#e8eef5' },
+    dock: { floor: ['#2fa9c6', 11, 0.28], wallCol: '#9fb2c4', capCol: '#6b7c8f', step: 10, pilCol: '#c2d2e0' },
+    stadium: { floor: ['#c4e6b0', 18, 0.34], wallCol: '#c9d4e0', capCol: '#4a5a70', step: 10, pilCol: '#e3ebf4' },
+    library: { floor: ['#a06a38', 2, 0.42], wallCol: '#e8d8bc', capCol: '#4f2f1a', step: 8.8, pilCol: '#f2e4c8' },
+    factory: { floor: ['#8a95a3', 1, 0.5], wallCol: '#6d7a8a', capCol: '#39424e', step: 9.4, pilCol: '#8794a4' },
+    temple: { floor: ['#93a07a', 12, 0.42], wallCol: '#7d8b63', capCol: '#5d6849', step: 9.4, pilCol: '#94a27a' },
+    arcade: { floor: ['#3a2a70', 7, 0.34], wallCol: '#3a2868', capCol: '#39e6ff', step: 9, pilCol: '#4c3689' },
+    canyon: { floor: ['#e0a36a', 11, 0.28], wallCol: '#9a4730', capCol: '#6e3020', step: 10, pilCol: '#b85c3a' },
+    mall: { floor: ['#f6f2ea', 16, 0.34], wallCol: '#d9e8f5', capCol: '#ff6fb5', step: 10, pilCol: '#eef3f9' },
+    dojo: { floor: ['#d9c589', 11, 0.32], wallCol: '#f5efe0', capCol: '#6d4a2a', step: 9, pilCol: '#8a5f37' },
+    orbital: { floor: ['#dbe8f8', 14, 0.42], wallCol: '#dbe8f7', capCol: '#39e6ff', step: 10, pilCol: '#eef5fd' },
+    skycastle: { wallCol: '#e8f0fb', capCol: '#ffd34d', step: 0 },
+    sakura: { floor: ['#e9e2cf', 12, 0.34], wallCol: '#b98a5e', capCol: '#5a3a26', step: 9.4, pilCol: '#d9b48a' },
+    neoncity: { floor: ['#5568b0', 17, 0.36], wallCol: '#1c2444', capCol: '#ff3bd4', step: 8.9, pilCol: '#2f3d72' },
+    training: { floor: ['#e9eef4', 7, 0.42], wallCol: '#dbe3ed', capCol: '#9fb4cc', step: 8, pilCol: '#eef3f9' }
+  };
+  RA.MapDeco = { CONF: CONF };
+
+/* ============================================================
+   PER-MAP TRANSFORMS — turn boxy silhouettes into curved landmarks.
+   ============================================================ */
+function trArena(A, map, o) {
+  // central championship tower → white shaft + glowing ring bands + glass orb
+  var bt = hideBox(map, 0, 0, 3.2, 3.2, 5.2, 1.1)[0];
+  if (bt) {
+    bt.dv = 1;
+    mCyl(A, 0, 0, 1.1, 3.6, 1.7, 1.58, 14, cA('#eef4fb'), 0, 0.45, false, false);
+    mCyl(A, 0, 0, 3.6, 4.25, 1.58, 1.52, 14, cA('#dfe9f4'), 1, 0.45, false, false);
+    mCyl(A, 0, 0, 4.25, 4.62, 1.52, 1.86, 14, cA('#c7d6e6'), 1, 0.45, true, false);
+    mRing(A, 0, 0, 4.66, 1.30, 1.56, 16, cA('#2f8bff', 2), FLAT, 0);
+    mRing(A, 0, 0, 5.04, 1.30, 1.56, 16, cA('#ff4655', 2), FLAT, 0);
+    mCyl(A, 0, 0, 6.3, 6.9, 0.9, 0.78, 14, cA('#e9f9ff', 1), FLAT, 0.5, true, false);
+    mSphere(A, 0, 7.35, 0, 0.55, 4, 10, cA('#ffffff', 1), FLAT, 1.0);
+    mCyl(A, 0, 0, 7.85, 8.55, 0.4, 0.12, 8, cA('#ffd34d', 2), FLAT, 0.6, false, false);
+    mSphere(A, 0, 8.7, 0, 0.3, 4, 8, cA('#fff6c8', 2), FLAT, 1);
+  }
+  // 4 floodlight masts → tapered pylons + glowing lamp bar + curved halo ring
+  [[-29, -29], [29, -29], [-29, 29], [29, 29]].forEach(function (c0) {
+    var b = hideBox(map, c0[0], c0[1], 1.5, 1.5, 13, 0)[0];
+    if (!b) return;
+    b.dv = 1;
+    mCyl(A, c0[0], c0[1], 0, 0.6, 1.15, 0.9, 10, cA('#7c8ea6'), 1, 0.5, true, false);
+    mCyl(A, c0[0], c0[1], 0.6, 11.6, 0.9, 0.55, 10, cA('#8fa2ba'), 1, 0.5, false, false);
+    mCyl(A, c0[0], c0[1], 11.6, 12.7, 0.55, 1.05, 10, cA('#a9bccf'), 1, 0.5, true, false);
+    mCylBetween(A, c0[0] - 1.7, 13.0, c0[1], c0[0] + 1.7, 13.0, c0[1], 0.36, 0.30, 8, cA('#fdf6d8', 1), FLAT, 0.5);
+    mCylBetween(A, c0[0], 13.0, c0[1] - 1.7, c0[0], 13.0, c0[1] + 1.7, 0.36, 0.30, 8, cA('#fdf6d8', 1), FLAT, 0.5);
+    mRing(A, c0[0], c0[1], 14.05, 1.5, 2.15, 18, cA('#7fb4ff', 1), FLAT, 0);
+    mCyl(A, c0[0], c0[1], 12.7, 13.75, 0.18, 0.14, 8, cA('#6b7d92'), 1, 0.5, false, false);
+  });
+  // corner stadium grandstand blocks → curved bowl sectors
+  for (var side = 0; side < 2; side++) {
+    var sx = side === 0 ? -1 : 1;
+    var base = side === 0 ? '#cfe4ff' : '#ffd3d8', seat = side === 0 ? '#2f8bff' : '#ff4655';
+    [-27.5, -13, 0, 13, 27.5].forEach(function (z) {
+      var b0 = hideBox(map, sx * 31.2, z, 3.2, 11.6, 1.5, 0)[0];
+      if (!b0) return;
+      b0.dv = 1;
+      var z1 = z - 5.8, z2 = z + 5.8;
+      mQuad(A, [sx * 29.7, 0, z1], [sx * 29.7, 0, z2], [sx * 30.7, 1.5, z2], [sx * 30.7, 1.5, z1], cA(base), 11, null);
+      mQuad(A, [sx * 30.7, 1.5, z1], [sx * 30.7, 1.5, z2], [sx * 31.4, 2.8, z2], [sx * 31.4, 2.8, z1], cA(seat, 1), FLAT, null);
+      mQuad(A, [sx * 31.4, 2.8, z1], [sx * 31.4, 2.8, z2], [sx * 33.0, 2.8, z2], [sx * 33.0, 2.8, z1], cA('#d6e2ee'), 11, null);
+      mCyl(A, sx * 32.2, z, 0, 2.2, 1.1, 0.8, 10, cA('#c9d6e6'), 11, 0.45, false, false);
+    });
+  }
+  // corner cover walls → rounded-top marble monoliths
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) {
+    var b = hideBox(map, s[0] * 24.5, s[1] * 20.0, 5.5, 1.4, 3.6, 0)[0];
+    if (!b) return;
+    b.dv = 1;
+    var x = s[0] * 24.5, z = s[1] * 20.0, w = 5.5;
+    mQuad(A, [x - w / 2, 0, z - 0.7], [x - w / 2, 0, z + 0.7], [x - w / 2, 2.9, z + 0.7], [x - w / 2, 2.9, z - 0.7], cA('#f4f8fb'), 0, null);
+    mQuad(A, [x + w / 2, 0, z + 0.7], [x + w / 2, 0, z - 0.7], [x + w / 2, 2.9, z - 0.7], [x + w / 2, 2.9, z + 0.7], cA('#e8eff6'), 0, null);
+    mQuad(A, [x - w / 2, 2.9, z - 0.7], [x + w / 2, 2.9, z - 0.7], [x + w / 2, 2.9, z + 0.7], [x - w / 2, 2.9, z + 0.7], cA('#d9e4ef'), 0, null);
+    var lc = cA(s[0] < 0 ? '#2f8bff' : '#ff4655', 1);
+    mTorusE(A, x, 2.95, z, 1, 0, 0, 1, w / 2, 0.45, 0.09, 0, PI, 10, 4, lc, FLAT, 0.4);
+  });
+  // central stage plinth rim → glowing gold ring
+  var sb = hideBox(map, 0, 0, 13.4, 13.4, 0.25, 0);
+  sb.forEach(function (b) { b.dv = 1; });
+  if (sb.length) {
+    mRing(A, 0, 0, 1.14, 6.45, 6.8, 28, cA('#2f8bff', 1), FLAT, 0);
+    mRing(A, 0, 0, 1.15, 0, 6.45, 26, cA('#f7fbff'), 0, 0.28);
+  }
+  return true;
+}
+
+function trCrossroads(A, map, o) {
+  // central keep (3 stacked blocks) → black-glass cylinder + gold crown ring + glowing spire
+  var b0 = hideBox(map, 0, 0, 4.2, 4.2, 4.0, 0)[0];
+  var b1 = hideBox(map, 0, 0, 3.6, 3.6, 3.6, 4.0)[0];
+  var b2 = hideBox(map, 0, 0, 2.8, 2.8, 3.6, 7.6)[0];
+  if (b0) b0.dv = 1; if (b1) b1.dv = 1; if (b2) b2.dv = 1;
+  if (b0) {
+    mCyl(A, 0, 0, 0, 4.2, 2.5, 2.42, 14, cA('#2a3446'), 0, 0.4, false, false);
+    mCyl(A, 0, 0, 4.0, 7.7, 2.05, 1.95, 13, cA('#1d2532'), 0, 0.4, false, false);
+    mCyl(A, 0, 0, 7.7, 8.4, 1.95, 1.62, 12, cA('#2a3446'), 0, 0.4, true, false);
+    mRing(A, 0, 0, 5.24, 1.55, 1.80, 18, cA('#ffd34d', 1), FLAT, 0);
+    mRing(A, 0, 0, 6.62, 1.55, 1.80, 18, cA('#ffd34d', 1), FLAT, 0);
+    mCyl(A, 0, 0, 8.4, 9.0, 1.15, 0.8, 12, cA('#2a3446'), 0, 0.4, true, false);
+    mCyl(A, 0, 0, 9.0, 10.6, 0.8, 0.06, 10, cA('#1d2532'), 0, 0.4, false, false);
+    mRing(A, 0, 0, 10.62, 0.02, 0.5, 14, cA('#ffd34d', 2), FLAT, 0);
+    mSphere(A, 0, 10.95, 0, 0.42, 4, 9, cA('#fff3b0', 2), FLAT, 1);
+    for (var sm = 0; sm < 6; sm++) {
+      var sa = sm / 6 * TP;
+      mCyl(A, Math.cos(sa) * 2.2, Math.sin(sa) * 2.2, 0.4, 4.0, 0.06, 0.06, 6, cA('#c9972c'), FLAT, 0.5, false, false);
+    }
+  }
+  // 4 corner pillars → tapered towers with gold capitals + crystal lamp tops
+  [[-6, -6], [6, -6], [-6, 6], [6, 6]].forEach(function (p) {
+    var b = hideBox(map, p[0], p[1], 2.6, 2.6, 9.6, 0)[0];
+    if (!b) return;
+    b.dv = 1;
+    mCyl(A, p[0], p[1], 0, 1.0, 2.05, 1.6, 12, cA('#2a3446'), 0, 0.4, true, false);
+    mCyl(A, p[0], p[1], 1.0, 8.6, 1.6, 1.35, 12, cA('#1d2532'), 0, 0.4, false, false);
+    mCyl(A, p[0], p[1], 8.6, 9.6, 1.35, 1.75, 12, cA('#2a3446'), 0, 0.4, true, false);
+    mRing(A, p[0], p[1], 9.64, 1.45, 1.72, 14, cA('#ffd34d', 2), FLAT, 0);
+    mCyl(A, p[0], p[1], 0.5, 4.3, 0.55, 0.5, 10, cA('#2a3446'), 1, 0.5, true, false);
+    mSphere(A, p[0], 9.98, p[1], 0.3, 4, 8, cA('#ffd34d', 2), FLAT, 1);
+  });
+  // 4 parked cars → rounded cabin + glass dome + glowing wheels
+  var CARS = [[-26, 5.5, '#2f8bff'], [-34, -5.5, '#ffd34d'], [28, -5.5, '#ff4655'], [38, 5.5, '#ffffff'], [5.5, 28, '#2fbf71'], [-5.5, -34, '#9c5bff']];
+  CARS.forEach(function (c) {
+    var bb = hideBox(map, c[0], c[1], 4.6, 2.4, 1.3, 0.3)[0];
+    if (!bb) return;
+    bb.dv = 1;
+    hideBox(map, c[0], c[1], 2.4, 2.2, 0.75, 1.6).forEach(function (b2) { b2.dv = 1; });
+    var R = RA.Geo.rotY3(Math.abs(c[0]) > Math.abs(c[1]) ? 0 : PI / 2);
+    RA.Geo.pushBoxR(A, R, 0, 0, 0, c[0], 0.35, c[1], 0, 0, 0, 4.4, 0.9, 2.1, cA(c[2]), 4, 0.6);
+    RA.Geo.pushBoxR(A, R, 0, 0, 0, c[0], 0.9, c[1], 0, 0, 0, 2.6, 0.85, 1.9, cA(mixHex(c[2], '#ffffff', 0.18)), 4, 0.6);
+    RA.Geo.pushBoxR(A, R, 0, 0, 0, c[0], 1.15, c[1], 0, 0, 0, 1.9, 0.62, 1.55, cA('#8fc4ff', 1), 6, 0.6);
+    [-1.4, 1.4].forEach(function (wx) {
+      mCyl(A, c[0] + wx, c[1], 0.0, 0.85, 0.46, 0.46, 10, cA('#1e2836'), 10, 0.5, true, true);
+    });
+  });
+  // traffic lights → rounded poles with globe signal heads
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) {
+    var x = s[0] * 10.4, z = s[1] * 10.4;
+    var b = hideBox(map, x, z, 0.35, 0.35, 4.2, 0)[0];
+    if (!b) return;
+    b.dv = 1;
+    mCyl(A, x, z, 0, 3.7, 0.24, 0.2, 8, cA('#5b6b80'), 1, 0.5, false, false);
+    mCyl(A, x, z, 3.7, 4.35, 0.2, 0.5, 10, cA('#26303f'), 0, 0.5, true, false);
+    mSphere(A, x, 4.55, z, 0.34, 4, 8, cA(s[1] > 0 ? '#ff5a4d' : '#3ee07a', 2), FLAT, 1);
+  });
+  return true;
+}
+
+function trStarship(A, map, o) {
+  var b = hideBox(map, 0, 0, 3.6, 3.6, 6.2, 0.5)[0];
+  if (!b) return false;
+  b.dv = 1;
+  mCyl(A, 0, 0, 0.5, 3.2, 2.15, 2.05, 16, cA('#dbe8f8'), 8, 0.45, false, false);
+  mCyl(A, 0, 0, 3.2, 5.4, 2.05, 1.9, 16, cA('#c4d6ee'), 8, 0.45, false, false);
+  mCyl(A, 0, 0, 5.4, 6.7, 1.9, 1.55, 14, cA('#e5eff9'), 8, 0.45, true, false);
+  mCyl(A, 0, 0, 1.2, 1.7, 2.28, 2.28, 16, cA('#39e6ff', 2), FLAT, 0.5, false, false);
+  mCyl(A, 0, 0, 3.0, 3.5, 2.28, 2.28, 16, cA('#b26bff', 2), FLAT, 0.5, false, false);
+  mCyl(A, 0, 0, 4.8, 5.3, 2.24, 2.24, 16, cA('#39e6ff', 2), FLAT, 0.5, false, false);
+  mSphere(A, 0, 7.35, 0, 1.05, 4, 10, cA('#ffffff', 2), FLAT, 1);
+  mRing(A, 0, 0, 7.3, 1.35, 1.55, 14, cA('#39e6ff', 1), FLAT, 0);
+  [-1, 1].forEach(function (s) {
+    [[s * 30, -27], [s * 30, 27]].forEach(function (p) {
+      var pb2 = hideBox(map, p[0], p[1], 6, 12, 4.6, 0)[0];
+      if (!pb2) return;
+      pb2.dv = 1;
+      var along = p[1] < 0 ? 1 : -1;
+      mCyl(A, p[0], p[1], 0, 4.2, 3.1, 2.6, 12, cA('#c7d9ef'), 8, 0.45, false, false);
+      mDome(A, p[0], p[1], 4.2, 2.6, 1.4, 3, 12, cA('#dfeaf8'), 8, 0.4);
+      mCyl(A, p[0], p[1] + along * 5.2, 1.0, 1.9, 2.35, 1.7, 12, cA(p[1] < 0 ? '#ff9a3e' : '#39e6ff', 1), FLAT, 0.5, true, false);
+      mCyl(A, p[0], p[1] - along * 5.6, 1.6, 2.0, 2.5, 2.2, 12, cA('#dce8f5'), 8, 0.45, true, false);
+    });
+  });
+  return true;
+}
+
+function trWarehouse(A, map, o) {
+  var bb = hideBox(map, 17, 14, 2.0, 3.2, 1.6, 0)[0];
+  if (!bb) return false;
+  bb.dv = 1;
+  hideBox(map, 17, 14, 0.4, 3.8, 3.4, 0).forEach(function (b) { b.dv = 1; });
+  mCyl(A, 17, 13.2, 0, 0.5, 1.15, 1.0, 12, cA('#ffc93c'), 1, 0.5, true, false);
+  mCylBetween(A, 17, 0.5, 13.2, 17, 3.2, 14.6, 1.05, 1.0, 12, cA('#ffc93c'), 1, 0.5);
+  mCyl(A, 17, 14.6, 3.2, 3.75, 1.0, 0.5, 12, cA('#e8b32a'), 1, 0.5, true, false);
+  mCyl(A, 17, 12.6, 0.9, 1.25, 0.55, 0.55, 10, cA('#3a4658'), 1, 0.5, true, false);
+  mCylBetween(A, 16.35, 0.12, 14.9, 17.65, 0.12, 14.9, 0.12, 0.08, 8, cA('#3a4658'), 1, 0.5);
+  mCylBetween(A, 16.35, 0.9, 14.9, 16.35, 0.12, 14.9, 0.07, 0.07, 6, cA('#2c3644'), 1, 0.5);
+  mCylBetween(A, 17.65, 0.9, 14.9, 17.65, 0.12, 14.9, 0.07, 0.07, 6, cA('#2c3644'), 1, 0.5);
+  [[-30, -30], [30, 30]].forEach(function (p) {
+    hideBox(map, p[0] + 0.6, p[1] + 0.4, 2.4, 2.4, 1.6, 13.5).forEach(function (b2) { b2.dv = 1; });
+    hideBox(map, p[0] + 1.6, p[1] + 1.0, 1.8, 1.8, 1.4, 15.1).forEach(function (b3) { b3.dv = 1; });
+    var sc = cA('#c8ccd2', 0), sc2 = cA('#dfe3e8', 0);
+    mSphere(A, p[0] + 0.6, 14.6, p[1] + 0.4, 1.25, 4, 8, sc, FLAT, 0.9, 0.2);
+    mSphere(A, p[0] + 1.3, 15.9, p[1] + 1.1, 1.0, 4, 7, sc2, FLAT, 0.9, 0.2);
+    mSphere(A, p[0] + 2.2, 16.9, p[1] + 2.0, 0.72, 4, 7, sc, FLAT, 0.85, 0.2);
+  });
+  return true;
+}
+
+function trRooftop(A, map, o) {
+  var bx2 = -28.5, bz2 = -25.5;
+  var b = hideBox(map, bx2, bz2, 5.0, 5.0, 3.8, 5.2)[0];
+  if (!b) return false;
+  b.dv = 1;
+  hideBox(map, bx2, bz2, 5.3, 5.3, 0.4, 9.0).forEach(function (b2) { b2.dv = 1; });
+  hideBox(map, bx2, bz2, 3.6, 3.6, 1.2, 9.4).forEach(function (b3) { b3.dv = 1; });
+  hideBox(map, bx2, bz2, 1.2, 1.2, 0.9, 10.6).forEach(function (b4) { b4.dv = 1; });
+  mCyl(A, bx2, bz2, 5.2, 8.7, 2.65, 2.5, 14, cA('#9c6f4a'), 2, 0.5, false, false);
+  mCyl(A, bx2, bz2, 8.7, 8.95, 2.5, 2.6, 14, cA('#8a5f3e'), 2, 0.5, true, false);
+  mCyl(A, bx2, bz2, 8.95, 10.6, 2.6, 0.2, 12, cA('#7a5636'), 2, 0.5, false, false);
+  mCyl(A, bx2, bz2, 10.6, 10.78, 0.2, 0.34, 8, cA('#5a3f26'), 2, 0.5, false, false);
+  mSphere(A, bx2, 11.1, bz2, 0.3, 4, 8, cA('#ff8a3d', 2), FLAT, 1);
+  mCylBetween(A, bx2 - 1.9, 8.35, bz2, bx2 + 1.9, 8.35, bz2, 0.09, 0.09, 6, cA('#c9a37a'), FLAT, 0.5);
+  mCylBetween(A, bx2, 8.35, bz2 - 1.9, bx2, 8.35, bz2 + 1.9, 0.09, 0.09, 6, cA('#c9a37a'), FLAT, 0.5);
+  [[-46, -40, 16, 18, 26], [46, -42, 18, 18, 34], [-48, 42, 20, 20, 22], [47, 44, 16, 18, 40]].forEach(function (t) {
+    var bb = hideBox(map, t[0], t[1], t[2], t[3], t[4], -2)[0];
+    if (!bb) return;
+    bb.dv = 1;
+    var rr = Math.min(t[2], t[3]) * 0.52;
+    mCyl(A, t[0], t[1], -2, t[4] - 2.2, rr, rr * 0.88, 12, cA('#2d3a5c'), 12, 0.25, false, false);
+    mCyl(A, t[0], t[1], t[4] - 2.2, t[4] - 2.0, rr * 0.88, rr * 1.06, 12, cA('#35446c'), 12, 0.25, true, false);
+    mDome(A, t[0], t[1], t[4] - 2.0, rr * 1.06, rr * 0.62, 3, 12, cA('#42527a'), FLAT, 0.3);
+    mCyl(A, t[0], t[1], t[4] - 2 + rr * 0.62, t[4] + 3.5, 0.16, 0.06, 6, cA('#67769c'), FLAT, 0.5, false, false);
+    mSphere(A, t[0], t[4] + 3.7, t[1], 0.3, 4, 8, cA('#ff5ac8', 2), FLAT, 1);
+    mRing(A, t[0], t[1], 2.4, rr * 0.98, rr * 1.05, 12, cA('#3cf2ff', 1), FLAT, 0);
+    mRing(A, t[0], t[1], 6.4, rr * 0.98, rr * 1.05, 12, cA('#3cf2ff', 1), FLAT, 0);
+  });
+  return true;
+}
+
+function trDesert(A, map, o) {
+  var b = hideBox(map, 0, 0, 4.2, 4.2, 1.6, 5.0)[0];
+  if (!b) return false;
+  b.dv = 1;
+  mCyl(A, 0, 0, 5.0, 6.5, 2.05, 0.08, 4, cA('#e6bc5a', 1), FLAT, 0.5, false, false, 0, TP, PI / 4);
+  mSphere(A, 0, 6.62, 0, 0.3, 4, 8, cA('#ffe066', 2), FLAT, 1);
+  [[-15, -15], [15, -15], [-15, 15], [15, 15]].forEach(function (p) {
+    var bb = hideBox(map, p[0], p[1], 1.4, 1.4, 6.2, 0)[0];
+    if (!bb) return;
+    bb.dv = 1;
+    hideBox(map, p[0], p[1], 0.9, 0.9, 1.4, 6.2).forEach(function (b2) { b2.dv = 1; });
+    mCyl(A, p[0], p[1], 0, 0.4, 1.15, 1.05, 4, cA('#c49a55'), 12, 0.4, false, false, 0, TP, PI / 4);
+    mCyl(A, p[0], p[1], 0.4, 6.1, 1.05, 0.78, 4, cA('#d9b06a'), 12, 0.4, false, false, 0, TP, PI / 4);
+    mCyl(A, p[0], p[1], 6.1, 7.55, 0.85, 0.03, 4, cA('#ffd34d', 1), FLAT, 0.5, false, false, 0, TP, PI / 4);
+  });
+  var pr = hideBox(map, 22, 22, 13, 11, 0.1, 0)[0];
+  if (pr) {
+    pr.dv = 1;
+    mCyl(A, 22, 22, 0, 0.12, 6.2, 6.1, 18, cA('#b99a5a'), 11, 0.3, true, true);
+    mDisc(A, 22, 22, 0.135, 5.5, 18, cA('#35c6c9'), 4, 0.3);
+    mRing(A, 22, 22, 0.145, 2.4, 2.9, 14, cA('#6fe6e1', 1), FLAT, 0);
+  }
+  return true;
+}
+
+function trSnow(A, map, o) {
+  var b = hideBox(map, 26, -26, 5.0, 5.0, 6.5, 0)[0];
+  if (!b) return false;
+  b.dv = 1;
+  hideBox(map, 26, -26, 3.0, 3.0, 2.2, 6.5).forEach(function (b2) { b2.dv = 1; });
+  hideBox(map, 26, -26, 9.0, 9.0, 0.5, 8.7).forEach(function (b3) { b3.dv = 1; });
+  hideBox(map, 26, -26, 6.4, 6.4, 0.5, 9.2).forEach(function (b4) { b4.dv = 1; });
+  hideBox(map, 26, -26, 2.4, 2.4, 2.4, 9.7).forEach(function (b5) { b5.dv = 1; });
+  hideBox(map, 26, -26, 1.0, 1.0, 1.8, 12.1).forEach(function (b6) { b6.dv = 1; });
+  mCyl(A, 26, -26, 0, 0.8, 1.7, 1.2, 10, cA('#8fa3bd'), 1, 0.5, true, false);
+  mCylBetween(A, 26, 0.8, -26, 26, 8.9, -26, 0.65, 0.32, 10, cA('#9fb2c9'), 1, 0.5);
+  mSphere(A, 26, 9.6, -26, 3.9, 5, 14, cA('#e8f6ff'), 0, 0.42, 0.5);
+  mSphere(A, 26, 9.68, -26, 3.6, 5, 14, cA('#f7fcff'), 0, 0.42, 0.5);
+  mCylBetween(A, 26, 9.6, -26, 26.7, 12.2, -26, 0.16, 0.08, 7, cA('#7c8ea6'), 1, 0.5);
+  mSphere(A, 26.9, 12.55, -26, 0.4, 4, 8, cA('#ff5a4d', 2), FLAT, 1);
+  mRing(A, 26, -26, 9.3, 4.1, 4.35, 16, cA('#a9e4ff', 1), FLAT, 0);
+  mDome(A, -26, 26, 0, 4.6, 3.2, 4, 14, cA('#eef7ff'), 12, 0.35);
+  mCyl(A, -26, 29.6, 0, 1.5, 1.35, 1.2, 10, cA('#e2f0fb'), 12, 0.4, false, false);
+  mRing(A, -26, 26, 3.2, 2.6, 3.0, 16, cA('#c6e8ff', 1), FLAT, 0);
+  return true;
+}
+
+function trLava(A, map, o) {
+  mCyl(A, -27, -27, 2.0, 4.2, 8.2, 6.4, 12, cA('#472a38'), 12, 0.35, false, false);
+  mCyl(A, -27, -27, 4.2, 6.4, 6.4, 4.6, 12, cA('#55303f'), 12, 0.35, false, false);
+  mCyl(A, -27, -27, 6.4, 7.6, 4.6, 3.4, 12, cA('#65394a'), 12, 0.35, false, false);
+  mCyl(A, -27, -27, 7.4, 8.6, 2.2, 1.5, 12, cA('#ffb02e', 2), 6, 0.4, true, false);
+  mDome(A, -27, -27, 8.6, 1.5, 1.0, 3, 10, cA('#ff7a2e', 2), FLAT, 0.5);
+  mSphere(A, -27, 9.9, -27, 0.5, 4, 8, cA('#ffd34d', 2), FLAT, 1);
+  return true;
+}
+
+function trPlayground(A, map, o) {
+  var b = hideBox(map, -5.5, -5.5, 10.2, 10.2, 0.25, 5.7)[0];
+  if (!b) return false;
+  b.dv = 1;
+  hideBox(map, -5.5, -5.5, 11, 11, 0.4, 7.2).forEach(function (b2) { b2.dv = 1; });
+  mCyl(A, -5.5, -5.5, 5.7, 6.0, 5.35, 5.3, 20, cA('#f4d98a'), 2, 0.5, true, false);
+  mCyl(A, -5.5, -5.5, 7.0, 7.35, 0.14, 0.14, 8, cA('#e6604d'), 1, 0.5, false, false);
+  mCyl(A, -5.5, -5.5, 7.35, 8.35, 6.4, 1.2, 14, cA('#a56bff'), 3, 0.4, false, false);
+  mCyl(A, -5.5, -5.5, 8.35, 8.45, 0.14, 0.14, 8, cA('#e6604d'), 1, 0.5, true, false);
+  mSphere(A, -5.5, 8.75, -5.5, 0.34, 4, 8, cA('#ffd34d', 2), FLAT, 1);
+  hideBox(map, 20, 16, 1.4, 1.4, 2.4, 0).forEach(function (b3) { b3.dv = 1; });
+  mCyl(A, 20, 16, 0, 2.4, 0.3, 0.2, 10, cA('#a56bff'), 1, 0.5, false, false);
+  mDome(A, 20, 16, 2.4, 1.6, 0.9, 3, 12, cA('#ff8a5c'), 4, 0.4);
+  mSphere(A, 20, 3.45, 16, 0.26, 4, 8, cA('#ffd34d', 2), FLAT, 1);
+  return true;
+}
+
+function trCastle(A, map, o) {
+  var TP4 = [[-30, -30], [30, -30], [-30, 30], [30, 30]];
+  for (var i = 0; i < 4; i++) {
+    var p = TP4[i];
+    var b = hideBox(map, p[0], p[1], 7.0, 7.0, 9.5, 0)[0];
+    if (!b) continue;
+    b.dv = 1;
+    hideBox(map, p[0], p[1], 7.4, 7.4, 0.4, 9.5).forEach(function (b2) { b2.dv = 1; });
+    hideBox(map, p[0], p[1], 5.4, 5.4, 2.6, 9.9).forEach(function (b3) { b3.dv = 1; });
+    hideBox(map, p[0], p[1], 3.4, 3.4, 2.4, 12.5).forEach(function (b4) { b4.dv = 1; });
+    hideBox(map, p[0], p[1], 1.4, 1.4, 1.8, 14.9).forEach(function (b5) { b5.dv = 1; });
+    hideBox(map, p[0], p[1], 2.2, 2.2, 0.5, 6.0).forEach(function (b6) { b6.dv = 1; });
+    mCyl(A, p[0], p[1], 0, 9.5, 3.9, 3.65, 14, cA('#8b939c'), 12, 0.4, false, false);
+    mRing(A, p[0], p[1], 9.52, 3.5, 3.95, 16, cA('#9aa2ab'), 12, 0.4);
+    mCyl(A, p[0], p[1], 9.9, 12.6, 3.8, 0.35, 12, cA('#c0392b'), 12, 0.4, false, false);
+    mCyl(A, p[0], p[1], 12.6, 13.0, 0.35, 0.5, 8, cA('#8e2a20'), 12, 0.5, true, false);
+    mCylBetween(A, p[0], 13.0, p[1], p[0], 16.4, p[1], 0.08, 0.05, 6, cA('#5a4632'), FLAT, 0.5);
+    var flc = cA((i === 0 || i === 3) ? '#2f8bff' : '#ff4655', 1);
+    mQuad(A, [p[0], 15.4, p[1]], [p[0] + 1.5, 15.15, p[1]], [p[0] + 1.5, 15.75, p[1]], [p[0], 16.15, p[1]], flc, FLAT, null);
+    mSphere(A, p[0], 16.55, p[1], 0.14, 3, 6, cA('#ffd34d', 2), FLAT, 1);
+    for (var wsl = 0; wsl < 3; wsl++) {
+      var wa = wsl / 3 * TP + 0.5;
+      mCyl(A, p[0] + Math.cos(wa) * 3.85, p[1] + Math.sin(wa) * 3.85, 5.6, 7.0, 0.24, 0.24, 6, cA('#3a414b'), 4, 0.4, false, false);
+    }
+  }
+  var kb = hideBox(map, 0, 0, 14, 14, 6.5, 0)[0];
+  if (kb) {
+    kb.dv = 1;
+    hideBox(map, 0, 0, 14.4, 14.4, 0.45, 6.5).forEach(function (b2) { b2.dv = 1; });
+    hideBox(map, 0, 0, 10, 10, 3.0, 6.95).forEach(function (b3) { b3.dv = 1; });
+    hideBox(map, 0, 0, 7, 7, 2.6, 9.95).forEach(function (b4) { b4.dv = 1; });
+    hideBox(map, 0, 0, 2.4, 2.4, 1.4, 12.55).forEach(function (b5) { b5.dv = 1; });
+    mCyl(A, 0, 0, 0, 6.5, 7.2, 6.95, 16, cA('#8b939c'), 12, 0.4, false, false);
+    mRing(A, 0, 0, 6.52, 6.7, 7.35, 18, cA('#9aa2ab'), 12, 0.4);
+    mCyl(A, 0, 0, 6.95, 10.0, 6.7, 6.45, 16, cA('#767e88'), 12, 0.4, false, false);
+    mCyl(A, 0, 0, 10.0, 13.1, 6.1, 0.5, 12, cA('#c0392b'), 12, 0.4, false, false);
+    mCyl(A, 0, 0, 13.1, 13.45, 0.5, 0.72, 8, cA('#8e2a20'), 12, 0.5, true, false);
+    mSphere(A, 0, 13.85, 0, 0.5, 4, 8, cA('#ffd34d', 2), FLAT, 1);
+    for (var bn = 0; bn < 6; bn++) {
+      var ba = bn / 6 * TP + 0.26;
+      var bxp = Math.cos(ba) * 6.9, bzp = Math.sin(ba) * 6.9;
+      mQuad(A, [bxp - 0.55, 5.9, bzp], [bxp + 0.55, 5.9, bzp], [bxp + 0.5, 3.0, bzp], [bxp - 0.5, 3.0, bzp], cA(bn % 2 ? '#ff4655' : '#2f8bff', 1), FLAT, null);
+    }
+  }
+  return true;
+}
+
+function trStation(A, map, o) {
+  [-1, 1].forEach(function (s) {
+    var col = s < 0 ? '#e8563f' : '#2f7ddc';
+    for (var car = -1; car <= 1; car++) {
+      var cz = car * 22;
+      var b = hideBox(map, s * 20.5, cz, 4.2, 20.5, 3.5, 0.15);
+      if (!b.length) continue;
+      b.forEach(function (bb) { bb.dv = 1; });
+      mCyl(A, s * 20.5, cz, 0.35, 3.15, 2.15, 2.15, 14, cA('#f2f5f9'), 1, 0.5, true, true);
+      mCyl(A, s * 20.5, cz - 9.4, 0.6, 3.1, 2.3, 2.3, 14, cA(col), 4, 0.5, false, false, PI, TP);
+      mCyl(A, s * 20.5, cz + 9.4, 0.6, 3.1, 2.3, 2.3, 14, cA(col), 4, 0.5, false, false, PI, TP);
+      for (var wn = -2; wn <= 2; wn++) {
+        mQuad(A, [s * 20.5 - s * 2.16, 1.55, cz + wn * 3.4 - 0.9], [s * 20.5 - s * 2.16, 1.55, cz + wn * 3.4 + 0.9],
+          [s * 20.5 - s * 2.16, 2.5, cz + wn * 3.4 + 0.9], [s * 20.5 - s * 2.16, 2.5, cz + wn * 3.4 - 0.9], cA('#8fd3ff', 1), FLAT, null);
+      }
+      mSphere(A, s * 20.5 - s * 2.1, 1.2, cz - 10.2, 0.26, 4, 8, cA('#fff3b0', 2), FLAT, 1);
+    }
+  });
+  [[-8, -22], [8, 22]].forEach(function (p) {
+    hideBox(map, p[0], p[1], 7.2, 0.3, 1.3, 4.6).forEach(function (b) { b.dv = 1; });
+    mCylBetween(A, p[0] - 3.4, 5.2, p[1], p[0] + 3.4, 5.2, p[1], 0.68, 0.68, 14, cA('#1f5fd0', 1), FLAT, 0.4);
+    mCylBetween(A, p[0], 5.6, p[1], p[0], 6.6, p[1], 0.14, 0.14, 8, cA('#5b6b80'), 1, 0.5);
+  });
+  return true;
+}
+
+function trDock(A, map, o) {
+  [[-12, -2], [-12, 2], [12, -2], [12, 2]].forEach(function (p) {
+    var b = hideBox(map, p[0], p[1], 1.5, 1.5, 13, 0)[0];
+    if (!b) return;
+    b.dv = 1;
+    mCyl(A, p[0], p[1], 0, 12.6, 0.95, 0.78, 10, cA('#ff8a3c'), 1, 0.5, false, false);
+    mCyl(A, p[0], p[1], 12.6, 13.3, 0.78, 0.95, 10, cA('#f2a35c'), 1, 0.5, true, false);
+  });
+  hideBox(map, 0, -2, 28, 1.0, 0.9, 13).forEach(function (b) { b.dv = 1; });
+  hideBox(map, 0, 2, 28, 1.0, 0.9, 13).forEach(function (b) { b.dv = 1; });
+  mCylBetween(A, -12, 13.7, -2, 12, 13.7, -2, 0.55, 0.55, 10, cA('#ff8a3c'), 1, 0.5);
+  mCylBetween(A, -12, 13.7, 2, 12, 13.7, 2, 0.55, 0.55, 10, cA('#ff8a3c'), 1, 0.5);
+  mCylBetween(A, -12, 13.7, -2, -12, 13.7, 2, 0.5, 0.5, 10, cA('#ff9d55'), 1, 0.5);
+  mCylBetween(A, 12, 13.7, -2, 12, 13.7, 2, 0.5, 0.5, 10, cA('#ff9d55'), 1, 0.5);
+  hideBox(map, 0, 0, 3.2, 4.6, 1.6, 13.9).forEach(function (b) { b.dv = 1; });
+  mCyl(A, 0, 0, 13.7, 15.4, 1.5, 1.2, 10, cA('#f2c23a'), 1, 0.5, true, false);
+  mCylBetween(A, 4, 13.7, 0, 4, 9.0, 0, 0.14, 0.14, 7, cA('#3a4658'), 1, 0.5);
+  mCyl(A, 4, 0, 6.7, 8.8, 1.3, 1.3, 12, cA('#1fa8a0'), 3, 0.5, false, false);
+  mCylBetween(A, 4, 8.8, 0, 4, 9.4, 0, 0.5, 0.4, 8, cA('#8fa3bd'), 1, 0.5);
+  hideBox(map, 0, -37, 26, 7, 3.4, 0).forEach(function (b) { b.dv = 1; });
+  mCyl(A, 0, -37, 0, 2.6, 13.4, 13.4, 20, cA('#f0f3f7'), 1, 0.4, true, true);
+  mRing(A, 0, -37, 2.62, 13.4, 13.6, 20, cA('#d94a3d', 1), FLAT, 0);
+  mCyl(A, 8, -37, 2.6, 6.2, 2.9, 2.7, 10, cA('#e2e8ef'), 1, 0.45, true, false);
+  mDome(A, 8, -37, 6.2, 2.7, 1.1, 3, 10, cA('#bfd9f2', 1), 6, 0.4);
+  mCylBetween(A, 4, 7.2, -37, 12, 7.2, -37, 0.12, 0.12, 6, cA('#8fa3bd'), 1, 0.5);
+  return true;
+}
+
+function trStadium(A, map, o) {
+  [[-36, -30], [36, -30], [-36, 30], [36, 30]].forEach(function (c0) {
+    var b = hideBox(map, c0[0], c0[1], 1.4, 1.4, 15, 0)[0];
+    if (!b) return;
+    b.dv = 1;
+    mCyl(A, c0[0], c0[1], 0, 13.4, 1.05, 0.6, 10, cA('#8fa3bd'), 1, 0.5, false, false);
+    mCyl(A, c0[0], c0[1], 13.4, 14.2, 0.6, 1.1, 10, cA('#a9bccf'), 1, 0.5, true, false);
+    mCylBetween(A, c0[0] - 2.0, 14.6, c0[1], c0[0] + 2.0, 14.6, c0[1], 0.4, 0.34, 8, cA('#fdf6d8', 1), FLAT, 0.5);
+    mCylBetween(A, c0[0], 14.6, c0[1] - 2.0, c0[0], 14.6, c0[1] + 2.0, 0.4, 0.34, 8, cA('#fdf6d8', 1), FLAT, 0.5);
+    mRing(A, c0[0], c0[1], 15.6, 1.7, 2.4, 18, cA('#7fb4ff', 1), FLAT, 0);
+  });
+  var fp = hideBox(map, 0, 0, 0.25, 0.25, 4.2, 0)[0];
+  if (fp) {
+    fp.dv = 1;
+    hideBox(map, 0, 0, 0.2, 2.4, 1.3, 3.2).forEach(function (b2) { b2.dv = 1; });
+    mCyl(A, 0, 0, 0, 4.2, 0.12, 0.09, 8, cA('#8fa3bd'), 1, 0.5, false, false);
+    mQuad(A, [0.06, 3.9, 0], [0.06, 3.9, 1.6], [0.06, 2.9, 1.9], [0.06, 2.9, 0], cA('#ffd34d', 1), FLAT, null);
+    mSphere(A, 0, 4.35, 0, 0.18, 4, 8, cA('#ffe066', 2), FLAT, 1);
+  }
+  return true;
+}
+
+function trLibrary(A, map, o) {
+  var b = hideBox(map, 0, 0, 2.4, 2.4, 2.4, 1.2)[0];
+  if (!b) return false;
+  b.dv = 1;
+  hideBox(map, 0, 0, 1.6, 1.6, 1.2, 0).forEach(function (b2) { b2.dv = 1; });
+  hideBox(map, 0, 0, 2.5, 2.5, 0.3, 3.3).forEach(function (b3) { b3.dv = 1; });
+  mCyl(A, 0, 0, 0, 1.1, 0.55, 0.7, 10, cA('#6d4326'), 2, 0.5, true, false);
+  mSphere(A, 0, 2.35, 0, 1.15, 5, 12, cA('#3f8bff', 0), 4, 1, 0.5);
+  for (var gl = 0; gl < 5; gl++) {
+    var ga = gl / 5 * TP + 0.4;
+    mCylBetween(A, Math.cos(ga) * 1.14, 2.35, Math.sin(ga) * 1.14, Math.cos(ga) * 1.14, 1.25 + Math.sin(ga) * 0.85, Math.sin(ga) * 1.14, 0.035, 0.035, 6, cA('#ffd34d', 1), FLAT, 0.5);
+  }
+  mRing(A, 0, 0, 2.35, 1.2, 1.3, 16, cA('#ffd34d', 1), FLAT, 0);
+  return true;
+}
+
+function trFactory(A, map, o) {
+  [[-30, -30], [30, 30]].forEach(function (p) {
+    var bs = hideBox(map, p[0], p[1], 4.0, 4.0, 4.0, 0)[0];
+    if (!bs) return;
+    bs.dv = 1;
+    hideBox(map, p[0], p[1], 3.4, 3.4, 3.0, 4.0).forEach(function (b2) { b2.dv = 1; });
+    hideBox(map, p[0], p[1], 3.0, 3.0, 3.0, 7.0).forEach(function (b3) { b3.dv = 1; });
+    hideBox(map, p[0], p[1], 2.6, 2.6, 3.0, 10.0).forEach(function (b4) { b4.dv = 1; });
+    hideBox(map, p[0], p[1], 3.2, 3.2, 0.5, 13.0).forEach(function (b5) { b5.dv = 1; });
+    mCyl(A, p[0], p[1], 0, 4.0, 2.35, 2.1, 12, cA('#c9d2dc'), 12, 0.4, false, false);
+    mCyl(A, p[0], p[1], 4.0, 13.0, 2.1, 1.55, 12, cA('#f2f5f9'), 12, 0.4, false, false);
+    mCyl(A, p[0], p[1], 4.6, 5.6, 2.05, 2.02, 12, cA('#e04a4a'), 12, 0.4, false, false);
+    mCyl(A, p[0], p[1], 7.6, 8.6, 1.93, 1.90, 12, cA('#e04a4a'), 12, 0.4, false, false);
+    mCyl(A, p[0], p[1], 10.6, 11.6, 1.83, 1.80, 12, cA('#e04a4a'), 12, 0.4, false, false);
+    mCyl(A, p[0], p[1], 13.0, 13.3, 1.6, 1.5, 12, cA('#2b3440'), 1, 0.5, true, false);
+    mRing(A, p[0], p[1], 13.32, 1.2, 1.42, 12, cA('#ff8a3c', 1), FLAT, 0);
+  });
+  return true;
+}
+
+function trTemple(A, map, o) {
+  var b = hideBox(map, 0, 0, 4.4, 4.4, 1.8, 5.7)[0];
+  if (!b) return false;
+  b.dv = 1;
+  hideBox(map, 0, 0, 2.6, 2.6, 2.0, 7.5).forEach(function (b2) { b2.dv = 1; });
+  hideBox(map, 0, 0, 1.2, 1.2, 1.0, 9.5).forEach(function (b3) { b3.dv = 1; });
+  mCyl(A, 0, 0, 5.7, 7.4, 2.15, 0.1, 4, cA('#e6c96a', 1), FLAT, 0.5, false, false, 0, TP, PI / 4);
+  mSphere(A, 0, 7.75, 0, 0.45, 4, 9, cA('#fff3b0', 2), FLAT, 1);
+  mRing(A, 0, 0, 7.4, 0.02, 0.3, 12, cA('#ffd34d', 2), FLAT, 0);
+  return true;
+}
+
+function trArcade(A, map, o) {
+  var b = hideBox(map, 0, 0, 0.9, 0.9, 4.4, 1.9)[0];
+  if (!b) return false;
+  b.dv = 1;
+  hideBox(map, 0, 0, 2.2, 2.2, 1.2, 0.7).forEach(function (b2) { b2.dv = 1; });
+  mCyl(A, 0, 0, 0.7, 1.85, 1.35, 1.2, 12, cA('#4b2f9a'), 1, 0.5, true, false);
+  mCyl(A, 0, 0, 1.85, 5.6, 0.42, 0.34, 10, cA('#5c3fb5'), 1, 0.5, false, false);
+  mSphere(A, 0, 6.15, 0, 0.85, 5, 12, cA('#ff4d6d', 1), FLAT, 1);
+  mSphere(A, -0.3, 6.5, -0.25, 0.16, 3, 6, cA('#ffffff', 2), FLAT, 1);
+  return true;
+}
+
+function trCanyon(A, map, o) {
+  [[-23, -22, 12, 2.6], [23, 22, 12, 3.2], [23, -22, 10, 2.0], [-23, 22, 10, 2.2]].forEach(function (m) {
+    var x = m[0], z = m[1], w = m[2], h = m[3];
+    mCyl(A, x, z, h - 0.9, h + 0.35, w * 0.62, w * 0.52, 14, cA('#d47a4d'), 12, 0.4, false, false);
+    mCyl(A, x, z, h + 0.35, h + 0.85, w * 0.5, w * 0.16, 12, cA('#c96a45'), 12, 0.4, false, false);
+    mCyl(A, x, z, h, h + 0.5, w * 0.63, w * 0.56, 14, cA('#e08a5a'), 12, 0.4, false, false);
+    for (var k = 0; k < 5; k++) {
+      var a = k / 5 * TP + x;
+      mSphere(A, x + Math.cos(a) * w * 0.3, h + 0.85, z + Math.sin(a) * w * 0.3, 0.5, 3, 6, cA('#6fae4f'), FLAT, 0.8, 0.3);
+    }
+  });
+  mTorusE(A, 0, 3.0, 0, 0, 1, 1, 0, 10.5, 2.6, 1.1, 0, PI, 16, 6, cA('#a8502f'), 12, 0.35);
+  mTorusE(A, 0, 3.0, 0, 0, 1, 1, 0, 11.6, 2.6, 0.28, 0, PI, 16, 4, cA('#c96a45', 1), FLAT, 0.4);
+  return true;
+}
+
+function trMall(A, map, o) {
+  var b = hideBox(map, 0, 0, 1.8, 1.8, 3.2, 0.05)[0];
+  if (!b) return false;
+  b.dv = 1;
+  hideBox(map, 0, 0, 2.4, 2.4, 1.2, 3.25).forEach(function (b2) { b2.dv = 1; });
+  hideBox(map, 0, 0, 1.0, 1.0, 1.0, 4.45).forEach(function (b3) { b3.dv = 1; });
+  mCyl(A, 0, 0, 0.05, 3.4, 0.8, 0.6, 12, cA('#f5f1ea'), 0, 0.4, false, false);
+  mCyl(A, 0, 0, 3.4, 3.65, 0.6, 1.1, 12, cA('#ffffff'), 0, 0.4, true, false);
+  mSphere(A, 0, 4.05, 0, 0.95, 5, 12, cA('#39b6d6', 1), 6, 0.92, 0.4);
+  mSphere(A, 0, 4.55, 0, 0.42, 4, 8, cA('#fff3b0', 2), FLAT, 1);
+  mRing(A, 0, 0, 0.42, 4.9, 5.2, 20, cA('#39b6d6', 1), FLAT, 0);
+  return true;
+}
+
+function trDojo(A, map, o) {
+  var b = hideBox(map, 26, 28, 1.4, 1.4, 2.6, 0.5)[0];
+  if (!b) return false;
+  b.dv = 1;
+  hideBox(map, 26, 28, 2.6, 2.6, 0.5, 0).forEach(function (b2) { b2.dv = 1; });
+  hideBox(map, 26, 28, 1.8, 1.8, 0.3, 3.1).forEach(function (b3) { b3.dv = 1; });
+  mCylBetween(A, 26, 3.4, 28, 26, 1.0, 28, 0.09, 0.09, 7, cA('#6d4a2a'), 2, 0.5);
+  mSphere(A, 26, 1.9, 28, 0.95, 5, 12, cA('#b58b3a'), 4, 0.85, 0.5);
+  mCyl(A, 26, 28, 1.9, 2.3, 0.2, 0.28, 8, cA('#c9a35c'), 4, 0.5, true, false);
+  mSphere(A, 26, 1.05, 28, 0.16, 4, 8, cA('#8f6a28'), FLAT, 1);
+  return true;
+}
+
+function trOrbital(A, map, o) {
+  var b = hideBox(map, 0, 0, 4.6, 4.6, 8.6, 0.4)[0];
+  if (!b) return false;
+  b.dv = 1;
+  mCyl(A, 0, 0, 0.4, 5.2, 2.6, 2.45, 14, cA('#c7d8ef'), 8, 0.45, false, false);
+  mCyl(A, 0, 0, 5.2, 8.2, 2.45, 2.2, 14, cA('#dbe8f8'), 8, 0.45, false, false);
+  mCyl(A, 0, 0, 8.2, 9.0, 2.2, 1.7, 12, cA('#eef5fd'), 8, 0.45, true, false);
+  mCyl(A, 0, 0, 1.9, 6.9, 1.55, 1.55, 14, cA('#39e6ff', 1), 6, 0.5, false, false);
+  mCyl(A, 0, 0, 1.8, 2.3, 2.62, 2.62, 14, cA('#39e6ff', 2), FLAT, 0.5, false, false);
+  mCyl(A, 0, 0, 3.8, 4.3, 2.62, 2.62, 14, cA('#b26bff', 2), FLAT, 0.5, false, false);
+  mCyl(A, 0, 0, 5.8, 6.3, 2.62, 2.62, 14, cA('#39e6ff', 2), FLAT, 0.5, false, false);
+  mSphere(A, 0, 9.5, 0, 1.1, 4, 10, cA('#ffffff', 2), FLAT, 1);
+  mRing(A, 0, 0, 9.4, 1.4, 1.62, 14, cA('#39e6ff', 1), FLAT, 0);
+  var db = hideBox(map, 0, -32, 9.0, 9.0, 0.5, 4.6)[0];
+  if (db) {
+    db.dv = 1;
+    mDome(A, 0, -32, 4.6, 4.7, 3.2, 4, 14, cA('#8fd2ff', 1), 6, 0.4);
+    mRing(A, 0, -32, 4.62, 4.5, 4.85, 16, cA('#39e6ff', 1), FLAT, 0);
+  }
+  return true;
+}
+
+function trSkycastle(A, map, o) {
+  var b = hideBox(map, 0, 0, 8.4, 8.4, 8.6, 0)[0];
+  if (!b) return false;
+  b.dv = 1;
+  hideBox(map, 0, 0, 9.6, 9.6, 0.7, 8.6).forEach(function (b2) { b2.dv = 1; });
+  hideBox(map, 0, 0, 4.2, 4.2, 1.4, 9.3).forEach(function (b3) { b3.dv = 1; });
+  hideBox(map, 0, 0, 2.2, 2.2, 2.2, 10.7).forEach(function (b4) { b4.dv = 1; });
+  hideBox(map, 0, 0, 1.0, 1.0, 1.4, 12.9).forEach(function (b5) { b5.dv = 1; });
+  mCyl(A, 0, 0, 0, 8.6, 5.6, 5.3, 18, cA('#f8fbff'), 0, 0.4, false, false);
+  mCyl(A, 0, 0, 8.6, 9.3, 5.45, 5.75, 18, cA('#e3eefb'), 0, 0.4, true, false);
+  mRing(A, 0, 0, 2.82, 5.55, 5.92, 18, cA('#ffd34d', 2), FLAT, 0);
+  mRing(A, 0, 0, 5.82, 5.55, 5.92, 18, cA('#ffd34d', 2), FLAT, 0);
+  mCyl(A, 0, 0, 9.3, 10.7, 1.95, 1.0, 12, cA('#7df6ff', 2), 6, 0.5, true, false);
+  mCyl(A, 0, 0, 10.7, 11.4, 1.0, 0.55, 10, cA('#ffffff', 2), 6, 0.5, true, false);
+  mSphere(A, 0, 11.7, 0, 0.6, 4, 10, cA('#eaffff', 2), FLAT, 1);
+  [[-8.6, -8.6], [8.6, -8.6], [-8.6, 8.6], [8.6, 8.6]].forEach(function (p, i) {
+    var bt = hideBox(map, p[0], p[1], 3.0, 3.0, 6.6, 0)[0];
+    if (!bt) return;
+    bt.dv = 1;
+    hideBox(map, p[0], p[1], 3.4, 3.4, 0.45, 6.6).forEach(function (b2) { b2.dv = 1; });
+    hideBox(map, p[0], p[1], 2.2, 2.2, 1.0, 7.05).forEach(function (b3) { b3.dv = 1; });
+    hideBox(map, p[0], p[1], 1.2, 1.2, 1.5, 8.05).forEach(function (b4) { b4.dv = 1; });
+    mCyl(A, p[0], p[1], 0, 6.6, 2.15, 2.0, 12, cA('#f8fbff'), 0, 0.4, false, false);
+    mCyl(A, p[0], p[1], 6.6, 7.1, 2.0, 2.3, 12, cA('#e3eefb'), 0, 0.4, true, false);
+    mCyl(A, p[0], p[1], 7.1, 9.3, 2.3, 0.25, 12, cA(i % 2 ? '#b26bff' : '#7df6ff'), 0, 0.4, false, false);
+    mSphere(A, p[0], 9.55, p[1], 0.35, 4, 8, cA('#ffffff', 2), FLAT, 1);
+  });
+  return true;
+}
+
+function trSakura(A, map, o) {
+  var k = hideBox(map, 0, 31.5, 12, 6.4, 4.6, 0.5)[0];
+  if (!k) return false;
+  k.dv = 1;
+  hideBox(map, 0, 31.5, 13.6, 8.0, 0.9, 5.1).forEach(function (b2) { b2.dv = 1; });
+  hideBox(map, 0, 31.5, 10.0, 5.2, 0.6, 6.0).forEach(function (b3) { b3.dv = 1; });
+  mCyl(A, 0, 31.5, 0.5, 4.6, 6.2, 5.9, 14, cA('#c25b3f'), 2, 0.4, false, false);
+  mRing(A, 0, 31.5, 4.62, 6.1, 6.5, 16, cA('#8f231f'), 2, 0.4);
+  mCyl(A, 0, 31.5, 5.1, 6.0, 6.9, 6.5, 16, cA('#3a2a2f'), 1, 0.4, false, false);
+  mCyl(A, 0, 31.5, 6.0, 8.0, 6.5, 3.4, 14, cA('#8f231f'), 12, 0.4, false, false);
+  mCyl(A, 0, 31.5, 8.0, 8.5, 3.4, 3.8, 12, cA('#2a2a33'), 1, 0.4, true, false);
+  mCyl(A, 0, 31.5, 8.5, 9.5, 0.35, 0.1, 8, cA('#ffd34d', 2), FLAT, 0.5, false, false);
+  mSphere(A, 0, 9.7, 31.5, 0.3, 4, 8, cA('#ffe066', 2), FLAT, 1);
+  var pb2 = hideBox(map, 0, 15, 18, 12, 0.16, 0)[0];
+  if (pb2) {
+    pb2.dv = 1;
+    mCyl(A, 0, 15, 0, 0.14, 8.6, 8.5, 22, cA('#b9b3a3'), 0, 0.3, true, true);
+    mDisc(A, 0, 15, 0.15, 8.1, 22, cA('#3fc9c4'), 13, 0.3);
+    mRing(A, 0, 15, 0.16, 3.2, 3.7, 16, cA('#8fe8e2', 1), FLAT, 0);
+    mRing(A, 0, 15, 0.165, 1.2, 1.6, 14, cA('#ffd34d', 1), FLAT, 0);
+  }
+  return true;
+}
+
+function trNeoncity(A, map, o) {
+  var b = hideBox(map, 0, 0, 1.9, 1.9, 6.2, 0.45)[0];
+  if (!b) return false;
+  b.dv = 1;
+  mCyl(A, 0, 0, 0.45, 5.6, 1.05, 0.9, 12, cA('#1c2444'), 8, 0.45, false, false);
+  mCyl(A, 0, 0, 5.6, 6.65, 0.9, 0.5, 12, cA('#2d3a66'), 8, 0.45, true, false);
+  mRing(A, 0, 0, 1.72, 1.0, 1.35, 14, cA('#39e6ff', 2), FLAT, 0);
+  mRing(A, 0, 0, 3.42, 1.0, 1.35, 14, cA('#ff3bd4', 2), FLAT, 0);
+  mRing(A, 0, 0, 5.02, 1.0, 1.35, 14, cA('#39e6ff', 2), FLAT, 0);
+  mSphere(A, 0, 6.0, 0, 0.85, 4, 10, cA('#ffffff', 2), FLAT, 1);
+  mSphere(A, 0, 6.0, 0, 1.05, 3, 8, cA('#ff3bd4', 1), FLAT, 1);
+  [[-13, -37, 4.2, '#39e6ff'], [13, -37, 4.2, '#ff3bd4'], [-13, 37, 4.2, '#ff3bd4'], [13, 37, 4.2, '#39e6ff'],
+   [-37, -13, 4.2, '#ff3bd4'], [-37, 13, 4.2, '#39e6ff'], [37, -13, 4.2, '#39e6ff'], [37, 13, 4.2, '#ff3bd4']].forEach(function (t) {
+    var bb = hideBox(map, t[0], t[1], t[2], t[2], 10.6, 0)[0];
+    if (!bb) return;
+    bb.dv = 1;
+    mCyl(A, t[0], t[1], 0, 10.2, t[2] * 0.58, t[2] * 0.5, 10, cA('#1c2444'), 8, 0.3, false, false);
+    mCyl(A, t[0], t[1], 10.2, 10.6, t[2] * 0.5, t[2] * 0.62, 10, cA('#2d3a66'), 8, 0.3, true, false);
+    mDome(A, t[0], t[1], 10.6, t[2] * 0.62, t[2] * 0.3, 3, 10, cA('#253058'), FLAT, 0.3);
+    mCyl(A, t[0], t[1], 10.6 + t[2] * 0.3, 10.6 + t[2] * 0.3 + 2.6, 0.18, 0.05, 6, cA('#39435f'), FLAT, 0.4, false, false);
+    mSphere(A, t[0], 10.6 + t[2] * 0.3 + 2.8, t[1], 0.32, 4, 8, cA('#ffe066', 2), FLAT, 1);
+    mRing(A, t[0], t[1], 3.2, t[2] * 0.52, t[2] * 0.56, 12, cA(t[3], 1), FLAT, 0);
+    mRing(A, t[0], t[1], 6.6, t[2] * 0.52, t[2] * 0.56, 12, cA(t[3], 1), FLAT, 0);
+  });
+  return true;
+}
+
+var TRANSFORMS = {
+  arena: trArena, crossroads: trCrossroads, starship: trStarship, warehouse: trWarehouse,
+  rooftop: trRooftop, desert: trDesert, snow: trSnow, lava: trLava, playground: trPlayground,
+  castle: trCastle, station: trStation, dock: trDock, stadium: trStadium, library: trLibrary,
+  factory: trFactory, temple: trTemple, arcade: trArcade, canyon: trCanyon, mall: trMall,
+  dojo: trDojo, orbital: trOrbital, skycastle: trSkycastle, sakura: trSakura, neoncity: trNeoncity
+};
+
+/* ============================================================
+   BACKDROPS PER MAP (world identity from afar)
+   ============================================================ */
+var BACKS = {
+  arena: function (A, m) { cityRing(A, m.half, { seed: 11, n: 22, cols: ['#a9ccf2', '#bcd6f4', '#98c2ee', '#cfe0f6'], win: '#ffffff', winEm: 1, hMin: 12, hMax: 26 }); },
+  crossroads: function (A, m) { cityRing(A, m.half, { seed: 22, n: 30, cols: ['#4a586e', '#3a475e', '#55647c', '#2f3b4e'], win: '#ffd9a0', hMin: 18, hMax: 44, wMax: 8, spire: '#ffd34d' }); },
+  starship: function (A, m) {
+    cloudRing(A, m.half, { seed: 3, n: 10, col: '#5f7fd8', yMin: 16, yMax: 30, r: 6 });
+    for (var i = 0; i < 10; i++) { var a = i / 10 * TP, r = m.half + 40 + (i % 3) * 14; mSphere(A, Math.cos(a) * r, 10 + (i % 3) * 8, Math.sin(a) * r, 3 + (i % 3), 3, 6, cA('#8fa8e8', 0), FLAT, 1); }
+  },
+  warehouse: function (A, m) { cityRing(A, m.half, { seed: 5, n: 16, d0: 12, d1: 30, cols: ['#c8b48c', '#d9c7a2', '#b7a37c'], hMin: 8, hMax: 16, wMax: 9 }); },
+  rooftop: function (A, m) { cityRing(A, m.half, { seed: 8, n: 26, d0: 12, d1: 36, cols: ['#2d3a5c', '#35446c', '#42527a'], win: '#ffe9a0', winEm: 1, hMin: 20, hMax: 46, spire: '#ff5ac8' }); },
+  desert: function (A, m) { mountainRing(A, m.half, { seed: 13, n: 14, cols: ['#d9b06a', '#c49a55', '#e2c084'], hMin: 12, hMax: 30, rMin: 16, rMax: 30 }); },
+  snow: function (A, m) { mountainRing(A, m.half, { seed: 6, n: 14, cols: ['#d6ecff', '#c2e2f7'], snow: '#ffffff', hMin: 16, hMax: 40, rMin: 16, rMax: 30 }); cloudRing(A, m.half, { seed: 9, n: 10, col: '#ffffff', yMin: 18, yMax: 30 }); },
+  lava: function (A, m) { mountainRing(A, m.half, { seed: 4, n: 12, cols: ['#3a2430', '#472a38', '#2c1f28'], hMin: 14, hMax: 36, rMin: 16, rMax: 28 }); for (var i = 0; i < 9; i++) { var a = i / 9 * TP + 0.3, r = m.half + 30 + (i % 3) * 12; mCyl(A, Math.cos(a) * r, Math.sin(a) * r, 0, 6 + (i % 3) * 5, 2.4, 0.8, 8, cA('#55303f'), FLAT, 0.3, false, false); mCyl(A, Math.cos(a) * r, Math.sin(a) * r, 6 + (i % 3) * 5, 7 + (i % 3) * 5, 1.0, 0.7, 8, cA('#ff7a2e', 2), FLAT, 0.4, true, false); } },
+  playground: function (A, m) { hillRing(A, m.half, { seed: 15, n: 12, cols: ['#8fd98f', '#a6e2a6', '#7fcf7f'], hMin: 4, hMax: 9, rMin: 12, rMax: 20 }); forestRing(A, m.half, { seed: 16, n: 22, cols: ['#58cc70', '#43bd5e', '#74dc88'], d0: 10, d1: 24, s: 2.6 }); },
+  castle: function (A, m) { forestRing(A, m.half, { seed: 21, n: 26, cols: ['#3f7d4f', '#2f6b42', '#4f8f5f'], d0: 10, d1: 30, s: 3.0 }); mountainRing(A, m.half, { seed: 23, n: 10, cols: ['#8fa3ad', '#7b8f99'], hMin: 12, hMax: 24, rMin: 14, rMax: 24, d0: 40, d1: 70 }); },
+  station: function (A, m) {},
+  dock: function (A, m) {
+    cityRing(A, m.half, { seed: 30, n: 14, d0: 40, d1: 70, cols: ['#8fb2c9', '#a9c2d6'], hMin: 10, hMax: 26 });
+    for (var i = 0; i < 4; i++) { var a = 0.9 + i * 0.55, r = m.half + 30 + (i % 2) * 16, x = Math.cos(a) * r, z = Math.sin(a) * r; mCylBetween(A, x - 8, 2.2, z, x + 8, 1.6, z, 2.6, 2.2, 10, cA(i % 2 ? '#c25b3f' : '#2f6fd6'), 1, 0.3); }
+  },
+  stadium: function (A, m) { cityRing(A, m.half, { seed: 33, n: 18, d0: 16, d1: 38, cols: ['#a9ccf2', '#bcd6f4'], win: '#ffffff', winEm: 1, hMin: 10, hMax: 24 }); },
+  library: function (A, m) {},
+  factory: function (A, m) { cityRing(A, m.half, { seed: 41, n: 14, cols: ['#8a94a8', '#9aa4b8', '#6f7989'], hMin: 10, hMax: 22 }); for (var i = 0; i < 5; i++) { var a = i / 5 * TP + 0.7, r = m.half + 26 + (i % 2) * 10; mCyl(A, Math.cos(a) * r, Math.sin(a) * r, 0, 14 + (i % 3) * 6, 1.8, 1.2, 9, cA('#c9d2dc'), FLAT, 0.3, false, false); } },
+  temple: function (A, m) { forestRing(A, m.half, { seed: 51, n: 26, cols: ['#3f8a4a', '#2f7d3f', '#4f9e5e'], d0: 10, d1: 34, s: 3.4 }); hillRing(A, m.half, { seed: 52, n: 8, cols: ['#7d8b63'], hMin: 5, hMax: 10, d0: 40, d1: 60 }); },
+  arcade: function (A, m) {},
+  canyon: function (A, m) { mountainRing(A, m.half, { seed: 61, n: 14, cols: ['#b85c3a', '#9a4730', '#d47a4d'], hMin: 18, hMax: 44, rMin: 16, rMax: 30 }); },
+  mall: function (A, m) {},
+  dojo: function (A, m) { mountainRing(A, m.half, { seed: 71, n: 9, cols: ['#7f9ab0', '#93aec4'], snow: '#ffffff', hMin: 20, hMax: 40, rMin: 18, rMax: 34, d0: 40, d1: 78 }); forestRing(A, m.half, { seed: 72, n: 14, cols: ['#3f7d4f', '#4f8f5f'], d0: 12, d1: 30, s: 3.0 }); },
+  orbital: function (A, m) {
+    for (var i = 0; i < 14; i++) { var a = i / 14 * TP, r = m.half + 30 + (i % 3) * 18; mSphere(A, Math.cos(a) * r, 8 + (i % 3) * 7, Math.sin(a) * r, 2.4 + (i % 3) * 1.2, 3, 7, cA(i % 2 ? '#39e6ff' : '#b26bff', 1), FLAT, 1); }
+    mRing(A, 0, 0, 20, 60, 61, 40, cA('#39e6ff', 1), FLAT, 0);
+  },
+  skycastle: function (A, m) {
+    cloudRing(A, m.half, { seed: 81, n: 16, col: '#ffffff', yMin: -8, yMax: 6, r: 7 });
+    cloudRing(A, m.half, { seed: 82, n: 12, col: '#f2faff', yMin: 14, yMax: 26, r: 6 });
+    for (var i = 0; i < 6; i++) {
+      var a = i / 6 * TP + 0.4, r = m.half + 34 + (i % 2) * 18, y = 8 + (i % 3) * 9;
+      var x = Math.cos(a) * r, z = Math.sin(a) * r, s = 7 + (i % 3) * 3;
+      mCyl(A, x, z, y - s * 1.3, y, 0.5, s, 14, cA('#cfe3f8'), 17, 0.15, false, false);
+      mDisc(A, x, z, y + 0.05, s, 16, cA('#f3fbff'), 16, 0.12);
+      mDisc(A, x, z, y + 0.08, s * 0.8, 14, cA('#ffffff'), 18, 0.12);
+      mCyl(A, x + s * 0.3, z - s * 0.2, y, y + s * 0.8, s * 0.2, 0, 6, cA('#9bd8ff', 1), FLAT, 0.12, false, false);
+    }
+  },
+  sakura: function (A, m) {
+    mountainRing(A, m.half, { seed: 91, n: 10, cols: ['#9fb8d0', '#b7ccdd'], snow: '#ffffff', hMin: 24, hMax: 46, rMin: 18, rMax: 34, d0: 42, d1: 80 });
+    forestRing(A, m.half, { seed: 92, n: 20, cols: ['#ff9ec4', '#ffb7d5', '#ffd1e3'], d0: 9, d1: 26, s: 2.8 });
+    cloudRing(A, m.half, { seed: 93, n: 8, col: '#ffffff', yMin: 16, yMax: 26, r: 6 });
+  },
+  neoncity: function (A, m) { cityRing(A, m.half, { seed: 95, n: 30, d0: 10, d1: 40, cols: ['#1c2444', '#253058', '#2d3a66'], win: '#ff5fa8', winEm: 1, hMin: 22, hMax: 52, wMax: 8, spire: '#39e6ff' }); },
+  training: function (A, m) { hillRing(A, m.half, { seed: 97, n: 10, cols: ['#8fd98f', '#a6e2a6'], hMin: 4, hMax: 8, rMin: 12, rMax: 18 }); forestRing(A, m.half, { seed: 98, n: 14, cols: ['#58cc70', '#43bd5e'], d0: 10, d1: 22, s: 2.6 }); }
+};
+
+/* ============================================================
+   ENTRY — decorate(map) → sets map.rawVerts / map.hideBoxes
+   ============================================================ */
+RA.MapDeco.decorate = function (map) {
+  if (!map || !map.boxes || map.id === 'hub') return map;
+  if (map.decoDone) return map;
+  try {
+    var A = [];
+    var cfg = CONF[map.id] || {};
+    var fl = cfg.floor;
+    if (fl) floorRect(A, -map.half + 0.2, -map.half + 0.2, map.half - 0.2, map.half - 0.2, 0.028, fl[1], fl[0], fl[2]);
+    if (cfg.wallCol) wallDeco(A, map, cfg);
+    featDeco(A, map, cfg);
+    var tr = TRANSFORMS[map.id];
+    if (tr) tr(A, map, cfg);
+    var bk = BACKS[map.id];
+    if (bk) bk(A, map);
+    map.rawVerts = A;
+    map.hideBoxes = true;
+    map.decoDone = true;
+    map.decoVerts = A.length / 13;
+  } catch (e) {
+    try { console.warn('mapdeco failed for ' + map.id, e); } catch (e2) {}
+    map.rawVerts = null; map.hideBoxes = false; map.decoDone = true;
+  }
+  return map;
+};
+RA.MapDeco.hideBox = hideBox;
+RA.MapDeco.cylFromBox = cylFromBox;
+})(window.RA);

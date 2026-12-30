@@ -649,7 +649,9 @@ window.RA = window.RA || {};
   Renderer.prototype.setMap = function (map) {
     this.map = map;
     var arr = [];
-    if (map.rawVerts && map.rawVerts.length) { // v9.0 — prebuilt curved-mesh vertices (hub plaza)
+    // v10.0 — decorate battle maps with the curved deco layer (rawVerts + hideBoxes)
+    if (RA.MapDeco && RA.MapDeco.decorate && !map.rawVerts && map.boxes && map.id !== 'hub') RA.MapDeco.decorate(map);
+    if (map.rawVerts && map.rawVerts.length) { // v9.0 — prebuilt curved-mesh vertices (hub plaza / v10 map deco)
       var rv = map.rawVerts;
       for (var rk = 0; rk < rv.length; rk++) arr.push(rv[rk]);
     }
@@ -657,6 +659,7 @@ window.RA = window.RA || {};
       var boxes = map.boxes;
       for (var i = 0; i < boxes.length; i++) {
         var b = boxes[i];
+        if (b.dv) continue; // v10.0 — deco-hidden box (redrawn as curved mesh in rawVerts)
         var col = hexRGB(b.color);
         col.push(b.em ? 1 : 0);
         pushBoxR(arr, null, 0, 0, 0, b.x, b.y + b.h * 0.5, b.z, b.w, b.h, b.d, col, b.tile, b.uv);
@@ -857,6 +860,7 @@ window.RA = window.RA || {};
     var boxes = map.boxes;
     for (var i = 0; i < boxes.length; i++) {
       var b = boxes[i];
+      if (b.dv) continue; // v10.0 — deco-hidden boxes stay hidden in the 2D fallback too (rawVerts carry the visuals)
       var c = hexRGB(b.color);
       var em = b.em ? 1 : 0;
       var hx = b.w * 0.5, hy = b.h * 0.5, hz = b.d * 0.5;

@@ -2,7 +2,8 @@
    Clean classic R6 silhouette built for the RA.Geo vertex stream (boxes + custom lathe/patch quads):
      · smooth 28-segment lathe head (rounded top/bottom bevel, soft radial normals — no faceted seams)
      · atlas face decals curved onto the front of the head (classic / smile / serious / neon) + curved eyewear
-     · classic R6 proportions: torso 0.60 × 0.70 × 0.30 · arms 0.28 × 0.72 · legs 0.285 × 0.68 (leg gap ≈ 0.05)
+     · v10.0 head: wider/lower drum (r 0.27, y 1.46..1.86, bevel 0.10) + big round eyes / wide classic smile
+     · classic R6 proportions: torso 0.60 × 0.70 × 0.30 · arms 0.28 × 0.72 (clean sleeve, no cuff bands) · legs 0.285 × 0.68 (leg gap ≈ 0.05)
      · shoulder/hip pivots swing with stride; no shoulder caps poking above the shoulder line
      · back gear anchored strictly behind the torso plane (z ≥ 0.165) — never pierces the arms
      · aura = flat glowing ground ring + small orbiting motes (never crosses the body)
@@ -368,7 +369,6 @@ window.RA = window.RA || {};
     pb(0, 1.368, 0, 0.615, 0.065, 0.315, trim);                 // collar / shoulder trim
     pb(0, 1.06, -0.156, 0.045, 0.54, 0.02, trim);               // zipper stripe
     pb(0, 1.245, -0.157, 0.21, 0.13, 0.02, trim, teamC ? 1 : 0); // chest patch
-    pb(0, 1.245, -0.166, 0.11, 0.07, 0.015, '#ffd34d', 1);
     pb(0, 0.735, 0, 0.615, 0.06, 0.315, dark);                  // belt
     pb(0, 1.412, 0, 0.52, 0.028, 0.26, mixHex(body, '#ffffff', 0.22));
     pb(-0.302, 1.05, 0, 0.012, 0.58, 0.24, mixHex(body, '#000000', 0.16));
@@ -376,21 +376,18 @@ window.RA = window.RA || {};
 
     /* ---------------- ARMS — shoulder pivot y = 1.37, arm blocks float 0.025 off the torso ---------------- */
     var armX = 0.465, armPivot = 1.37;
-    limb(R, -armX, 1.055, 0, 0.28, 0.60, 0.30, sleeve, armL, armPivot);      // sleeve 0.755..1.355
-    limb(R, armX, 1.055, 0, 0.28, 0.60, 0.30, sleeve, armR, armPivot);
-    limb(R, -armX, 1.355, 0, 0.284, 0.045, 0.304, trim, armL, armPivot);     // shoulder band (moves with the arm)
-    limb(R, armX, 1.355, 0, 0.284, 0.045, 0.304, trim, armR, armPivot);
-    limb(R, -armX, 0.795, 0, 0.285, 0.065, 0.305, trim, armL, armPivot);     // cuff
-    limb(R, armX, 0.795, 0, 0.285, 0.065, 0.305, trim, armR, armPivot);
+    // v10.0 — one clean sleeve 0.755..1.395 (meets the torso top: no shoulder gap, no dark wrist/shoulder bands)
+    limb(R, -armX, 1.075, 0, 0.282, 0.64, 0.30, sleeve, armL, armPivot);     // sleeve 0.755..1.395
+    limb(R, armX, 1.075, 0, 0.282, 0.64, 0.30, sleeve, armR, armPivot);
     limb(R, -armX, 0.715, 0, 0.265, 0.115, 0.285, sleeve, armL, armPivot);   // forearm
     limb(R, armX, 0.715, 0, 0.265, 0.115, 0.285, sleeve, armR, armPivot);
     limb(R, -armX, 0.64, 0, 0.25, 0.08, 0.27, skin, armL, armPivot);         // hand
     limb(R, armX, 0.64, 0, 0.25, 0.08, 0.27, skin, armR, armPivot);
 
     /* ---------------- NECK ---------------- */
-    emitDrum(0, 0, 1.395, 1.48, 0.145, 0.02, 18, col(mixHex(skin, '#000000', 0.06), 0), FLAT, 2);
+    emitDrum(0, 0, 1.395, 1.48, 0.16, 0.02, 18, col(mixHex(skin, '#000000', 0.06), 0), FLAT, 2);
     /* ---------------- HEAD — smooth 28-segment lathe (y 1.46..1.90, radius 0.25, generous round bevel 0.09) ---------------- */
-    var HEAD_R = 0.25, HEAD_B = 1.46, HEAD_T = 1.90, HEAD_BEV = 0.09;
+    var HEAD_R = 0.27, HEAD_B = 1.46, HEAD_T = 1.86, HEAD_BEV = 0.10; // v10.0 — squatter, wider R6 head (was the 'egg')
     var headYOff = bob;
     // (bob is applied to the head/headgear below by offsetting every y coordinate through hy())
     var headSkinC = col(skin, 0);
@@ -430,8 +427,8 @@ window.RA = window.RA || {};
     var FACE_C = -Math.PI / 2;
     var inkC = col(eyeCol, 0);
 
-    function faceY(px) { return 1.868 - (px / 128) * 0.24; }            // canvas row → world y (head-local, no bob)
-    function facePhi(px) { return FACE_C + ((px / 128) - 0.5) * 0.96; } // canvas col → angle around the drum
+    function faceY(px) { return 1.83 - (px / 128) * 0.26; }            // canvas row → world y (head-local, no bob) — v10.0 lower on the drum
+    function facePhi(px) { return FACE_C + ((px / 128) - 0.5) * 1.06; } // canvas col → angle around the drum — v10.0 wider spread
     /* ellipse cap on the drum: yLocal already includes bob */
     function fEllipse(phiC, yLocal, rxPhi, ry, radOff, segs, c) {
       segs = segs || 22;
@@ -496,50 +493,50 @@ window.RA = window.RA || {};
     var whiteC = col('#ffffff', 2);
     if (fid === 'smile') {
       var ySm = faceY(51) + headYOff;
-      fEllipse(facePhi(41), ySm, 0.109, 0.0385, 0.005, 22, inkC);
-      fEllipse(facePhi(87), ySm, 0.109, 0.0385, 0.005, 22, inkC);
-      fGlint(facePhi(41), ySm, 1); fGlint(facePhi(87), ySm, 1);
-      fArc(64, 72, 30, 0.10 * Math.PI, 0.90 * Math.PI, 9, inkC);
+      fEllipse(facePhi(38), ySm, 0.153, 0.054, 0.005, 24, inkC);
+      fEllipse(facePhi(90), ySm, 0.153, 0.054, 0.005, 24, inkC);
+      fGlint(facePhi(38), ySm, 1); fGlint(facePhi(90), ySm, 1);
+      fArc(64, 75, 34, 0.10 * Math.PI, 0.90 * Math.PI, 12, inkC);
     } else if (fid === 'serious') {
       var ySr = faceY(57) + headYOff;
-      fEllipse(facePhi(41), ySr, 0.086, 0.0255, 0.005, 20, inkC);
-      fEllipse(facePhi(87), ySr, 0.086, 0.0255, 0.005, 20, inkC);
+      fEllipse(facePhi(38), ySr, 0.120, 0.0357, 0.005, 22, inkC);
+      fEllipse(facePhi(90), ySr, 0.120, 0.0357, 0.005, 22, inkC);
       fLine(24, 36, 56, 46, 8, inkC); fLine(104, 36, 72, 46, 8, inkC);
       fLine(44, 88, 84, 88, 8, inkC);
     } else if (fid === 'neon') {
       var yNe = faceY(52) + headYOff;
-      fEllipse(facePhi(41), yNe, 0.098, 0.0355, 0.005, 22, inkC);
-      fEllipse(facePhi(87), yNe, 0.098, 0.0355, 0.005, 22, inkC);
-      fArc(64, 74, 25, 0.16 * Math.PI, 0.84 * Math.PI, 8, inkC);
-      fEllipse(facePhi(41), yNe, 0.092, 0.032, 0.009, 22, col(eyeCol, 2));
-      fEllipse(facePhi(87), yNe, 0.092, 0.032, 0.009, 22, col(eyeCol, 2));
-      fGlint(facePhi(41), yNe, 1); fGlint(facePhi(87), yNe, 1);
+      fEllipse(facePhi(38), yNe, 0.137, 0.0497, 0.005, 24, inkC);
+      fEllipse(facePhi(90), yNe, 0.137, 0.0497, 0.005, 24, inkC);
+      fArc(64, 76, 30, 0.12 * Math.PI, 0.88 * Math.PI, 11, inkC);
+      fEllipse(facePhi(38), yNe, 0.129, 0.0448, 0.009, 24, col(eyeCol, 2));
+      fEllipse(facePhi(90), yNe, 0.129, 0.0448, 0.009, 24, col(eyeCol, 2));
+      fGlint(facePhi(38), yNe, 1); fGlint(facePhi(90), yNe, 1);
     } else if (fid === 'mask') {
       var yMa = faceY(55) + headYOff;
-      fEllipse(facePhi(41), yMa, 0.088, 0.034, 0.005, 22, inkC);
-      fEllipse(facePhi(87), yMa, 0.088, 0.034, 0.005, 22, inkC);
-      fGlint(facePhi(41), yMa, 1); fGlint(facePhi(87), yMa, 1);
+      fEllipse(facePhi(38), yMa, 0.123, 0.0476, 0.005, 24, inkC);
+      fEllipse(facePhi(90), yMa, 0.123, 0.0476, 0.005, 24, inkC);
+      fGlint(facePhi(38), yMa, 1); fGlint(facePhi(90), yMa, 1);
     } else if (!covered) {
       // classic — big gentle oval eyes + warm smile
       var yCl = faceY(52) + headYOff;
-      fEllipse(facePhi(41), yCl, 0.101, 0.0366, 0.005, 22, inkC);
-      fEllipse(facePhi(87), yCl, 0.101, 0.0366, 0.005, 22, inkC);
-      fGlint(facePhi(41), yCl, 1); fGlint(facePhi(87), yCl, 1);
-      fArc(64, 74, 25, 0.16 * Math.PI, 0.84 * Math.PI, 8, inkC);
+      fEllipse(facePhi(38), yCl, 0.142, 0.0512, 0.005, 24, inkC);
+      fEllipse(facePhi(90), yCl, 0.142, 0.0512, 0.005, 24, inkC);
+      fGlint(facePhi(38), yCl, 1); fGlint(facePhi(90), yCl, 1);
+      fArc(64, 76, 30, 0.12 * Math.PI, 0.88 * Math.PI, 11, inkC);
     }
 
     /* ---------------- EYEWEAR (curved bands on the head drum) ---------------- */
     if (fid === 'shades') {
       headPatch(FACE_C, 0.68, 1.822, 1.735, 0.016, 8, 1, inkC, FLAT, 0.02, 0.02, 0.02, 0.02);
       headPatch(FACE_C - 0.30, 0.12, 1.812, 1.800, 0.022, 2, 1, col('#ffffff', 1), FLAT, 0.02, 0.02, 0.02, 0.02);
-      pb(-0.252, 1.78, 0.03, 0.028, 0.035, 0.26, '#2a3140');
-      pb(0.252, 1.78, 0.03, 0.028, 0.035, 0.26, '#2a3140');
+      pb(-0.275, 1.78, 0.03, 0.028, 0.035, 0.29, '#2a3140');
+      pb(0.275, 1.78, 0.03, 0.028, 0.035, 0.29, '#2a3140');
     } else if (fid === 'visor') {
       headPatch(FACE_C, 0.74, 1.835, 1.725, 0.016, 9, 1, col('#0b1d25', 0), FLAT, 0.02, 0.02, 0.02, 0.02);
       headPatch(FACE_C, 0.62, 1.805, 1.758, 0.024, 8, 1, col(eyeCol, 2), FLAT, 0.02, 0.02, 0.02, 0.02);
       headPatch(FACE_C - 0.34, 0.16, 1.797, 1.789, 0.030, 2, 1, col('#ffffff', 2), FLAT, 0.02, 0.02, 0.02, 0.02);
-      pb(-0.254, 1.78, 0.03, 0.03, 0.05, 0.26, '#0b1d25');
-      pb(0.254, 1.78, 0.03, 0.03, 0.05, 0.26, '#0b1d25');
+      pb(-0.278, 1.78, 0.03, 0.03, 0.05, 0.29, '#0b1d25');
+      pb(0.278, 1.78, 0.03, 0.03, 0.05, 0.29, '#0b1d25');
     } else if (fid === 'cyber') {
       var fr = faceIt.frame || '#1e2530';
       headPatch(FACE_C, 0.74, 1.845, 1.725, 0.018, 9, 1, col(fr, 0), FLAT, 0.02, 0.02, 0.02, 0.02);
@@ -550,9 +547,9 @@ window.RA = window.RA || {};
         headPatch(gx - 0.10, 0.06, 1.798, 1.788, 0.039, 1, 1, col('#ffffff', 2), FLAT, 0.02, 0.02, 0.02, 0.02);
       });
       headPatch(FACE_C, 0.05, 1.82, 1.775, 0.030, 1, 1, col(fr, 0), FLAT, 0.02, 0.02, 0.02, 0.02);
-      pb(-0.256, 1.78, 0.03, 0.03, 0.05, 0.26, fr);
-      pb(0.256, 1.78, 0.03, 0.03, 0.05, 0.26, fr);
-      pb(0.21, 1.87, -0.06, 0.03, 0.10, 0.03, eyeCol, 1);
+      pb(-0.28, 1.78, 0.03, 0.03, 0.05, 0.29, fr);
+      pb(0.28, 1.78, 0.03, 0.03, 0.05, 0.29, fr);
+      pb(0.23, 1.87, -0.065, 0.03, 0.10, 0.03, eyeCol, 1);
     } else if (fid === 'star') {
       [-1, 1].forEach(function (sgn) {
         var gx = FACE_C + sgn * 0.28;
@@ -560,46 +557,46 @@ window.RA = window.RA || {};
         headPatch(gx - 0.125, 0.125, 1.794, 1.778, 0.018, 3, 1, col(eyeCol, 2), FLAT, 0.02, 0.02, 0.02, 0.02);
         headPatch(gx, 0.03, 1.805, 1.785, 0.026, 1, 1, col('#ffffff', 2), FLAT, 0.02, 0.02, 0.02, 0.02);
       });
-      pb(-0.254, 1.78, 0.03, 0.03, 0.03, 0.26, eyeCol, 1);
-      pb(0.254, 1.78, 0.03, 0.03, 0.03, 0.26, eyeCol, 1);
+      pb(-0.278, 1.78, 0.03, 0.03, 0.03, 0.29, eyeCol, 1);
+      pb(0.278, 1.78, 0.03, 0.03, 0.03, 0.29, eyeCol, 1);
     } else if (fid === 'mask') {
       var mc = faceIt.color || '#2b3444', mg = faceIt.glow || '#00e5ff';
       headPatch(FACE_C, 0.62, 1.735, 1.60, 0.016, 8, 2, col(mc, 0), FLAT, 0.02, 0.02, 0.02, 0.02);
       headPatch(FACE_C, 0.46, 1.712, 1.692, 0.024, 6, 1, col(mg, 2), FLAT, 0.02, 0.02, 0.02, 0.02);
       headPatch(FACE_C - 0.30, 0.10, 1.678, 1.622, 0.026, 2, 1, col(mg, 2), FLAT, 0.02, 0.02, 0.02, 0.02);
       headPatch(FACE_C + 0.30, 0.10, 1.678, 1.622, 0.026, 2, 1, col(mg, 2), FLAT, 0.02, 0.02, 0.02, 0.02);
-      pb(-0.236, 1.665, 0.05, 0.03, 0.06, 0.20, mc);
-      pb(0.236, 1.665, 0.05, 0.03, 0.06, 0.20, mc);
+      pb(-0.258, 1.665, 0.055, 0.03, 0.06, 0.22, mc);
+      pb(0.258, 1.665, 0.055, 0.03, 0.06, 0.22, mc);
     }
 
     /* ---------------- HEAD GEAR ---------------- */
     var hid = headIt.id || 'none';
     if (hid === 'cap') {
       var cc = headIt.color || '#e6283f';
-      headBand(1.80, 1.84, 0.262, 28, col(mixHex(cc, '#000000', 0.2), 0));
-      headDome(1.83, 0.262, 1.975, 28, col(cc, 0));
+      headBand(1.80, 1.84, 0.283, 28, col(mixHex(cc, '#000000', 0.2), 0));
+      headDome(1.83, 0.283, 1.975, 28, col(cc, 0));
       pb(0, 1.818 + headYOff, -0.315, 0.40, 0.045, 0.17, mixHex(cc, '#000000', 0.26));   // brim
       pb(0, 1.985 + headYOff, 0, 0.09, 0.035, 0.09, mixHex(cc, '#ffffff', 0.35));           // top button
     } else if (hid === 'beanie') {
       var bnc = headIt.color || '#2f6df6';
-      headBand(1.775, 1.845, 0.268, 28, col(mixHex(bnc, '#000000', 0.24), 0));
-      headDome(1.84, 0.262, 1.975, 28, col(bnc, 0));
+      headBand(1.775, 1.845, 0.290, 28, col(mixHex(bnc, '#000000', 0.24), 0));
+      headDome(1.84, 0.283, 1.975, 28, col(bnc, 0));
       emitDrum(0, 0, 1.955 + headYOff, 2.045 + headYOff, 0.062, 0.05, 16, col(mixHex(bnc, '#ffffff', 0.25), 0), FLAT, 2); // pom-pom
     } else if (hid === 'headset') {
       var hc = headIt.color || '#1e2530', hg = headIt.glow || '#00e5ff';
       for (var hi = -4; hi <= 4; hi++) {
         var ha = hi * 0.27;
         var hR = Geo.mul3(R, Geo.rotZ3(Math.PI / 2 - ha));
-        pbP(hR, Math.sin(ha) * 0.262, 1.70 + Math.cos(ha) * 0.262 + headYOff, 0, 0.05, 0.085, 0.12, hc, 0);
+        pbP(hR, Math.sin(ha) * 0.283, 1.70 + Math.cos(ha) * 0.283 + headYOff, 0, 0.05, 0.085, 0.12, hc, 0);
       }
-      pb(-0.287, 1.72 + headYOff, 0, 0.075, 0.19, 0.20, hc);   // ear cups
-      pb(0.287, 1.72 + headYOff, 0, 0.075, 0.19, 0.20, hc);
-      pb(-0.33, 1.72 + headYOff, 0, 0.03, 0.08, 0.10, hg, 1);
-      pb(0.33, 1.72 + headYOff, 0, 0.03, 0.08, 0.10, hg, 1);
+      pb(-0.31, 1.72 + headYOff, 0, 0.075, 0.19, 0.20, hc);   // ear cups
+      pb(0.31, 1.72 + headYOff, 0, 0.075, 0.19, 0.20, hc);
+      pb(-0.355, 1.72 + headYOff, 0, 0.03, 0.08, 0.10, hg, 1);
+      pb(0.355, 1.72 + headYOff, 0, 0.03, 0.08, 0.10, hg, 1);
       pb(0.22, 1.63 + headYOff, -0.21, 0.055, 0.045, 0.05, hg, 1);  // mic
-      pb(0.26, 1.66 + headYOff, -0.11, 0.035, 0.035, 0.22, hc);
+      pb(0.28, 1.66 + headYOff, -0.12, 0.035, 0.035, 0.24, hc);
     } else if (hid === 'goggles') {
-      headBand(1.81, 1.862, 0.252, 28, col('#222833', 0));
+      headBand(1.81, 1.862, 0.274, 28, col('#222833', 0));
       [-1, 1].forEach(function (sgn) {
         var gx = FACE_C + sgn * 0.30;
         headPatch(gx, 0.235, 1.850, 1.730, 0.018, 3, 1, col(headIt.color || '#ffc93c', 0), FLAT, 0.02, 0.02, 0.02, 0.02);
@@ -609,10 +606,10 @@ window.RA = window.RA || {};
       headPatch(FACE_C, 0.07, 1.812, 1.772, 0.022, 1, 1, col('#222833', 0), FLAT, 0.02, 0.02, 0.02, 0.02);
     } else if (hid === 'crown' || (owner && hid !== 'crown')) {
       var crc = '#ffd34d', gem = '#ff3b5c';
-      headBand(1.868, 1.925, 0.258, 28, col(crc, 1));
+      headBand(1.868, 1.925, 0.280, 28, col(crc, 1));
       for (var ci2 = 0; ci2 < 6; ci2++) {
         var ca2 = ci2 * Math.PI / 3 + Math.PI / 6;
-        var cxp = Math.cos(ca2) * 0.215, czp = Math.sin(ca2) * 0.215;
+        var cxp = Math.cos(ca2) * 0.235, czp = Math.sin(ca2) * 0.235;
         var crR = Geo.mul3(R, Geo.rotY3(-ca2));
         pbP(crR, cxp, 2.00 + headYOff, czp, 0.10, 0.12, 0.10, crc, 1);
         pbP(crR, cxp, 2.075 + headYOff, czp, 0.055, 0.05, 0.055, ci2 % 2 ? gem : '#fff6c8', 2);
@@ -623,16 +620,16 @@ window.RA = window.RA || {};
     }
     if (hid === 'helmet') {
       var hlc = headIt.color || '#3b4a63', hlg = headIt.glow || '#00e5ff';
-      headBand(1.79, 1.85, 0.268, 28, col(mixHex(hlc, '#000000', 0.25), 0));
-      headDome(1.84, 0.272, 1.985, 28, col(hlc, 0));
-      pb(0, 1.855 + headYOff, -0.28, 0.40, 0.05, 0.11, mixHex(hlc, '#000000', 0.35)); // visor brim
+      headBand(1.79, 1.85, 0.290, 28, col(mixHex(hlc, '#000000', 0.25), 0));
+      headDome(1.84, 0.293, 1.985, 28, col(hlc, 0));
+      pb(0, 1.855 + headYOff, -0.30, 0.40, 0.05, 0.11, mixHex(hlc, '#000000', 0.35)); // visor brim
       headPatch(FACE_C, 0.50, 1.875, 1.838, 0.030, 6, 1, col(hlg, 2), FLAT, 0.02, 0.02, 0.02, 0.02);
       pb(0, 2.00 + headYOff, 0, 0.11, 0.05, 0.42, hlg, 1);        // top ridge
-      pb(-0.30, 1.72 + headYOff, 0, 0.065, 0.20, 0.30, hlc);      // ear guards (sides of the drum)
-      pb(0.30, 1.72 + headYOff, 0, 0.065, 0.20, 0.30, hlc);
+      pb(-0.325, 1.72 + headYOff, 0, 0.065, 0.20, 0.30, hlc);      // ear guards (sides of the drum)
+      pb(0.325, 1.72 + headYOff, 0, 0.065, 0.20, 0.30, hlc);
     } else if (hid === 'headband') {
       var hbc = headIt.color || '#e6283f';
-      headBand(1.80, 1.882, 0.252, 28, col(hbc, 0));
+      headBand(1.80, 1.882, 0.274, 28, col(hbc, 0));
       headPatch(FACE_C, 0.42, 1.868, 1.812, 0.012, 5, 1, col(mixHex(hbc, '#ffffff', 0.35), 0), FLAT, 0.02, 0.02, 0.02, 0.02);
       var fl2 = Math.sin(time * 6) * 0.05 + Math.sin(walk) * 0.04 * moving;
       pb(-0.05 + fl2 * 0.5, 1.80 + headYOff, 0.30, 0.07, 0.05, 0.22, hbc);
@@ -642,16 +639,16 @@ window.RA = window.RA || {};
       var earTw = Math.sin(time * 2.4 + 1) * 0.05;
       [-1, 1].forEach(function (sgn) {
         var eR = Geo.mul3(R, Geo.rotZ3(-sgn * (0.10 + earTw)));
-        pbP(eR, sgn * 0.145, 2.14 + headYOff, 0, 0.135, 0.46, 0.10, bnc2, 0);
-        pbP(eR, sgn * 0.145, 2.13 + headYOff, -0.052, 0.065, 0.34, 0.03, bin, 0);
+        pbP(eR, sgn * 0.16, 2.14 + headYOff, 0, 0.135, 0.46, 0.10, bnc2, 0);
+        pbP(eR, sgn * 0.16, 2.13 + headYOff, -0.056, 0.065, 0.34, 0.03, bin, 0);
       });
       pb(0, 1.925 + headYOff, 0, 0.30, 0.05, 0.30, bnc2);
     } else if (hid === 'cat') {
       var ctc = headIt.color || '#2b3340', cin = headIt.inner || '#ff7aa2';
       [-1, 1].forEach(function (sgn) {
-        pb(sgn * 0.175, 1.955 + headYOff, 0, 0.17, 0.13, 0.14, ctc);
-        pb(sgn * 0.165, 2.045 + headYOff, 0, 0.085, 0.10, 0.085, ctc);
-        pb(sgn * 0.175, 1.965 + headYOff, -0.062, 0.10, 0.085, 0.04, cin);
+        pb(sgn * 0.19, 1.955 + headYOff, 0, 0.17, 0.13, 0.14, ctc);
+        pb(sgn * 0.18, 2.045 + headYOff, 0, 0.085, 0.10, 0.085, ctc);
+        pb(sgn * 0.19, 1.965 + headYOff, -0.067, 0.10, 0.085, 0.04, cin);
       });
     } else if (hid === 'halo') {
       var hl = headIt.color || '#ffe066', hlg2 = headIt.glow || '#fff3b0';
@@ -660,22 +657,22 @@ window.RA = window.RA || {};
       for (var hk = 0; hk < 14; hk++) {
         var hf = hk / 14 * Math.PI * 2;
         var hR2 = Geo.mul3(R, Geo.rotY3(-hf));
-        pbP(hR2, Math.cos(hf) * 0.26, hy, Math.sin(hf) * 0.26, 0.055, 0.045, 0.15, hl, 2);
+        pbP(hR2, Math.cos(hf) * 0.285, hy, Math.sin(hf) * 0.285, 0.055, 0.045, 0.15, hl, 2);
       }
       for (var hk2 = 0; hk2 < 10; hk2++) {
         var hf2 = hk2 / 10 * Math.PI * 2;
         var hR3 = Geo.mul3(R, Geo.rotY3(-hf2));
-        pbP(hR3, Math.cos(hf2) * 0.18, hy + 0.03, Math.sin(hf2) * 0.18, 0.04, 0.02, 0.09, hlg2, 2);
+        pbP(hR3, Math.cos(hf2) * 0.195, hy + 0.03, Math.sin(hf2) * 0.195, 0.04, 0.02, 0.09, hlg2, 2);
       }
     } else if (hid === 'horns') {
       var hnc = headIt.color || '#e6283f', hng = headIt.glow || '#ff6b80';
       [-1, 1].forEach(function (sgn) {
         var hnR = Geo.mul3(R, Geo.rotZ3(-sgn * 0.30));
-        pbP(hnR, sgn * 0.18, 1.955 + headYOff, 0, 0.10, 0.15, 0.10, hnc, 1);
+        pbP(hnR, sgn * 0.195, 1.955 + headYOff, 0, 0.10, 0.15, 0.10, hnc, 1);
         var hnR2 = Geo.mul3(R, Geo.rotZ3(-sgn * 0.62));
-        pbP(hnR2, sgn * 0.245, 2.06 + headYOff, 0, 0.085, 0.15, 0.085, hnc, 1);
+        pbP(hnR2, sgn * 0.265, 2.06 + headYOff, 0, 0.085, 0.15, 0.085, hnc, 1);
         var hnR3 = Geo.mul3(R, Geo.rotZ3(-sgn * 0.95));
-        pbP(hnR3, sgn * 0.31, 2.145 + headYOff, 0, 0.06, 0.12, 0.06, hng, 2);
+        pbP(hnR3, sgn * 0.335, 2.145 + headYOff, 0, 0.06, 0.12, 0.06, hng, 2);
       });
     }
     if (boss && !owner) {

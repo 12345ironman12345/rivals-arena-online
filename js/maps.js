@@ -1,4 +1,4 @@
-/* RIVALS ARENA v9.0 — static game data: 24 distinct maps (+ 구름 성채 · 벚꽃 정원 · 네온 시티), 48 weapons (+9 OP), skins, 7 rank tiers, difficulties, expanded avatar cosmetics */
+/* RIVALS ARENA v10.0 — static game data: 24 distinct maps (+ 구름 성채 · 벚꽃 정원 · 네온 시티), 48 weapons (+9 OP), skins, 7 rank tiers, difficulties, expanded avatar cosmetics */
 window.RA = window.RA || {};
 (function (RA) {
   'use strict';
@@ -10,6 +10,10 @@ window.RA = window.RA || {};
 
   /* ============================== SHARED STRUCTURE HELPERS ============================== */
   function bx(B, x, z, w, d, h, color, tile, y, uv, em) { B.push(b(x, z, w, d, h, color, tile, y, uv, em)); }
+
+  // v10.0 — feature journal: boxy props whose visual mesh is rebuilt as curved geometry by js/mapdeco.js.
+  // Collision/nav boxes still carry the gameplay footprint; mapdeco hides the box mesh (dv:1) and redraws it round.
+  function feat(B, o) { if (B) { if (!B.__feat) B.__feat = []; B.__feat.push(o); } }
 
   // Boundary shell: floor + 4 walls + wall caps + optional neon trim line
   function shell(B, half, H, o) {
@@ -56,6 +60,7 @@ window.RA = window.RA || {};
     };
   }
   function addPads(B, pads, baseCol) {
+    pads.forEach(function (p) { feat(B, { t: 'pad', x: p.x, z: p.z, color: p.color }); });
     pads.forEach(function (p) {
       bx(B, p.x, p.z, 2.4, 2.4, 0.14, baseCol || '#46587a', 1, 0, 0.7);
       bx(B, p.x, p.z, 1.9, 1.9, 0.08, p.color || '#4fd8ff', 6, 0.14, 0.5, 1);
@@ -71,6 +76,7 @@ window.RA = window.RA || {};
   }
   // Arch: two posts + lintel. along = 'x' (posts separated along x) or 'z'
   function arch(B, cx, cz, along, span, h, th, col, tile, capCol) {
+    feat(B, { t: 'arch', cx: cx, cz: cz, along: along, span: span, h: h, th: th, col: col, tile: tile, capCol: capCol });
     var d = span / 2;
     if (along === 'z') {
       bx(B, cx, cz - d, th, th, h, col, tile, 0, 0.5);
@@ -85,6 +91,7 @@ window.RA = window.RA || {};
     }
   }
   function ringOf(B, cx, cz, r, n, w, h, col, tile, capCol, a0) {
+    feat(B, { t: 'ring', cx: cx, cz: cz, r: r, n: n, w: w, h: h, col: col, tile: tile, capCol: capCol, a0: a0 || 0 });
     a0 = a0 || 0;
     for (var i = 0; i < n; i++) {
       var a = a0 + i / n * Math.PI * 2;
@@ -116,6 +123,7 @@ window.RA = window.RA || {};
   }
   function treePine(B, x, z, s, leafCol, snowCap) {
     s = s || 1; leafCol = leafCol || '#2f7d4f';
+    feat(B, { t: 'pine', x: x, z: z, s: s, leaf: leafCol, snow: !!snowCap });
     bx(B, x, z, 0.55 * s, 0.55 * s, 2.2 * s, '#6b4a2a', 2, 0, 0.7);
     bx(B, x, z, 2.8 * s, 2.8 * s, 1.4 * s, leafCol, 11, 2.0 * s, 0.5);
     bx(B, x, z, 2.0 * s, 2.0 * s, 1.2 * s, leafCol, 11, 3.3 * s, 0.5);
@@ -123,6 +131,7 @@ window.RA = window.RA || {};
   }
   function palmTree(B, x, z, s) {
     s = s || 1;
+    feat(B, { t: 'palm', x: x, z: z, s: s });
     bx(B, x, z, 0.55 * s, 0.55 * s, 4.2 * s, '#9c7444', 2, 0, 0.7);
     bx(B, x, z, 4.2 * s, 0.8 * s, 0.4 * s, '#2f9e55', 11, 4.1 * s, 0.5);
     bx(B, x, z, 0.8 * s, 4.2 * s, 0.4 * s, '#37b866', 11, 4.0 * s, 0.5);
@@ -2152,7 +2161,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '9.0';
+  RA.VERSION = '10.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2338,7 +2347,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '9.0';
+  RA.VERSION = '10.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {

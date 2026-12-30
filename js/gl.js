@@ -409,21 +409,23 @@ window.RA = window.RA || {};
   var FS_WORLD = [
     FS_PREC,
     'varying vec3 vN; varying vec2 vUV; varying vec4 vCol; varying float vTile; varying float vFog; varying vec3 vWP;',
-    'uniform sampler2D uTex; uniform vec3 uFog; uniform vec3 uLight; uniform float uTime;',
+    'uniform sampler2D uTex; uniform vec3 uFog; uniform vec3 uLight; uniform float uTime; uniform float uAlpha;',
     'void main(){',
     '  vec2 cell = vec2(mod(vTile, 4.0), floor(vTile / 4.0));',
     '  vec2 f = fract(vUV) * 0.96 + 0.02;',
-    '  vec3 t = texture2D(uTex, (cell + f) * vec2(0.25, 0.2)).rgb;',,
+    '  vec3 t = texture2D(uTex, (cell + f) * vec2(0.25, 0.2)).rgb;',
     '  t = clamp((t - 0.5) * 1.04 + 0.50, 0.0, 1.0);',
     '  vec3 n = normalize(vN);',
     '  float diff = max(dot(n, normalize(uLight)), 0.0);',
+    '  float gm = step(uAlpha, 0.99);',            // v12.0 — translucent glass pass (vCol.a = glass opacity)
     '  float lit = 0.80 + 0.28 * diff + 0.07 * max(n.y, 0.0);',
-    '  float em = step(0.5, vCol.a);',
+    '  float em = (1.0 - gm) * step(0.5, vCol.a);',
     '  float pulse = 1.0;',
-    '  if (vCol.a > 1.5) pulse = 0.93 + 0.09 * sin(uTime * 5.0 + vWP.y * 2.0 + vWP.x * 0.7);',
-    '  vec3 base = min(vec3(1.0), t * vCol.rgb * mix(vec3(lit), vec3(1.16 * pulse), em));',
-    '  float fogA = clamp(vFog, 0.0, 0.42) * (1.0 - em * 0.85);',
-    '  gl_FragColor = vec4(mix(base, uFog, fogA), 1.0);',
+    '  if (vCol.a > 1.5 && gm < 0.5) pulse = 0.93 + 0.09 * sin(uTime * 5.0 + vWP.y * 2.0 + vWP.x * 0.7);',
+    '  float baseLit = mix(lit, 0.88 + 0.20 * diff + 0.08 * max(n.y, 0.0), gm);',
+    '  vec3 base = min(vec3(1.0), t * vCol.rgb * mix(vec3(baseLit), vec3(1.16 * pulse), em));',
+    '  float fogA = clamp(vFog, 0.0, 0.42) * (1.0 - em * 0.85) * (1.0 - 0.45 * gm);',
+    '  gl_FragColor = vec4(mix(base, uFog, fogA), mix(1.0, vCol.a, gm));',
     '}'
   ].join('\n');
   var VS_SKY = [
@@ -484,6 +486,7 @@ window.RA = window.RA || {};
     this.mode = '2d';
     this.gl = null;
     this.worldData = null; this.worldCount = 0;
+    this.glassData = null; this.glassCount = 0;
     this.fbWorld = null;
     this.time = 0;
     this.w = 0; this.h = 0;
@@ -567,7 +570,7 @@ window.RA = window.RA || {};
         uVP: gl.getUniformLocation(this.pWorld, 'uVP'), uCam: gl.getUniformLocation(this.pWorld, 'uCam'),
         uFogDensity: gl.getUniformLocation(this.pWorld, 'uFogDensity'), uTex: gl.getUniformLocation(this.pWorld, 'uTex'),
         uFog: gl.getUniformLocation(this.pWorld, 'uFog'), uLight: gl.getUniformLocation(this.pWorld, 'uLight'),
-        uTime: gl.getUniformLocation(this.pWorld, 'uTime')
+        uTime: gl.getUniformLocation(this.pWorld, 'uTime'), uAlpha: gl.getUniformLocation(this.pWorld, 'uAlpha')
       };
       this.pSky = this._compile(VS_SKY, FS_SKY);
       if (!this.pSky) return;
@@ -589,6 +592,7 @@ window.RA = window.RA || {};
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
       this.vboWorld = gl.createBuffer();
+      this.vboGlass = gl.createBuffer();
       this.vboDyn = gl.createBuffer();
       this.vboSky = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vboSky);
@@ -667,11 +671,19 @@ window.RA = window.RA || {};
     }
     this.worldData = new Float32Array(arr);
     this.worldCount = arr.length / 13;
+    // v12.0 — optional translucent glass layer (map.glassVerts, drawn in a blended pass after the opaque world)
+    var ga = (map.glassVerts && map.glassVerts.length) ? map.glassVerts : null;
+    this.glassData = ga ? new Float32Array(ga) : null;
+    this.glassCount = ga ? ga.length / 13 : 0;
     this.fbWorld = null;
     if (this.ok) {
       var gl = this.gl;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vboWorld);
       gl.bufferData(gl.ARRAY_BUFFER, this.worldData, gl.STATIC_DRAW);
+      if (ga) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vboGlass);
+        gl.bufferData(gl.ARRAY_BUFFER, this.glassData, gl.STATIC_DRAW);
+      }
     } else if (!map.hideBoxes) {
       this.fbWorld = buildFallbackWorld(map);
     }
@@ -776,9 +788,37 @@ window.RA = window.RA || {};
     gl.uniform3f(l.uFog, fc[0], fc[1], fc[2]);
     gl.uniform3f(l.uLight, m.light[0], m.light[1], m.light[2]);
     gl.uniform1f(l.uTime, this.time);
+    gl.uniform1f(l.uAlpha, 1.0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vboWorld);
     this._bindWorldAttribs();
     gl.drawArrays(gl.TRIANGLES, 0, this.worldCount);
+  };
+
+  // v12.0 — translucent glass / skylight / railing pass (alpha blending, depth write off)
+  Renderer.prototype.drawGlass = function () {
+    if (!this.ok || !this.glassCount) return;
+    var gl = this.gl, l = this.lWorld, m = this.map;
+    gl.useProgram(this.pWorld);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.uniform1i(l.uTex, 0);
+    gl.uniformMatrix4fv(l.uVP, false, this.vp);
+    gl.uniform3f(l.uCam, this.cam[0], this.cam[1], this.cam[2]);
+    gl.uniform1f(l.uFogDensity, m.fog.density);
+    var fc = hexRGB(m.fog.color);
+    gl.uniform3f(l.uFog, fc[0], fc[1], fc[2]);
+    gl.uniform3f(l.uLight, m.light[0], m.light[1], m.light[2]);
+    gl.uniform1f(l.uTime, this.time);
+    gl.uniform1f(l.uAlpha, 0.5);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vboGlass);
+    this._bindWorldAttribs();
+    gl.drawArrays(gl.TRIANGLES, 0, this.glassCount);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.uniform1f(l.uAlpha, 1.0);
   };
 
   Renderer.prototype._drawArr = function (arr, count, vp, isVM) {
@@ -801,6 +841,7 @@ window.RA = window.RA || {};
       gl.uniform3f(l.uLight, m.light[0], m.light[1], m.light[2]);
     }
     gl.uniform1f(l.uTime, this.time);
+    gl.uniform1f(l.uAlpha, 1.0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vboDyn);
     gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
     this._bindWorldAttribs();

@@ -2106,7 +2106,8 @@ window.RA = window.RA || {};
      ============================================================ */
   function openModal(html) {
     var card = $('modalCard');
-    card.innerHTML = html;
+    card.dataset.fromPause = '';   // clear stale settings-origin flag for every new modal
+    card.innerHTML = '<button type="button" class="ra-x modal-x" id="modalX" data-act="modalClose" aria-label="닫기">✕</button>' + html;
     $('modal').classList.remove('hidden');
     if (Core.syncCursor) Core.syncCursor();
   }
@@ -3532,6 +3533,7 @@ window.RA = window.RA || {};
     try { switchTab(SHEET_META[name].tab, true); } catch (e3) {}
     var sub = (name === 'online' || name === 'quests');
     if (E.title) E.title.textContent = SHEET_META[name].title;
+    var backBtn = $('sheetBack'); if (backBtn) backBtn.classList.remove('hidden');
     if (E.qbtn) E.qbtn.classList.toggle('hidden', !(name === 'online'));
     if (E.rbtn) E.rbtn.classList.toggle('hidden', !(name === 'quests'));
     if (RA.I18n && RA.I18n.translateTree) { try { RA.I18n.translateTree(E.host); } catch (e2) {} }
@@ -3549,6 +3551,8 @@ window.RA = window.RA || {};
     ['lobby', 'armory', 'quests', 'online'].forEach(function (id) { var el = $(id); if (el) el.classList.add('hidden'); });
     try { stopAvatar3DPreview(); } catch (e0) {}
     if (wasOpen && !silent) { try { RA.Sfx.play('ui'); } catch (e1) {} }
+    // v12.0 — re-entry guard: 2.2s cooldown + safe nudge when a sheet closes back to the 3D hub
+    if (wasOpen && !silent) { try { if (RA.Hub && RA.Hub.onSheetClosed) RA.Hub.onSheetClosed(); } catch (eHc) {} }
     if (wasOpen && Core.syncCursor) Core.syncCursor();
   };
   /* quick travelers: open a different 2D screen inside the sheet */
@@ -3561,10 +3565,11 @@ window.RA = window.RA || {};
     var E = sheetEls();
     if (E.bd) E.bd.addEventListener('click', function () { Core.closeSheet(); });
     var x = $('sheetClose'); if (x) x.addEventListener('click', function () { Core.closeSheet(); });
+    var bk = $('sheetBack'); if (bk) bk.addEventListener('click', function () { Core.closeSheet(); });
     if (E.qbtn) E.qbtn.addEventListener('click', function () { sheetTravel('quests'); });
     if (E.rbtn) E.rbtn.addEventListener('click', function () { sheetTravel('online', { onlineTab: 'ranking' }); });
     window.addEventListener('keydown', function (e) {
-      if (e.code !== 'Escape') return;
+      if (e.code !== 'Escape' && e.key !== 'Escape') return;
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName || '')) return;
       if (!sheet.name) return;
       var mdl = $('modal'); if (mdl && !mdl.classList.contains('hidden')) return;
@@ -3975,6 +3980,16 @@ window.RA = window.RA || {};
         if (act === 'gungame') { G.sel.mode = 'gungame'; Core.saveSet('mode', 'gungame'); Core.startMatch(); return; }
       });
       var msx = $('matchSheetClose'); if (msx) msx.addEventListener('click', function () { Core.closeMatchSheet(); });
+      // v12.0 — ESC also closes the match sheet (when no higher modal is on top)
+      window.addEventListener('keydown', function (e) {
+        if (e.code !== 'Escape' && e.key !== 'Escape') return;
+        var mse = $('matchSheet'); if (!mse || mse.classList.contains('hidden')) return;
+        var mdl2 = $('modal'); if (mdl2 && !mdl2.classList.contains('hidden')) return;
+        var mlp2 = $('matchLoadoutModal'); if (mlp2 && !mlp2.classList.contains('hidden')) return;
+        var mp2 = $('mapPickModal'); if (mp2 && !mp2.classList.contains('hidden')) return;
+        e.preventDefault(); e.stopPropagation();
+        Core.closeMatchSheet();
+      }, true);
     })();
     bindRotateOverlay();
     // v4.0 — match-start 4-slot loadout picker bindings
@@ -4121,6 +4136,14 @@ window.RA = window.RA || {};
       else if (act === 'openSettings') { RA.Sfx.play('ui'); openSettings(true); }
       else if (act === 'swapWeapons') { RA.Sfx.play('ui'); closeModal(); G.paused = false; lastTs = 0; Core.openIntermissionLoadout(); }
       else if (act === 'closeSettings') { RA.Sfx.play('click'); closeSettingsResume(); }
+      else if (act === 'modalClose') {
+        RA.Sfx.play('click');
+        var fp = $('modalCard').dataset.fromPause;
+        if (fp === '1' || fp === '0') closeSettingsResume();
+        else if (G.paused) togglePause();
+        else if (G.state === 'matchend') toLobby();
+        else closeModal();
+      }
     });
     $('modal').addEventListener('click', function (e) {
       if (e.target !== $('modal')) return;

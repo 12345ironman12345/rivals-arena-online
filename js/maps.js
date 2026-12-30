@@ -1,4 +1,4 @@
-/* RIVALS ARENA v11.0 — static game data: 28 battle maps (+ 훈련장) incl. 해적선 · 우주 정거장 · 캔디 월드 · 고대 신전, 57 weapons (48 + 9 OP), skins, 9 modes, 7 rank tiers, difficulties, expanded avatar cosmetics */
+/* RIVALS ARENA v12.0 — static game data: 28 battle maps (+ 훈련장) incl. 해적선 · 우주 정거장 · 캔디 월드 · 고대 신전, 57 weapons (48 + 9 OP), skins, 9 modes, 7 rank tiers, difficulties, expanded avatar cosmetics */
 window.RA = window.RA || {};
 (function (RA) {
   'use strict';
@@ -2409,7 +2409,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '11.0';
+  RA.VERSION = '12.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2595,7 +2595,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '11.0';
+  RA.VERSION = '12.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {

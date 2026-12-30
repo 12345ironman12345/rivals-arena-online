@@ -1,4 +1,6 @@
-/* RIVALS ARENA v8.0 — 4 Playable Emotes (👋 손 흔들기 · 💃 댄스 · ✌️ 브이 · 🔥 도발)
+/* RIVALS ARENA v12.0 — 4 Playable Emotes (👋 손 흔들기 · 💃 댄스 · ✌️ 브이 · 🔥 도발)
+   v12.0: R6 pivot/elbow-rigged animations live in js/avatar3d.js (2-axis shoulder/hip + elbow bends + eased hops).
+   This module keeps the shared timer, callout, hotkeys, sound and hub/PvP broadcast sync.
    Usable in the 3D Lobby Hub AND in-match. Local play dispatches a window 'ra:emote'
    event so the Hub (hub_emote broadcast) and PvP room (emote broadcast) sync it live. */
 window.RA = window.RA || {};

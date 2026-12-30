@@ -226,53 +226,128 @@ window.RA = window.RA || {};
       }
     }
 
-    var moving = o.moving == null ? 0 : o.moving;
+    var moving = Math.max(0, Math.min(1, o.moving == null ? 0 : o.moving));
     var walk = o.walk || 0;
     var time = o.time || 0;
     var air = !!o.air;
-    var stride = Math.sin(walk) * 0.74 * moving;
+    /* v12.0 — classic ROBLOX R6 walk / run cycle (true shoulder & hip pivots):
+         · left arm ↔ right leg and right arm ↔ left leg swing opposite (legs ±0.72·m, arms ±0.68·m rad)
+         · swing amplitude scales with the speed factor `moving` and decays smoothly to 0 when stopping
+         · subtle vertical bounce abs(sin)·0.035 (idle breathing when still), feet rest exactly on y=0 */
+    var wsin = Math.sin(walk);
     var idle = Math.sin(time * 2.1) * 0.02;
-    var bob = Math.abs(Math.sin(walk)) * 0.05 * moving + (1 - moving) * (Math.sin(time * 2.1) * 0.008 + 0.008);
-    var legL = stride + (air ? 0.42 : 0), legR = -stride - (air ? 0.26 : 0);
+    var bob = Math.abs(wsin) * 0.035 * moving + (1 - moving) * (Math.sin(time * 2.1) * 0.008 + 0.008);
+    var legL = wsin * 0.72 * moving, legR = -wsin * 0.72 * moving;
     var holding = !!o.weapon;
     var pitch = Math.max(-0.8, Math.min(0.8, o.pitch || 0));
-    var armL = -stride * 0.66 + (air ? -0.55 : 0) + idle * (holding ? 0.6 : 2.2);
-    var armR = holding ? (1.22 + pitch * 0.5) : (stride * 0.66 + (air ? -0.55 : 0) + idle * 2.2);
-    /* v8.0 — 4 playable emotes (R6 arm/body animation) */
+    var armL = -wsin * 0.68 * moving + idle * (holding ? 0.6 : 2.2) + (holding ? 0.05 : 0);
+    var armR = holding ? (1.22 + pitch * 0.5) : (wsin * 0.68 * moving + idle * 2.2);
+    // small natural clearances (kept tiny so there is no side-splay / twist): arms just off the torso, legs hip-width
+    var armLZ0 = holding ? -0.08 : -0.05, armRZ0 = holding ? 0.08 : 0.05;
+    var legLZ0 = -0.025, legRZ0 = 0.025;
+    var armLZ = armLZ0, armRZ = armRZ0, elbL = 0.05, elbR = 0.05, elbLZ = 0, elbRZ = 0;
+    var legLZ = legLZ0, legRZ = legRZ0;
+    /* v12.0 — jump / air pose: arms lifted up-out, legs slightly apart with a small fore/aft split */
+    if (air) {
+      if (holding) { armL = 0.55; armLZ = -0.55; elbL = 0.28; }
+      else { armL = 0.30; armR = 0.30; armLZ = -2.10; armRZ = 2.10; elbL = 0.18; elbR = 0.18; }
+      legL = 0.30; legR = -0.20; legLZ = -0.15; legRZ = 0.15;
+      bob = 0.045;
+    }
+    /* v12.0 — RENEWED EMOTES: shoulder/hip-pivot 2-axis rotations + elbow bends + eased body bounce.
+       Every emote blends in/out with an envelope so there is no pop, and the poses stay clear of the torso/head:
+         👋 wave   — right arm raised out & up, forearm waves side-to-side, gentle bounce
+         💃 dance  — upbeat side-to-side groove, alternating arm pumps, knee lifts + little hops
+         ✌️ v      — both arms thrown up in a V, double victory pumps + hop
+         🔥 taunt  — forward lean, both arms "come on!" pulls, knee bounce */
     var emote = o.emote || '';
     var et = o.emoteT != null ? o.emoteT : time;
-    if (emote === 'wave') {
-      armR = 2.72 + Math.sin(et * 11.5) * 0.34;
-      armL = -stride * 0.35 + 0.08 + Math.sin(et * 5.6) * 0.05;
-      bob += Math.abs(Math.sin(et * 5.6)) * 0.02;
-    } else if (emote === 'dance') {
-      var dph = et * 7.4;
-      armL = 2.35 + Math.sin(dph) * 0.62;
-      armR = 2.35 - Math.sin(dph) * 0.62;
-      legL = Math.sin(dph) * 0.44; legR = -Math.sin(dph) * 0.44;
-      bob += Math.abs(Math.sin(dph)) * 0.12;
-    } else if (emote === 'v') {
-      armL = 2.86 + Math.sin(et * 3.2) * 0.06;
-      armR = 2.86 - Math.sin(et * 3.2) * 0.06;
-      bob += Math.abs(Math.sin(et * 4.4)) * 0.025;
-    } else if (emote === 'taunt') {
-      var tph = et * 8.6;
-      armL = 1.55 + Math.sin(tph) * 0.5;
-      armR = 1.55 - Math.sin(tph) * 0.5;
-      legL = Math.sin(tph) * 0.22; legR = -Math.sin(tph) * 0.22;
-      bob += Math.abs(Math.sin(tph)) * 0.06;
+    var EM_DUR = 3.0;
+    var emEnv = emote ? Math.max(0, Math.min(1, et / 0.20, (EM_DUR - et) / 0.22)) : 0;
+    if (emEnv > 0) {
+      var eA = armL, eB = armR, eAZ = 0, eBZ = 0, eLA = 0.05, eLB = 0.05, eLAZ = 0, eLBZ = 0;
+      var eLL = legL, eLR = legR, eLLZ = 0, eLRZ = 0, hop = 0;
+      if (emote === 'wave') {
+        var wv = Math.sin(et * 9.5);
+        eB = 0.26; eBZ = 2.46 + wv * 0.08; eLB = 0.16; eLBZ = wv * 0.42;      // raised right arm + forearm wave
+        eA = 0.10; eAZ = -0.20; eLA = 0.18; eLAZ = -0.05;                      // left arm relaxed a touch out
+        eLL = -0.06; eLR = 0.08;
+        hop = Math.abs(Math.sin(et * 4.8)) * 0.055;
+      } else if (emote === 'dance') {
+        var dp = et * 7.2, sw = Math.sin(dp), sw2 = Math.sin(dp * 0.5);
+        eA = 0.42 + sw * 0.30; eAZ = -(1.25 - sw * 0.78); eLA = 0.92 + sw * 0.50; eLAZ = 0.22 * sw;
+        eB = 0.42 - sw * 0.30; eBZ = (1.25 + sw * 0.78); eLB = 0.92 - sw * 0.50; eLBZ = 0.22 * sw;
+        eLL = Math.max(0, sw) * 0.52 + 0.06; eLR = Math.max(0, -sw) * 0.52 + 0.06;
+        eLLZ = 0.16 * sw2; eLRZ = 0.16 * sw2;
+        hop = Math.pow(Math.abs(Math.sin(dp)), 1.15) * 0.15;
+      } else if (emote === 'v') {
+        var vp = Math.abs(Math.sin(et * 4.6));
+        eA = 0.16; eAZ = -(2.42 + vp * 0.10); eLA = 0.16 + vp * 0.14; eLAZ = -0.06;
+        eB = 0.16; eBZ = (2.42 + vp * 0.10); eLB = 0.16 + vp * 0.14; eLBZ = 0.06;
+        eLL = 0.08 + vp * 0.06; eLR = 0.08 + vp * 0.06;
+        hop = vp * 0.14;
+      } else if (emote === 'taunt') {
+        var tp = et * 8.4, sw3 = Math.sin(tp);
+        eA = 1.05 + sw3 * 0.50; eAZ = -0.28 - sw3 * 0.12; eLA = 1.28 + sw3 * 0.42; eLAZ = -0.15;
+        eB = 1.05 - sw3 * 0.50; eBZ = 0.28 - sw3 * 0.12; eLB = 1.28 - sw3 * 0.42; eLBZ = 0.15;
+        eLL = 0.14 + Math.max(0, sw3) * 0.34; eLR = 0.14 + Math.max(0, -sw3) * 0.34;
+        hop = Math.abs(sw3) * 0.07;
+      }
+      armL += (eA - armL) * emEnv; armR += (eB - armR) * emEnv;
+      armLZ = armLZ0 + (eAZ - armLZ0) * emEnv; armRZ = armRZ0 + (eBZ - armRZ0) * emEnv;
+      elbL = 0.05 + (eLA - 0.05) * emEnv; elbR = 0.05 + (eLB - 0.05) * emEnv;
+      elbLZ = eLAZ * emEnv; elbRZ = eLBZ * emEnv;
+      legL += (eLL - legL) * emEnv; legR += (eLR - legR) * emEnv;
+      legLZ = legLZ0 + (eLLZ - legLZ0) * emEnv; legRZ = legRZ0 + (eLRZ - legRZ0) * emEnv;
+      ty += hop * emEnv;
     }
 
-    /* rotating limb (box parts) around a pivot on the local Y axis */
-    function limb(R0, cx, cy, cz, sx, sy, sz, hex, ang, pivotY, em, tile, uv) {
-      var RR = R0, dy = cy + bob, dz = cz;
-      if (ang) {
-        var c = Math.cos(ang), s = Math.sin(ang), oy = cy - pivotY;
-        RR = Geo.mul3(R0, Geo.rotX3(ang));
-        dy = oy * c - cz * s + pivotY + bob;
-        dz = oy * s + cz * c;
+    function rotvM(M, x, y, z) { return [M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z]; }
+    /* v12.0 — TRUE pivot rotation: pushBoxR rotates the centre by R too, so re-centre C' = C - P + Mᵀ·P
+       such that R0·M·C' == R0·(P + M·(C-P)) — a box part now orbits its shoulder / hip / elbow pivot correctly. */
+    function pivotCenter(M, C, P) {
+      var Mt = [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
+      var mp = rotvM(Mt, P[0], P[1], P[2]);
+      return [C[0] - P[0] + mp[0], C[1] - P[1] + mp[1], C[2] - P[2] + mp[2]];
+    }
+    /* rotating limb (legs) around a hip pivot — X pitch + optional Z side swing */
+    function limb(R0, cx, cy, cz, sx, sy, sz, hex, ang, pivotY, em, tile, uv, angZ) {
+      var RR = R0, C = [cx, cy, cz];
+      if (ang || angZ) {
+        var M = Geo.mul3(Geo.rotZ3(angZ || 0), Geo.rotX3(ang || 0));
+        RR = Geo.mul3(R0, M);
+        C = pivotCenter(M, C, [cx, pivotY, 0]);
       }
-      Geo.pushBoxR(arr, RR, tx, ty, tz, cx * S, dy * S, dz * S, sx * S, sy * S, sz * S, col(hex, em || 0), tile || FLAT, uv || 0.9);
+      Geo.pushBoxR(arr, RR, tx, ty, tz, C[0] * S, (C[1] + bob) * S, C[2] * S, sx * S, sy * S, sz * S, col(hex, em || 0), tile || FLAT, uv || 0.9);
+    }
+    /* v12.0 — two-segment R6 arm: shoulder pivot (X pitch + Z abduction) + elbow pivot (X bend + Z wave) */
+    var armX2 = 0.465, armPivotY = 1.37;
+    /* forearm / hand: rigid shoulder rotation (m1) then elbow bend (m2e) about the rest-pose elbow E0.
+       World = R·[ E(world elbow after shoulder) + M2·(p - E0) ] + t → pushBoxR(R·M2, t, C') with
+       C' = C - E0 + M2ᵀ·E_world (keeps forearm & hand attached to the sleeve at every angle). */
+    function elbowCenter(M, C, E0, Ew) {
+      var Mt = [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];
+      var mp = rotvM(Mt, Ew[0], Ew[1], Ew[2]);
+      return [C[0] - E0[0] + mp[0], C[1] - E0[1] + mp[1], C[2] - E0[2] + mp[2]];
+    }
+    function drawArm(sgn, angX, angZ, elbowX, elbowZ) {
+      // angZ / elbowZ are already signed in body space (+Z = swing toward +X); no extra sgn here
+      var m1 = Geo.mul3(Geo.rotZ3(angZ), Geo.rotX3(angX));
+      var R1 = Geo.mul3(R, m1);
+      var shX = sgn * armX2;
+      var sh = [shX, armPivotY, 0];
+      var c1 = pivotCenter(m1, [shX, 1.075, 0], sh);
+      Geo.pushBoxR(arr, R1, tx, ty, tz, c1[0] * S, (c1[1] + bob) * S, c1[2] * S, 0.282 * S, 0.64 * S, 0.30 * S, col(sleeve, 0), FLAT, 0.9);
+      // elbow joint: rest-pose E0 rotated with the upper arm
+      var E0 = [shX, 0.76, 0];
+      var e0 = rotvM(m1, 0, E0[1] - armPivotY, 0);
+      var E = [sh[0] + e0[0], sh[1] + e0[1], e0[2]];
+      var m2 = Geo.mul3(m1, Geo.mul3(Geo.rotZ3(elbowZ || 0), Geo.rotX3(elbowX || 0)));
+      var R2 = Geo.mul3(R, m2);
+      var c2 = elbowCenter(m2, [shX, 0.715, 0], E0, E);
+      Geo.pushBoxR(arr, R2, tx, ty, tz, c2[0] * S, (c2[1] + bob) * S, c2[2] * S, 0.265 * S, 0.115 * S, 0.285 * S, col(sleeve, 0), FLAT, 0.9);
+      var c3 = elbowCenter(m2, [shX, 0.64, 0], E0, E);
+      Geo.pushBoxR(arr, R2, tx, ty, tz, c3[0] * S, (c3[1] + bob) * S, c3[2] * S, 0.25 * S, 0.08 * S, 0.27 * S, col(skin, 0), FLAT, 0.9);
     }
 
     /* ---------------- AURA (flat glowing ground ring + small orbiting motes) ---------------- */
@@ -355,14 +430,14 @@ window.RA = window.RA || {};
 
     /* ---------------- LEGS — two clearly separated blocks (gap ≈ 0.05), hip pivot y = 0.70 ---------------- */
     var legX = 0.166, legPivot = 0.70;
-    limb(R, -legX, 0.38, 0, 0.285, 0.64, 0.31, pants, legL, legPivot);
-    limb(R, legX, 0.38, 0, 0.285, 0.64, 0.31, pants, legR, legPivot);
-    limb(R, -legX, 0.075, -0.02, 0.295, 0.15, 0.36, shoe, legL, legPivot);
-    limb(R, legX, 0.075, -0.02, 0.295, 0.15, 0.36, shoe, legR, legPivot);
-    limb(R, -legX, 0.165, -0.02, 0.30, 0.035, 0.365, mixHex(shoe, '#ffffff', 0.25), legL, legPivot);
-    limb(R, legX, 0.165, -0.02, 0.30, 0.035, 0.365, mixHex(shoe, '#ffffff', 0.25), legR, legPivot);
-    limb(R, -legX, 0.56, 0, 0.29, 0.035, 0.315, mixHex(pants, '#ffffff', 0.18), legL, legPivot);
-    limb(R, legX, 0.56, 0, 0.29, 0.035, 0.315, mixHex(pants, '#ffffff', 0.18), legR, legPivot);
+    limb(R, -legX, 0.38, 0, 0.285, 0.64, 0.31, pants, legL, legPivot, 0, FLAT, 0.9, legLZ);
+    limb(R, legX, 0.38, 0, 0.285, 0.64, 0.31, pants, legR, legPivot, 0, FLAT, 0.9, legRZ);
+    limb(R, -legX, 0.075, -0.02, 0.295, 0.15, 0.36, shoe, legL, legPivot, 0, FLAT, 0.9, legLZ);
+    limb(R, legX, 0.075, -0.02, 0.295, 0.15, 0.36, shoe, legR, legPivot, 0, FLAT, 0.9, legRZ);
+    limb(R, -legX, 0.165, -0.02, 0.30, 0.035, 0.365, mixHex(shoe, '#ffffff', 0.25), legL, legPivot, 0, FLAT, 0.9, legLZ);
+    limb(R, legX, 0.165, -0.02, 0.30, 0.035, 0.365, mixHex(shoe, '#ffffff', 0.25), legR, legPivot, 0, FLAT, 0.9, legRZ);
+    limb(R, -legX, 0.56, 0, 0.29, 0.035, 0.315, mixHex(pants, '#ffffff', 0.18), legL, legPivot, 0, FLAT, 0.9, legLZ);
+    limb(R, legX, 0.56, 0, 0.29, 0.035, 0.315, mixHex(pants, '#ffffff', 0.18), legR, legPivot, 0, FLAT, 0.9, legRZ);
 
     /* ---------------- TORSO (classic 2:2:1 block: 0.60 w × 0.70 h × 0.30 d, y 0.70..1.40) ---------------- */
     pb(0, 1.05, 0, 0.60, 0.70, 0.30, body);
@@ -376,13 +451,9 @@ window.RA = window.RA || {};
 
     /* ---------------- ARMS — shoulder pivot y = 1.37, arm blocks float 0.025 off the torso ---------------- */
     var armX = 0.465, armPivot = 1.37;
-    // v10.0 — one clean sleeve 0.755..1.395 (meets the torso top: no shoulder gap, no dark wrist/shoulder bands)
-    limb(R, -armX, 1.075, 0, 0.282, 0.64, 0.30, sleeve, armL, armPivot);     // sleeve 0.755..1.395
-    limb(R, armX, 1.075, 0, 0.282, 0.64, 0.30, sleeve, armR, armPivot);
-    limb(R, -armX, 0.715, 0, 0.265, 0.115, 0.285, sleeve, armL, armPivot);   // forearm
-    limb(R, armX, 0.715, 0, 0.265, 0.115, 0.285, sleeve, armR, armPivot);
-    limb(R, -armX, 0.64, 0, 0.25, 0.08, 0.27, skin, armL, armPivot);         // hand
-    limb(R, armX, 0.64, 0, 0.25, 0.08, 0.27, skin, armR, armPivot);
+    // v12.0 — sleeve / forearm / hand via shoulder+elbow pivots (identical to v10 look when angles are 0)
+    drawArm(-1, armL, armLZ, elbL, elbLZ);
+    drawArm(1, armR, armRZ, elbR, elbRZ);
 
     /* ---------------- NECK ---------------- */
     emitDrum(0, 0, 1.395, 1.48, 0.16, 0.02, 18, col(mixHex(skin, '#000000', 0.06), 0), FLAT, 2);
@@ -682,11 +753,12 @@ window.RA = window.RA || {};
       headPatch(FACE_C + 0.175, 0.075, 1.80, 1.74, 0.012, 2, 1, col('#ffe45c', 2), FLAT, 0.02, 0.02, 0.02, 0.02);
     }
     if (emote) {
+      // v12.0 — sparkle orbit lifted to y≈2.60 so it never touches the chubby R6 head / headgear (halo max ~2.25)
       var ecol = emote === 'taunt' ? '#ff7a3d' : (emote === 'dance' ? '#ff6fd0' : (emote === 'v' ? '#7df6ff' : '#ffe066'));
-      for (var ei = 0; ei < 3; ei++) {
-        var ea = et * 5.2 + ei * 2.094;
-        var ey2 = 2.24 + 0.12 * Math.sin(et * 6 + ei * 1.7);
-        Geo.pushBoxR(arr, R, tx, ty, tz, Math.cos(ea) * 0.34 * S, ey2 * S, Math.sin(ea) * 0.34 * S, 0.09 * S, 0.09 * S, 0.09 * S, col(ecol, 2), FLAT, 0.9);
+      for (var ei = 0; ei < 4; ei++) {
+        var ea = et * 5.2 + ei * 1.571;
+        var ey2 = 2.62 + 0.10 * Math.sin(et * 6 + ei * 1.7);
+        Geo.pushBoxR(arr, R, tx, ty, tz, Math.cos(ea) * 0.42 * S, ey2 * S, Math.sin(ea) * 0.42 * S, 0.10 * S, 0.10 * S, 0.10 * S, col(ecol, 2), FLAT, 0.9);
       }
     }
     if (owner) {

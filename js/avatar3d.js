@@ -1,4 +1,7 @@
-/* RIVALS ARENA — v9.0 shared 3D avatar renderer (js/avatar3d.js)
+/* RIVALS ARENA — v14.0 shared 3D avatar renderer (js/avatar3d.js)
+   v14.0 — R6 locomotion rig rewrite: distance-synced stride phase (A3.cycleRate), floor-hugging bounce, counter-swinging arms
+   with folding sprint elbows, forward run-lean shear, rise/apex/fall jump poses driven by vy, touchdown cushion (A3.landAmount).
+   v9.0 — shared 3D avatar renderer (js/avatar3d.js)
    Clean classic R6 silhouette built for the RA.Geo vertex stream (boxes + custom lathe/patch quads):
      · smooth 28-segment lathe head (rounded top/bottom bevel, soft radial normals — no faceted seams)
      · atlas face decals curved onto the front of the head (classic / smile / serious / neon) + curved eyewear
@@ -65,6 +68,41 @@ window.RA = window.RA || {};
       h: heads[h(seed + 1, heads.length)], f: faces[h(seed + 7, faces.length)], o: outfits[h(seed + 13, outfits.length)],
       b: backs[h(seed + 23, backs.length)], a: auras[h(seed + 31, auras.length)]
     };
+  };
+
+  /* =====================================================================
+     v14.0 — R6 STRIDE SYNC & LANDING CUSHION
+     · cycleRate(moving) → radians of stride phase per metre travelled. The leg swing amplitude (LEG_AMP · moving^0.9)
+       sets the step length (4 · LEG_LEN · sin A per full L-R cycle), so walking the phase forward by distance ÷ stride
+       keeps the planted foot glued to the floor at any speed (stops the instant you stop).
+     · landAmount(id, air, vy, time) → 1…0 touchdown cushion envelope per entity (o.trailId), driven by the fall speed.
+     ===================================================================== */
+  var LEG_AMP = 0.90, LEG_LEN = 0.70;
+  function legAmpOf(m) { return LEG_AMP * Math.pow(Math.max(0, Math.min(1, m)), 0.9); }
+  A3.cycleRate = function (moving) {
+    var A = legAmpOf(Math.max(0.08, Math.min(1, moving || 0)));
+    var stride = 4 * LEG_LEN * Math.sin(A);
+    return 6.2831853 / Math.max(0.45, stride);
+  };
+  var LANDS = Object.create(null), LAND_KEYS = 0;
+  A3.landAmount = function (id, air, vy, time) {
+    if (!id) return 0;
+    var L = LANDS[id];
+    if (!L) {
+      L = LANDS[id] = { air: !!air, vy: 0, t: -1e9, amt: 0, seen: Date.now() };
+      if (++LAND_KEYS > 96) { var nw = Date.now(); for (var kk in LANDS) { if (nw - LANDS[kk].seen > 8000) { delete LANDS[kk]; LAND_KEYS--; } } }
+    }
+    L.seen = Date.now();
+    if (air) { L.air = true; if (vy < L.vy) L.vy = vy; }
+    else if (L.air) {
+      L.air = false;
+      var hit = -L.vy; L.vy = 0;
+      if (hit > 2.2) { L.t = time; L.amt = Math.max(0.35, Math.min(1, hit / 11)); }
+    }
+    var age = time - L.t;
+    if (age < 0 || age > 0.26) return 0;
+    var k2 = 1 - age / 0.26;
+    return L.amt * k2 * k2;
   };
 
   /* =====================================================================
@@ -178,9 +216,13 @@ window.RA = window.RA || {};
 
     var R = Geo.rotY3(-o.yaw || 0);
     var tx = o.x, ty = o.y || 0, tz = o.z;
+    /* v14.0 — forward run-lean shear about the hip line (local y = HIPY): z -= (y - HIPY) * LN, set in the locomotion block below.
+       Every emitter (pushV · pb · pbR · pbP · limb · drawArm) applies it so the whole rig tips forward together. */
+    var HIPY = 0.70, LN = 0;
 
     /* ---- vertex emitters (same 13-float layout as RA.Geo.pushBoxR; every face is 6 vertices) ---- */
     function pushV(lx, ly, lz, nx, ny, nz, u, v, c, tile) {
+      if (LN) { lz -= (ly - HIPY) * LN; nz -= ny * LN; }
       var x = lx * S, y = ly * S, z = lz * S;
       var wx = R[0] * x + R[1] * y + R[2] * z + tx;
       var wy = R[3] * x + R[4] * y + R[5] * z + ty;
@@ -193,13 +235,16 @@ window.RA = window.RA || {};
 
     /* box: centre, size, colour (emissive 1/2), tile, uv scale */
     var pb = function (cx, cy, cz, sx, sy, sz, hex, em, tile, uv) {
+      if (LN) cz -= (cy - HIPY) * LN;
       Geo.pushBoxR(arr, R, tx, ty, tz, cx * S, cy * S, cz * S, sx * S, sy * S, sz * S, col(hex, em || 0), tile || FLAT, uv || 0.9);
     };
     var pbR = function (m, cx, cy, cz, sx, sy, sz, hex, em, tile, uv) {
+      if (LN) cz -= (cy - HIPY) * LN;
       Geo.pushBoxR(arr, m || R, tx, ty, tz, cx * S, cy * S, cz * S, sx * S, sy * S, sz * S, col(hex, em || 0), tile || FLAT, uv || 0.9);
     };
     /* box rotated IN PLACE about its own centre (compensates pushBoxR rotating the centre with the matrix) */
     var pbP = function (m, px, py, pz, sx, sy, sz, hex, em, tile, uv) {
+      if (LN) pz -= (py - HIPY) * LN;
       var cx2 = m[0] * px + m[3] * py + m[6] * pz;
       var cy2 = m[1] * px + m[4] * py + m[7] * pz;
       var cz2 = m[2] * px + m[5] * py + m[8] * pz;
@@ -304,30 +349,76 @@ window.RA = window.RA || {};
     var walk = o.walk || 0;
     var time = o.time || 0;
     var air = !!o.air;
-    /* v12.0 — classic ROBLOX R6 walk / run cycle (true shoulder & hip pivots):
-         · left arm ↔ right leg and right arm ↔ left leg swing opposite (legs ±0.72·m, arms ±0.68·m rad)
-         · swing amplitude scales with the speed factor `moving` and decays smoothly to 0 when stopping
-         · subtle vertical bounce abs(sin)·0.035 (idle breathing when still), feet rest exactly on y=0 */
+    var vy = o.vy || 0;
+    /* v14.0 — R6 LOCOMOTION RIG (walk · run · idle · jump · land)
+         · `walk` is a STRIDE PHASE fed by the distance actually travelled (js/hub.js · js/fps.js call A3.cycleRate) → planted feet stop sliding
+         · swing amplitude follows `moving` (0 idle … 1 sprint); arms counter-swing the opposite leg
+         · body dips at the stride split and lifts through the pass (measured from the swing angle) — rhythmic, never floats
+         · run: elbows fold into a sprint pump, arms open a touch, torso leans forward (shear `LN`)
+         · air: rise (lead arm punched up) / apex (wide V) / fall (both arms braced high, legs split), blended by o.vy
+         · o.land (1 → 0 over ~0.26 s) or automatic per-entity tracking: knee-cushion squash + arm flare on touchdown */
+    var mv = moving;
+    var legA = LEG_AMP * Math.pow(mv, 0.9);
+    var armA = 0.86 * Math.pow(mv, 0.9);
+    var run = Math.max(0, Math.min(1, (mv - 0.55) / 0.45));       // 0 = walk … 1 = full sprint
     var wsin = Math.sin(walk);
-    var idle = Math.sin(time * 2.1) * 0.02;
-    var bob = Math.abs(wsin) * 0.035 * moving + (1 - moving) * (Math.sin(time * 2.1) * 0.008 + 0.008);
-    var legL = wsin * 0.72 * moving, legR = -wsin * 0.72 * moving;
+    var breath = Math.sin(time * 1.55);
+    var idleW = 1 - mv;
     var holding = !!o.weapon;
     var pitch = Math.max(-0.8, Math.min(0.8, o.pitch || 0));
-    var armL = -wsin * 0.68 * moving + idle * (holding ? 0.6 : 2.2) + (holding ? 0.05 : 0);
-    var armR = holding ? (1.22 + pitch * 0.5) : (wsin * 0.68 * moving + idle * 2.2);
-    // small natural clearances (kept tiny so there is no side-splay / twist): arms just off the torso, legs hip-width
-    var armLZ0 = holding ? -0.08 : -0.05, armRZ0 = holding ? 0.08 : 0.05;
-    var legLZ0 = -0.025, legRZ0 = 0.025;
-    var armLZ = armLZ0, armRZ = armRZ0, elbL = 0.05, elbR = 0.05, elbLZ = 0, elbRZ = 0;
+    var land = o.land != null ? Math.max(0, Math.min(1, o.land)) : (o.trailId ? A3.landAmount(o.trailId, air, vy, time) : 0);
+
+    /* legs: two rigid R6 blocks swinging about the hip line (opposite phase) */
+    var legL = wsin * legA, legR = -wsin * legA;
+    var legLZ0 = -0.025 - 0.012 * run, legRZ0 = 0.025 + 0.012 * run;
     var legLZ = legLZ0, legRZ = legRZ0;
-    /* v12.0 — jump / air pose: arms lifted up-out, legs slightly apart with a small fore/aft split */
+    /* arms: counter-swing (left arm back while the left leg leads); elbows fold more the faster we go */
+    var armAmp = armA * (holding ? 0.55 : 1);
+    var armL = -wsin * armAmp + idleW * breath * 0.024;
+    var armR = holding ? (1.22 + pitch * 0.5) : (wsin * armAmp + idleW * breath * 0.024);
+    var armLZ0 = (holding ? -0.08 : -0.05) - 0.03 * idleW - 0.13 * run;
+    var armRZ0 = (holding ? 0.08 : 0.05) + 0.03 * idleW + 0.13 * run;
+    var armLZ = armLZ0, armRZ = armRZ0;
+    var elbL = 0.12 + 0.80 * run + 0.05 * idleW * (1 + breath);
+    var elbR = holding ? (0.10 + 0.20 * run) : (0.12 + 0.80 * run + 0.05 * idleW * (1 + breath));
+    var elbLZ = 0, elbRZ = 0;
+    var bob = 0, lean = 0, landSq = 0;
+
     if (air) {
-      if (holding) { armL = 0.55; armLZ = -0.55; elbL = 0.28; }
-      else { armL = 0.30; armR = 0.30; armLZ = -2.10; armRZ = 2.10; elbL = 0.18; elbR = 0.18; }
-      legL = 0.30; legR = -0.20; legLZ = -0.15; legRZ = 0.15;
-      bob = 0.045;
+      var jr = Math.max(-1, Math.min(1, vy / 7.5));            // +1 rising fast … 0 apex … -1 falling fast
+      var wUp = Math.max(0, jr), wDn = Math.max(0, -jr), wAp = 1 - Math.abs(jr);
+      var k3 = function (a, b, c) { return a * wUp + b * wAp + c * wDn; };
+      if (holding) {
+        armL = k3(0.60, 0.42, 0.30); armLZ = k3(-0.62, -0.50, -0.42); elbL = k3(0.30, 0.24, 0.20);
+      } else {
+        armL = k3(0.34, 0.20, 0.12); armR = k3(0.06, 0.20, 0.12);
+        armLZ = k3(-1.78, -1.98, -2.56); armRZ = k3(2.46, 1.98, 2.56);   // rise: lead arm punched high · apex: wide V · fall: both braced high
+        elbL = k3(0.30, 0.16, 0.36); elbR = k3(0.14, 0.16, 0.36);
+      }
+      legL = k3(0.58, 0.24, 0.34); legR = k3(-0.34, -0.24, -0.06);
+      legLZ = k3(-0.10, -0.20, -0.24); legRZ = k3(0.10, 0.20, 0.24);
+      bob = k3(0.05, 0.035, 0.015);
+      lean = k3(0.05, 0.02, -0.04);
+      land = 0;                                               // the landing cushion only applies on the ground
+    } else {
+      if (land > 0) {
+        /* touchdown cushion: legs scissor apart + arms flare out while the upper body sinks a touch (landSq) */
+        legL += 0.55 * land; legR -= 0.55 * land;
+        legLZ -= 0.10 * land; legRZ += 0.10 * land;
+        if (!holding) { armLZ -= 0.45 * land; armRZ += 0.45 * land; elbL += 0.25 * land; elbR += 0.25 * land; }
+        landSq = 0.085 * land;
+      }
+      /* floor-hugging bob: lower the body by exactly what the swing lifted the lowest shoe corner, so the stance foot
+         always touches the floor (no hovering, no sinking) and the body dips rhythmically at the stride split */
+      var cL = Math.cos(legL), sL = Math.sin(legL), cR = Math.cos(legR), sR = Math.sin(legR);
+      var low = Math.min(-0.70 * cL + 0.20 * sL, -0.70 * cL - 0.16 * sL, -0.70 * cR + 0.20 * sR, -0.70 * cR - 0.16 * sR) + 0.70;
+      bob = -Math.max(0, Math.min(0.18, low)) + idleW * (0.004 + 0.004 * breath);
+      /* forward run-lean shear about the hip line */
+      lean = 0.15 * run * run + 0.014 * idleW * Math.max(0, breath) + 0.04 * land;
     }
+    LN = lean;
+    var bobLeg = bob;                 // legs keep the floor-hugging bounce (planted feet); torso/head/arms also absorb landSq
+    bob -= landSq;
     /* v12.0 — RENEWED EMOTES: shoulder/hip-pivot 2-axis rotations + elbow bends + eased body bounce.
        Every emote blends in/out with an envelope so there is no pop, and the poses stay clear of the torso/head:
          👋 wave   — right arm raised out & up, forearm waves side-to-side, gentle bounce
@@ -385,14 +476,30 @@ window.RA = window.RA || {};
       return [C[0] - P[0] + mp[0], C[1] - P[1] + mp[1], C[2] - P[2] + mp[2]];
     }
     /* rotating limb (legs) around a hip pivot — X pitch + optional Z side swing */
-    function limb(R0, cx, cy, cz, sx, sy, sz, hex, ang, pivotY, em, tile, uv, angZ) {
-      var RR = R0, C = [cx, cy, cz];
-      if (ang || angZ) {
-        var M = Geo.mul3(Geo.rotZ3(angZ || 0), Geo.rotX3(ang || 0));
-        RR = Geo.mul3(R0, M);
-        C = pivotCenter(M, C, [cx, pivotY, 0]);
+    /* v14.0 — apply the lean shear / bounce to a part that is pushed with rotation matrix m (world y = (m · c).y):
+       the offset is computed in body space and mapped back through mᵀ, so limbs & arms ride the torso lean exactly. */
+    function leanC(m, c, bb) {
+      if (LN) {
+        // body-space z shift → pre-rotation offset mᵀ·(0,0,d) = (m[6], m[7], m[8])·d
+        if (m) { var dL = -((m[3] * c[0] + m[4] * c[1] + m[5] * c[2]) - HIPY) * LN; c[0] += m[6] * dL; c[1] += m[7] * dL; c[2] += m[8] * dL; }
+        else c[2] -= (c[1] - HIPY) * LN;
       }
-      Geo.pushBoxR(arr, RR, tx, ty, tz, C[0] * S, (C[1] + bob) * S, C[2] * S, sx * S, sy * S, sz * S, col(hex, em || 0), tile || FLAT, uv || 0.9);
+      if (bb) {
+        // body-space y lift → pre-rotation offset mᵀ·(0,bb,0) = (m[3], m[4], m[5])·bb
+        if (m) { c[0] += m[3] * bb; c[1] += m[4] * bb; c[2] += m[5] * bb; }
+        else c[1] += bb;
+      }
+      return c;
+    }
+    function limb(R0, cx, cy, cz, sx, sy, sz, hex, ang, pivotY, em, tile, uv, angZ) {
+      var RR = R0, C = [cx, cy, cz], ML = null;
+      if (ang || angZ) {
+        ML = Geo.mul3(Geo.rotZ3(angZ || 0), Geo.rotX3(ang || 0));
+        RR = Geo.mul3(R0, ML);
+        C = pivotCenter(ML, C, [cx, pivotY, 0]);
+      }
+      leanC(ML, C, bobLeg);
+      Geo.pushBoxR(arr, RR, tx, ty, tz, C[0] * S, C[1] * S, C[2] * S, sx * S, sy * S, sz * S, col(hex, em || 0), tile || FLAT, uv || 0.9);
     }
     /* v12.0 — two-segment R6 arm: shoulder pivot (X pitch + Z abduction) + elbow pivot (X bend + Z wave) */
     var armX2 = 0.465, armPivotY = 1.37;
@@ -411,7 +518,8 @@ window.RA = window.RA || {};
       var shX = sgn * armX2;
       var sh = [shX, armPivotY, 0];
       var c1 = pivotCenter(m1, [shX, 1.075, 0], sh);
-      Geo.pushBoxR(arr, R1, tx, ty, tz, c1[0] * S, (c1[1] + bob) * S, c1[2] * S, 0.282 * S, 0.64 * S, 0.30 * S, col(sleeve, 0), FLAT, 0.9);
+      leanC(m1, c1, bob);
+      Geo.pushBoxR(arr, R1, tx, ty, tz, c1[0] * S, c1[1] * S, c1[2] * S, 0.282 * S, 0.64 * S, 0.30 * S, col(sleeve, 0), FLAT, 0.9);
       // elbow joint: rest-pose E0 rotated with the upper arm
       var E0 = [shX, 0.76, 0];
       var e0 = rotvM(m1, 0, E0[1] - armPivotY, 0);
@@ -419,9 +527,11 @@ window.RA = window.RA || {};
       var m2 = Geo.mul3(m1, Geo.mul3(Geo.rotZ3(elbowZ || 0), Geo.rotX3(elbowX || 0)));
       var R2 = Geo.mul3(R, m2);
       var c2 = elbowCenter(m2, [shX, 0.715, 0], E0, E);
-      Geo.pushBoxR(arr, R2, tx, ty, tz, c2[0] * S, (c2[1] + bob) * S, c2[2] * S, 0.265 * S, 0.115 * S, 0.285 * S, col(sleeve, 0), FLAT, 0.9);
+      leanC(m2, c2, bob);
+      Geo.pushBoxR(arr, R2, tx, ty, tz, c2[0] * S, c2[1] * S, c2[2] * S, 0.265 * S, 0.115 * S, 0.285 * S, col(sleeve, 0), FLAT, 0.9);
       var c3 = elbowCenter(m2, [shX, 0.64, 0], E0, E);
-      Geo.pushBoxR(arr, R2, tx, ty, tz, c3[0] * S, (c3[1] + bob) * S, c3[2] * S, 0.25 * S, 0.08 * S, 0.27 * S, col(skin, 0), FLAT, 0.9);
+      leanC(m2, c3, bob);
+      Geo.pushBoxR(arr, R2, tx, ty, tz, c3[0] * S, c3[1] * S, c3[2] * S, 0.25 * S, 0.08 * S, 0.27 * S, col(skin, 0), FLAT, 0.9);
     }
 
     /* ---------------- AURA (v13.1 — torso-tracking energy hoops + orbiting motes + afterimage trail) ----------------
@@ -462,10 +572,10 @@ window.RA = window.RA || {};
       var breath = 1 + 0.045 * Math.sin(time * 3.0);            // breathing radius pulse
       var baseR = 0.70 * breath;                                 // clears the arms (arm outer edge ≈ 0.605)
       /* waist hoop — main ring around the lower torso */
-      bodyHoop(0.92 + 0.02 * Math.sin(time * 2.3), baseR, baseR + wid, hseg, ac, ag, wob, time * 1.7, spin, isRB);
+      bodyHoop(0.92 + bob + 0.02 * Math.sin(time * 2.3), baseR, baseR + wid, hseg, ac, ag, wob, time * 1.7, spin, isRB);
       /* shoulder / chest hoop — tighter, counter-rotating and counter-wobbling */
       var r2 = 0.63 * (2 - breath);
-      bodyHoop(1.30 + 0.025 * Math.sin(time * 2.3 + 1.9), r2, r2 + wid * 0.8, hseg, ag, ac, wob * 0.7, -time * 1.4 + 1.2, -spin * 0.8, isRB);
+      bodyHoop(1.30 + bob + 0.025 * Math.sin(time * 2.3 + 1.9), r2, r2 + wid * 0.8, hseg, ag, ac, wob * 0.7, -time * 1.4 + 1.2, -spin * 0.8, isRB);
       /* orbiting motes in the waist → shoulder band */
       var moteN = isRB ? 6 : (aid === 'spark' ? 7 : (aid === 'inferno' ? 5 : (aid === 'frost' ? 4 : 4)));
       for (var mi = 0; mi < moteN; mi++) {
@@ -475,7 +585,7 @@ window.RA = window.RA || {};
         if (aid === 'inferno') mh = 1.06 + 0.20 * Math.sin(time * 3.4 + mi * 1.9) + 0.09 * Math.sin(time * 7 + mi);
         var ms2 = (aid === 'spark' ? 0.074 : 0.060) + 0.016 * Math.sin(time * 5 + mi * 2.2);
         var mc = isRB ? RBC[mi % 5] : (mi % 2 ? ag : ac);
-        pb(Math.cos(ma) * mr, mh, Math.sin(ma) * mr, ms2, ms2, ms2, mc, 2, FLAT, 0.6);
+        pb(Math.cos(ma) * mr, mh + bob, Math.sin(ma) * mr, ms2, ms2, ms2, mc, 2, FLAT, 0.6);
       }
       /* faint secondary floor accent — still rides the character's y (goes up with jumps) */
       var gR = 0.50 + 0.02 * Math.sin(time * 2.6);
@@ -555,14 +665,15 @@ window.RA = window.RA || {};
     limb(R, legX, 0.56, 0, 0.29, 0.035, 0.315, mixHex(pants, '#ffffff', 0.18), legR, legPivot, 0, FLAT, 0.9, legRZ);
 
     /* ---------------- TORSO (classic 2:2:1 block: 0.60 w × 0.70 h × 0.30 d, y 0.70..1.40) ---------------- */
-    pb(0, 1.05, 0, 0.60, 0.70, 0.30, body);
-    pb(0, 1.368, 0, 0.615, 0.065, 0.315, trim);                 // collar / shoulder trim
-    pb(0, 1.06, -0.156, 0.045, 0.54, 0.02, trim);               // zipper stripe
-    pb(0, 1.245, -0.157, 0.21, 0.13, 0.02, trim, teamC ? 1 : 0); // chest patch
-    pb(0, 0.735, 0, 0.615, 0.06, 0.315, dark);                  // belt
-    pb(0, 1.412, 0, 0.52, 0.028, 0.26, mixHex(body, '#ffffff', 0.22));
-    pb(-0.302, 1.05, 0, 0.012, 0.58, 0.24, mixHex(body, '#000000', 0.16));
-    pb(0.302, 1.05, 0, 0.012, 0.58, 0.24, mixHex(body, '#000000', 0.16));
+    /* v14.0 — every torso plate rides the same bounce as the limbs/head (pb picks up `+ bob` via cy) */
+    pb(0, 1.05 + bob, 0, 0.60, 0.70, 0.30, body);
+    pb(0, 1.368 + bob, 0, 0.615, 0.065, 0.315, trim);                 // collar / shoulder trim
+    pb(0, 1.06 + bob, -0.156, 0.045, 0.54, 0.02, trim);               // zipper stripe
+    pb(0, 1.245 + bob, -0.157, 0.21, 0.13, 0.02, trim, teamC ? 1 : 0); // chest patch
+    pb(0, 0.735 + bob, 0, 0.615, 0.06, 0.315, dark);                  // belt
+    pb(0, 1.412 + bob, 0, 0.52, 0.028, 0.26, mixHex(body, '#ffffff', 0.22));
+    pb(-0.302, 1.05 + bob, 0, 0.012, 0.58, 0.24, mixHex(body, '#000000', 0.16));
+    pb(0.302, 1.05 + bob, 0, 0.012, 0.58, 0.24, mixHex(body, '#000000', 0.16));
 
     /* ---------------- ARMS — shoulder pivot y = 1.37, arm blocks float 0.025 off the torso ---------------- */
     var armX = 0.465, armPivot = 1.37;
@@ -571,7 +682,7 @@ window.RA = window.RA || {};
     drawArm(1, armR, armRZ, elbR, elbRZ);
 
     /* ---------------- NECK ---------------- */
-    emitDrum(0, 0, 1.395, 1.48, 0.16, 0.02, 18, col(mixHex(skin, '#000000', 0.06), 0), FLAT, 2);
+    emitDrum(0, 0, 1.395 + bob, 1.48 + bob, 0.16, 0.02, 18, col(mixHex(skin, '#000000', 0.06), 0), FLAT, 2);
     /* ---------------- HEAD — smooth 28-segment lathe (y 1.46..1.90, radius 0.25, generous round bevel 0.09) ---------------- */
     var HEAD_R = 0.27, HEAD_B = 1.46, HEAD_T = 1.86, HEAD_BEV = 0.10; // v10.0 — squatter, wider R6 head (was the 'egg')
     var headYOff = bob;

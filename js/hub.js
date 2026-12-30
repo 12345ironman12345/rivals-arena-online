@@ -1,4 +1,12 @@
-/* RIVALS ARENA — v12.0 RIVALS-Style Dark Indoor Arena Lobby (js/hub.js)
+/* RIVALS ARENA — v14.0 BRIGHT FESTIVAL ARENA LOBBY (js/hub.js)
+   v14.0 (user: "아직 너무 허전해 / 어두워도 분위기는 밝게") — same obsidian/charcoal indoor arena, lit up:
+     · brighter slate floor + white/gold/cyan court rails, plaza compass ring, brighter walls & sky/fog
+     · 6 huge ice-white skylight panels under the vault + 12 soft light shafts falling to the floor
+     · LED ribbon tickers wrapping all four walls, hologram spectator stands (3 tiers) flanking the ranking screen
+     · 8 glass skin/weapon booths along the spawn lane, 10 mini arcade cabinets (south), 4 score kiosks (mid-field),
+       champion trophy showcase (south centre), 44 pennant bunting + 10 hanging banners, 46 twinkling air motes
+     · walking stride phase is advanced by distance travelled × RA.Avatar3D.cycleRate (no foot sliding)
+   v12.0 RIVALS-Style Dark Indoor Arena Lobby (js/hub.js)
    Obsidian-black futuristic indoor lobby hall (84×84m, vaulted skylight ceiling ~22.5m):
      · matte black / dark charcoal large-tile marble floor + cyan/gold emissive LED guide lines
      · black steel arch trusses + glass barrel-vault skylight with cold blue-white light strips
@@ -72,7 +80,8 @@ window.RA = window.RA || {};
   ];
   /* hanging banners under the truss arches (cloth animated in buildHubDyn) */
   var BANNERS = [];
-  [[-19, -23.4, '#2f8bff', '#7fd6ff'], [19, -23.4, '#ff4655', '#ff9aa7'], [-19, 0, '#ffd34d', '#fff2b0'], [19, 0, '#2f8bff', '#7fd6ff'], [-19, 23.4, '#ff4655', '#ff9aa7'], [19, 23.4, '#ffd34d', '#fff2b0']]
+  [[-19, -23.4, '#2f8bff', '#7fd6ff'], [19, -23.4, '#ff4655', '#ff9aa7'], [-19, 0, '#ffd34d', '#fff2b0'], [19, 0, '#2f8bff', '#7fd6ff'], [-19, 23.4, '#ff4655', '#ff9aa7'], [19, 23.4, '#ffd34d', '#fff2b0'],
+   [-19, -11.7, '#ffd34d', '#fff2b0'], [19, -11.7, '#43e2ff', '#c4f0ff'], [-19, 11.7, '#43e2ff', '#c4f0ff'], [19, 11.7, '#ff4655', '#ff9aa7']]
     .forEach(function (b) { BANNERS.push({ x: b[0], z: b[1], yTop: 19.4, h: 4.3, w: 1.9, color: b[2], glow: b[3] }); });
 
   /* v13.0 — hologram weapon pedestals flanking the spawn → duel lane (3 per side, mirrored; blue left / red right) */
@@ -261,8 +270,8 @@ window.RA = window.RA || {};
   function buildTree(W, x, z, s, seed, planterR) {
     var rnd = mkRnd(seed * 13 + 7);
     // round planter (dark charcoal ring + cyan LED rim)
-    mCyl(W, x, z, 0, 0.72, planterR, planterR * 0.94, 22, cA('#252b38'), 17, 0.35, true, false);
-    mRing(W, x, z, 0.73, planterR - 0.16, planterR + 0.02, 22, cA('#3b4558'), 17, 0.4);
+    mCyl(W, x, z, 0, 0.72, planterR, planterR * 0.94, 22, cA('#5a6d92'), 17, 0.35, true, false);
+    mRing(W, x, z, 0.73, planterR - 0.16, planterR + 0.02, 22, cA('#55688c'), 17, 0.4);
     mRing(W, x, z, 0.74, planterR - 0.42, planterR - 0.30, 22, cA('#43e2ff', 1), FLAT, 0);
     mDisc(W, x, z, 0.60, planterR - 0.20, 20, cA('#38533f'), 18, 0.4);
     var trunkH = 2.0 * s + rnd() * 0.5 + 0.6;
@@ -295,8 +304,8 @@ window.RA = window.RA || {};
     /* ---------- 0. exterior: dark night sky ground + city skyline silhouettes ---------- */
     mDisc(W, 0, 0, -0.12, 170, 44, cA('#0a101c'), FLAT, 0.02);
     (function () {
-      var cols = ['#1a2c4c', '#13233e', '#1f3a63', '#162844'];
-      var lits = ['#9fe4ff', '#ffd34d', '#ff9aa7', '#dcebff'];
+      var cols = ['#2a4574', '#20385e', '#31548a', '#274570'];
+      var lits = ['#bfefff', '#ffe066', '#ffb3c0', '#f2f8ff'];
       for (var i = 0; i < 44; i++) {
         var a = i / 44 * TP + (i % 3) * 0.03;
         var rr = 62 + (i % 4) * 11;
@@ -313,10 +322,10 @@ window.RA = window.RA || {};
     })();
 
     /* ---------- 1. floor: matte black / dark charcoal large-tile marble + tile grid + LED guide lines ---------- */
-    fQuad(W, -WALL, -WALL, WALL, WALL, 0, cA('#232733'), 16, 1 / 8);   // 8m polished dark marble tiles
+    fQuad(W, -WALL, -WALL, WALL, WALL, 0, cA('#46536f'), 16, 1 / 8);   // 8m polished dark marble tiles
     // subtle darker outer concourse border + tile boundary grid lines
     (function () {
-      var gl = cA('#39445a'), i;
+      var gl = cA('#667ba6'), i;
       for (i = -40; i <= 40; i += 8) {
         fQuad(W, i - 0.04, -40, i + 0.04, 40, 0.004, gl, FLAT, 0);
         fQuad(W, -40, i - 0.04, 40, i + 0.04, 0.006, gl, FLAT, 0);
@@ -324,13 +333,13 @@ window.RA = window.RA || {};
     })();
     // perimeter concourse band (slightly lighter slate) around all four walls
     (function () {
-      var c = cA('#2b3140'), t = 5.2;
+      var c = cA('#586884'), t = 5.2;
       fQuad(W, -40, -40, 40, -40 + t, 0.008, c, 16, 1 / 6);
       fQuad(W, -40, 40 - t, 40, 40, 0.008, c, 16, 1 / 6);
       fQuad(W, -40, -40 + t, -40 + t, 40 - t, 0.008, c, 16, 1 / 6);
       fQuad(W, 40 - t, -40 + t, 40, 40 - t, 0.008, c, 16, 1 / 6);
       // thin cyan concourse edge lines
-      var ln = cA('#2f9bd6', 1);
+      var ln = cA('#63d4ff', 1);
       fQuad(W, -39.7, -40 + t, 39.7, -40 + t + 0.12, 0.012, ln, FLAT, 0);
       fQuad(W, -39.7, 40 - t - 0.12, 39.7, 40 - t, 0.012, ln, FLAT, 0);
       fQuad(W, -40 + t, -40 + t, -40 + t + 0.12, 40 - t, 0.012, ln, FLAT, 0);
@@ -338,7 +347,7 @@ window.RA = window.RA || {};
     })();
 
     // ---- spawn pad (0, SPAWN.z) ----
-    mDisc(W, SPAWN.x, SPAWN.z, 0.016, 2.2, 28, cA('#2f3646'), 16, 1 / 6);
+    mDisc(W, SPAWN.x, SPAWN.z, 0.016, 2.2, 28, cA('#4a5878'), 16, 1 / 6);
     mRing(W, SPAWN.x, SPAWN.z, 0.02, 1.86, 2.06, 28, cA('#43e2ff', 1), FLAT, 0);
     mRing(W, SPAWN.x, SPAWN.z, 0.024, 1.30, 1.40, 24, cA('#ffd34d', 2), FLAT, 0);
     // spawn forward chevrons (pointing north toward the duel concourse)
@@ -350,20 +359,20 @@ window.RA = window.RA || {};
     });
 
     // ---- central fountain plaza (FC) ----
-    mDisc(W, FC.x, FC.z, 0.014, PLAZA_R, 56, cA('#2c323f'), 16, 1 / 6);
+    mDisc(W, FC.x, FC.z, 0.014, PLAZA_R, 56, cA('#4c5a76'), 16, 1 / 6);
     mRing(W, FC.x, FC.z, 0.02, PLAZA_R - 0.30, PLAZA_R, 56, cA('#3c4456'), 17, 0.4);
     mRing(W, FC.x, FC.z, 0.024, PLAZA_R - 0.34, PLAZA_R - 0.16, 56, cA('#37d2ff', 1), FLAT, 0);
     mRing(W, FC.x, FC.z, 0.028, 5.35, 5.52, 44, cA('#e8f4ff', 1), FLAT, 0);
-    mStar(W, FC.x, FC.z, 0.032, 5.25, 4.25, 12, 0, cA('#3a4356'), FLAT);
+    mStar(W, FC.x, FC.z, 0.032, 5.25, 4.25, 12, 0, cA('#57678c'), FLAT);
     mRing(W, FC.x, FC.z, 0.036, 3.32, 3.52, 40, cA('#ffd34d', 2), FLAT, 0);
     mRing(W, FC.x, FC.z, 0.040, 2.72, 2.86, 36, cA('#7fe4ff', 1), FLAT, 0);
 
     // ---- central golden trophy podium (scaled FC.s) ----
     (function () {
       var s = FC.s, x = FC.x, z = FC.z;
-      mCyl(W, x, z, 0.02, 0.18 * s, 1.95 * s, 1.95 * s, 34, cA('#2f3646'), 16, 0.3, true, false);
+      mCyl(W, x, z, 0.02, 0.18 * s, 1.95 * s, 1.95 * s, 34, cA('#4a5878'), 16, 0.3, true, false);
       mCyl(W, x, z, 0.18 * s, 0.34 * s, 1.35 * s, 1.35 * s, 30, cA('#3a4254'), 17, 0.35, true, false);
-      mCyl(W, x, z, 0.34 * s, 0.58 * s, 0.78 * s, 0.74 * s, 26, cA('#2a3140'), 16, 0.4, true, false);
+      mCyl(W, x, z, 0.34 * s, 0.58 * s, 0.78 * s, 0.74 * s, 26, cA('#3b4966'), 16, 0.4, true, false);
       mRing(W, x, z, 0.59 * s, 0.50 * s, 0.66 * s, 26, cA('#ffd34d', 2), FLAT, 0);
       mCyl(W, x, z, 0.58 * s, 0.78 * s, 0.34 * s, 0.28 * s, 18, cA('#e8ab1e'), 17, 0.5, true, false);
       mCyl(W, x, z, 0.78 * s, 1.18 * s, 0.08 * s, 0.08 * s, 12, cA('#ffd34d', 1), FLAT, 0.6, false, false);
@@ -371,7 +380,7 @@ window.RA = window.RA || {};
       mRing(W, x, z, 1.765 * s, 0.46 * s, 0.55 * s, 22, cA('#fff3b0', 2), FLAT, 0);
       mSphere(W, x, 1.92 * s, z, 0.15 * s, 4, 10, cA('#fff6c8', 2), FLAT, 1);
       // water basin rim
-      mRing(W, x, z, 0.30, 2.42 * s, 2.66 * s, 36, cA('#2c3e5a'), 17, 0.3);
+      mRing(W, x, z, 0.30, 2.42 * s, 2.66 * s, 36, cA('#3f5580'), 17, 0.3);
       mRing(W, x, z, 0.31, 2.62 * s, 2.70 * s, 36, cA('#4fd8ff', 1), FLAT, 0);
       // v13.0 — multi-tier light rings: water-level cyan halo, gold trophy collar rings and a floating halo
       mRing(W, x, z, 0.335, 2.06 * s, 2.24 * s, 36, cA('#7fe4ff', 1), FLAT, 0);
@@ -425,16 +434,16 @@ window.RA = window.RA || {};
     // VS pylons + holo projector beams between each pair
     DUEL_SETS.forEach(function (s) {
       var zm = (s.zb + s.zr) / 2;
-      mCyl(W, s.x, zm, 0, 0.22, 0.86, 0.78, 18, cA('#2b3242'), 17, 0.4, true, false);
+      mCyl(W, s.x, zm, 0, 0.22, 0.86, 0.78, 18, cA('#3d4d6c'), 17, 0.4, true, false);
       mCyl(W, s.x, zm, 0.22, 2.5, 0.34, 0.26, 12, cA('#3b4557'), 17, 0.5, false, false);
-      mCyl(W, s.x, zm, 2.5, 2.86, 0.26, 0.50, 14, cA('#1b2230'), 17, 0.5, true, false);
+      mCyl(W, s.x, zm, 2.5, 2.86, 0.26, 0.50, 14, cA('#2c3a58'), 17, 0.5, true, false);
       // glowing VS slab + gold/cyan halo
       hb(W, s.x, 3.38, zm, 1.16, 0.78, 0.22, '#0c1322', 0, FLAT, 0.4);
       hb(W, s.x, 3.38, zm - 0.115, 0.98, 0.62, 0.06, '#ffd34d', 2, FLAT, 0.4);
       mRing(W, s.x, zm, 4.05, 0.58, 0.72, 20, cA('#7fe4ff', 2), FLAT, 0);
       mCyl(W, s.x, zm, 3.8, 4.05, 0.05, 0.04, 6, cA('#39465c'), FLAT, 0.5, false, false);
       // holo emitter disc on top (the DOM hologram sign floats above this)
-      mCyl(W, s.x, zm, 4.06, 4.16, 0.30, 0.24, 12, cA('#2b3242'), FLAT, 0.5, true, false);
+      mCyl(W, s.x, zm, 4.06, 4.16, 0.30, 0.24, 12, cA('#3d4d6c'), FLAT, 0.5, true, false);
       mRing(W, s.x, zm, 4.17, 0.12, 0.24, 12, cA('#7fe4ff', 2), FLAT, 0);
       colBox(s.x, zm, 0.85, 0.85, 3.6, 0);
     });
@@ -477,13 +486,13 @@ window.RA = window.RA || {};
     }
     ['north', 'south', 'west', 'east'].forEach(function (side) {
       // lower dark gunmetal panel band 0..4.6
-      wallQuad(W, side, -WALL, WALL, 0, 4.6, 0.02, cA('#262c39'), 17, 0.30);
+      wallQuad(W, side, -WALL, WALL, 0, 4.6, 0.02, cA('#414e6c'), 17, 0.30);
       // baseboard + cyan/gold accent trim
-      wallBox(W, side, 0, 0.30, 0.12, 2 * WALL, 0.60, 0.24, '#0d1118', 0, FLAT, 0.4);
+      wallBox(W, side, 0, 0.30, 0.12, 2 * WALL, 0.60, 0.24, '#1f2939', 0, FLAT, 0.4);
       wallBox(W, side, 0, 4.60, 0.14, 2 * WALL, 0.22, 0.22, '#43e2ff', 2, FLAT, 0.3);
       wallBox(W, side, 0, 4.92, 0.10, 2 * WALL, 0.10, 0.16, '#ffd34d', 1, FLAT, 0.3);
       // upper dark-glass curtain wall 4.6..13.3 (translucent glass pass)
-      var gcol = cGl('#5c8ec9', 0.13);
+      var gcol = cGl('#86c4ff', 0.11);
       wallQuad(Ga, side, -WALL, WALL, 4.6, 13.3, 0.03, gcol, FLAT, 0.2);
       // vertical steel mullions every 4m + horizontal transom
       for (var u = -WALL; u <= WALL; u += 4) {
@@ -491,12 +500,12 @@ window.RA = window.RA || {};
       }
       wallBox(W, side, 0, 9.0, 0.16, 2 * WALL, 0.20, 0.28, '#0d1119', 0, FLAT, 0.4);
       // cornice beam + gold strip
-      wallBox(W, side, 0, 13.62, 0.22, 2 * WALL, 0.72, 0.50, '#0f131b', 0, FLAT, 0.4);
+      wallBox(W, side, 0, 13.62, 0.22, 2 * WALL, 0.72, 0.50, '#2c3950', 0, FLAT, 0.4);
       wallBox(W, side, 0, 13.20, 0.18, 2 * WALL, 0.10, 0.26, '#ffd34d', 1, FLAT, 0.3);
       // structural pilasters every 8m
       for (var u2 = -WALL; u2 <= WALL; u2 += 8) {
-        wallBox(W, side, u2, 6.7, 0.26, 0.95, 13.4, 0.52, '#343c4c', 0, 16, 0.35);
-        wallBox(W, side, u2, 0.25, 0.32, 1.15, 0.5, 0.64, '#0d1118', 0, FLAT, 0.4);
+        wallBox(W, side, u2, 6.7, 0.26, 0.95, 13.4, 0.52, '#5e7196', 0, 16, 0.35);
+        wallBox(W, side, u2, 0.25, 0.32, 1.15, 0.5, 0.64, '#1f2939', 0, FLAT, 0.4);
         wallBox(W, side, u2 - 0.40, 6.7, 0.53, 0.08, 12.6, 0.06, '#43e2ff', 1, FLAT, 0.3);
       }
       // gable infill above cornice up to the curved vault (north/south walls only)
@@ -504,7 +513,7 @@ window.RA = window.RA || {};
         for (var gx = -WALL; gx < WALL; gx += 4) {
           var y0 = 14.0, yA = vaultY(gx), yB = vaultY(gx + 4);
           var g0 = WP(side, gx, y0, 0.02), g1 = WP(side, gx + 4, y0, 0.02), g2 = WP(side, gx + 4, yB, 0.02), g3 = WP(side, gx, yA, 0.02);
-          mQuad(W, g0, g1, g2, g3, cA('#1c2230'), 17, [[0.37, 0.37], [0.47, 0.37], [0.47, 0.47], [0.37, 0.47]]);
+          mQuad(W, g0, g1, g2, g3, cA('#364564'), 17, [[0.37, 0.37], [0.47, 0.37], [0.47, 0.47], [0.37, 0.47]]);
         }
       }
     });
@@ -582,8 +591,8 @@ window.RA = window.RA || {};
     /* ---------- 5. 2F balconies (east viewing deck + south terrace) with glass railings ---------- */
     function buildBalcony(b, edges) {
       // slab underside / top / fascia
-      hb(W, (b.x0 + b.x1) / 2, b.y - 0.5, (b.z0 + b.z1) / 2, b.x1 - b.x0, 0.9, b.z1 - b.z0, '#171c27', 0, 17, 0.3);
-      hb(W, (b.x0 + b.x1) / 2, b.y - 0.09, (b.z0 + b.z1) / 2, (b.x1 - b.x0) + 0.1, 0.18, (b.z1 - b.z0) + 0.1, '#2c3444', 0, FLAT, 0.4);
+      hb(W, (b.x0 + b.x1) / 2, b.y - 0.5, (b.z0 + b.z1) / 2, b.x1 - b.x0, 0.9, b.z1 - b.z0, '#33415c', 0, 17, 0.3);
+      hb(W, (b.x0 + b.x1) / 2, b.y - 0.09, (b.z0 + b.z1) / 2, (b.x1 - b.x0) + 0.1, 0.18, (b.z1 - b.z0) + 0.1, '#506183', 0, FLAT, 0.4);
       // collision floor
       colBox((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, b.x1 - b.x0, b.z1 - b.z0, 0.22, b.y - 0.22);
       // glowing cyan fascia LED line
@@ -630,14 +639,14 @@ window.RA = window.RA || {};
     ]);
     // balcony support columns (dark steel + cyan ring)
     [[35.1, -18], [35.1, -8], [35.1, 2], [35.1, 12]].forEach(function (c) {
-      hb(W, c[0], 3.5, c[1], 0.62, 7.0, 0.62, '#1a212e', 0, 17, 0.4);
-      hb(W, c[0], 0.5, c[1], 0.82, 1.0, 0.82, '#0d1118', 0, FLAT, 0.4);
+      hb(W, c[0], 3.5, c[1], 0.62, 7.0, 0.62, '#33425c', 0, 17, 0.4);
+      hb(W, c[0], 0.5, c[1], 0.82, 1.0, 0.82, '#1f2939', 0, FLAT, 0.4);
       mRing(W, c[0], c[1], 1.02, 0.34, 0.46, 14, cA('#43e2ff', 1), FLAT, 0);
       colBox(c[0], c[1], 0.75, 0.75, 7.0, 0);
     });
     [[-30, 34.1], [-16, 34.1], [-2, 34.1], [12, 34.1], [26, 34.1]].forEach(function (c) {
-      hb(W, c[0], 3.5, c[1], 0.62, 7.0, 0.62, '#1a212e', 0, 17, 0.4);
-      hb(W, c[0], 0.5, c[1], 0.82, 1.0, 0.82, '#0d1118', 0, FLAT, 0.4);
+      hb(W, c[0], 3.5, c[1], 0.62, 7.0, 0.62, '#33425c', 0, 17, 0.4);
+      hb(W, c[0], 0.5, c[1], 0.82, 1.0, 0.82, '#1f2939', 0, FLAT, 0.4);
       mRing(W, c[0], c[1], 1.02, 0.34, 0.46, 14, cA('#43e2ff', 1), FLAT, 0);
       colBox(c[0], c[1], 0.75, 0.75, 7.0, 0);
     });
@@ -659,7 +668,7 @@ window.RA = window.RA || {};
       hb(W, x + w / 2 + 0.34, y + h / 2, z + 0.30, 0.20, h + 0.9, 0.18, '#43e2ff', 2, FLAT, 0.3);
       // side speaker/light columns
       [-1, 1].forEach(function (sg) {
-        hb(W, x + sg * (w / 2 + 1.3), y + h / 2 - 0.4, z + 0.05, 0.62, h + 0.4, 0.4, '#121926', 0, FLAT, 0.4);
+        hb(W, x + sg * (w / 2 + 1.3), y + h / 2 - 0.4, z + 0.05, 0.62, h + 0.4, 0.4, '#2c3a57', 0, FLAT, 0.4);
         hb(W, x + sg * (w / 2 + 1.3), y + h / 2 - 0.2, z + 0.27, 0.14, h - 1.6, 0.08, '#43e2ff', 1, FLAT, 0.3);
         for (var sp2 = 0; sp2 < 4; sp2++) hb(W, x + sg * (w / 2 + 1.3), y + 0.6 + sp2 * 0.55, z + 0.26, 0.34, 0.16, 0.04, '#2a3a58', 0, FLAT, 0.3);
       });
@@ -675,13 +684,13 @@ window.RA = window.RA || {};
       // dark backdrop panels behind the cases
       [[-33.6, -14.4], [-5.2, 14.6]].forEach(function (rg) {
         var zc = (rg[0] + rg[1]) / 2, len = rg[1] - rg[0];
-        hb(W, -39.82, 2.9, zc, 0.12, 4.6, len, '#121926', 0, 17, 0.35);
+        hb(W, -39.82, 2.9, zc, 0.12, 4.6, len, '#2c3a57', 0, 17, 0.35);
         hb(W, -39.74, 4.86, zc, 0.14, 0.10, len, '#43e2ff', 2, FLAT, 0.3);
         hb(W, -39.74, 5.06, zc, 0.14, 0.08, len, '#ffd34d', 1, FLAT, 0.3);
       });
       SHOW_Z.forEach(function (z, idx) {
         // pedestal
-        hb(W, -39.25, 0.46, z, 1.55, 0.92, 2.72, '#1b2230', 0, FLAT, 0.4);
+        hb(W, -39.25, 0.46, z, 1.55, 0.92, 2.72, '#2c3a58', 0, FLAT, 0.4);
         hb(W, -39.25, 0.95, z, 1.66, 0.08, 2.84, '#39465c', 0, FLAT, 0.4);
         // frame posts (front + back)
         [-1.30, 1.30].forEach(function (dz) {
@@ -689,7 +698,7 @@ window.RA = window.RA || {};
           hb(W, -39.72, 2.12, z + dz, 0.10, 2.36, 0.10, '#0c1119', 0, FLAT, 0.4);
         });
         // canopy + top light
-        hb(W, -39.16, 3.40, z, 1.54, 0.22, 2.90, '#1b2230', 0, FLAT, 0.4);
+        hb(W, -39.16, 3.40, z, 1.54, 0.22, 2.90, '#2c3a58', 0, FLAT, 0.4);
         hb(W, -39.16, 3.27, z, 1.10, 0.06, 2.42, '#dcebff', 2, FLAT, 0.3);
         // dark glass back panel
         hb(W, -39.70, 2.12, z, 0.08, 2.36, 2.50, '#1c3a60', 0, FLAT, 0.3);
@@ -720,16 +729,16 @@ window.RA = window.RA || {};
     PLANTERS.forEach(function (t) { buildTree(W, t.x, t.z, t.s, t.seed, 1.55); colBox(t.x, t.z, 2.4, 2.4, 1.2, 0); });
     BENCHES.forEach(function (b) {
       // seat slab + dark legs + cyan under-glow
-      hb(W, b.x, 0.46, b.z, b.w, 0.14, b.d, '#2f3646', 0, 17, 0.4);
+      hb(W, b.x, 0.46, b.z, b.w, 0.14, b.d, '#4a5878', 0, 17, 0.4);
       hb(W, b.x, 0.535, b.z, b.w * 1.02, 0.03, b.d * 1.02, '#3d4759', 1, FLAT, 0.3);
       var lx = b.w > b.d ? (b.w / 2 - 0.25) : 0, lz = b.d > b.w ? (b.d / 2 - 0.25) : 0;
-      if (b.w > b.d) { hb(W, b.x - lx, 0.21, b.z, 0.16, 0.42, b.d * 0.82, '#0d1118', 0, FLAT, 0.4); hb(W, b.x + lx, 0.21, b.z, 0.16, 0.42, b.d * 0.82, '#0d1118', 0, FLAT, 0.4); }
-      else { hb(W, b.x, 0.21, b.z - lz, b.w * 0.82, 0.42, 0.16, '#0d1118', 0, FLAT, 0.4); hb(W, b.x, 0.21, b.z + lz, b.w * 0.82, 0.42, 0.16, '#0d1118', 0, FLAT, 0.4); }
+      if (b.w > b.d) { hb(W, b.x - lx, 0.21, b.z, 0.16, 0.42, b.d * 0.82, '#1f2939', 0, FLAT, 0.4); hb(W, b.x + lx, 0.21, b.z, 0.16, 0.42, b.d * 0.82, '#1f2939', 0, FLAT, 0.4); }
+      else { hb(W, b.x, 0.21, b.z - lz, b.w * 0.82, 0.42, 0.16, '#1f2939', 0, FLAT, 0.4); hb(W, b.x, 0.21, b.z + lz, b.w * 0.82, 0.42, 0.16, '#1f2939', 0, FLAT, 0.4); }
       hb(W, b.x, 0.36, b.z, b.w * 0.86, 0.03, b.d * 0.86, '#43e2ff', 1, FLAT, 0.3);
       colBox(b.x, b.z, b.w, b.d, 0.52, 0);
     });
     PADS.forEach(function (p) {
-      mDisc(W, p.x, p.z, 0.02, p.r + 0.08, 24, cA('#2b3242'), 17, 0.5);
+      mDisc(W, p.x, p.z, 0.02, p.r + 0.08, 24, cA('#3d4d6c'), 17, 0.5);
       mRing(W, p.x, p.z, 0.03, p.r - 0.26, p.r, 24, cA(p.color, 1), FLAT, 0);
       mDisc(W, p.x, p.z, 0.034, 0.42, 14, cA(p.color, 2), FLAT, 0);
     });
@@ -749,14 +758,14 @@ window.RA = window.RA || {};
     // ---- A) central arena emblem + race rails (spawn → duel concourse) ----
     (function () {
       var ex = 0, ez = -6.6;
-      mDisc(W, ex, ez, 0.016, 5.25, 52, cA('#1c2434'), 16, 1 / 6);
+      mDisc(W, ex, ez, 0.016, 5.25, 52, cA('#34435f'), 16, 1 / 6);
       mRing(W, ex, ez, 0.020, 5.02, 5.24, 52, cA('#3b4a66'), 17, 0.4);
       mRing(W, ex, ez, 0.024, 4.94, 5.07, 52, cA('#ffd34d', 2), FLAT, 0);
       mRing(W, ex, ez, 0.028, 4.50, 4.60, 46, cA('#43b8e8', 1), FLAT, 0);
-      mStar(W, ex, ez, 0.034, 4.34, 1.52, 8, 0, cA('#28334c'), FLAT);
-      mStar(W, ex, ez, 0.038, 2.96, 1.10, 8, Math.PI / 8, cA('#212b42'), FLAT);
+      mStar(W, ex, ez, 0.034, 4.34, 1.52, 8, 0, cA('#3d4f73'), FLAT);
+      mStar(W, ex, ez, 0.038, 2.96, 1.10, 8, Math.PI / 8, cA('#3a4d72'), FLAT);
       mRing(W, ex, ez, 0.042, 1.46, 1.56, 30, cA('#7fe4ff', 1), FLAT, 0);
-      mDisc(W, ex, ez, 0.046, 1.0, 24, cA('#151e2e'), 16, 1 / 6);
+      mDisc(W, ex, ez, 0.046, 1.0, 24, cA('#2a3a5a'), 16, 1 / 6);
       // north chevrons — launch-lane emblem
       chevron(W, ex, ez + 1.42, 0.052, 0.80, 0.20, cA('#7fe4ff', 2));
       chevron(W, ex, ez + 0.86, 0.052, 0.62, 0.16, cA('#ffd34d', 2));
@@ -781,12 +790,12 @@ window.RA = window.RA || {};
 
     // ---- B) hologram weapon pedestals (6) ----
     HOLO.forEach(function (h) {
-      mCyl(W, h.x, h.z, 0, 0.10, 1.0, 0.96, 26, cA('#1d2536'), 17, 0.4, true, false);
-      mCyl(W, h.x, h.z, 0.10, 0.20, 0.86, 0.80, 24, cA('#2a3448'), 17, 0.4, true, false);
+      mCyl(W, h.x, h.z, 0, 0.10, 1.0, 0.96, 26, cA('#32425f'), 17, 0.4, true, false);
+      mCyl(W, h.x, h.z, 0.10, 0.20, 0.86, 0.80, 24, cA('#41537a'), 17, 0.4, true, false);
       mRing(W, h.x, h.z, 0.205, 0.58, 0.78, 24, cA(h.col, 2), FLAT, 0);
       mRing(W, h.x, h.z, 0.21, 0.88, 0.96, 26, cA('#dcecff', 1), FLAT, 0);
-      mCyl(W, h.x, h.z, 0.20, 0.52, 0.32, 0.22, 16, cA('#222c40'), 17, 0.4, false, false);
-      mCyl(W, h.x, h.z, 0.52, 0.60, 0.36, 0.32, 18, cA('#2e3a52'), 17, 0.4, true, false);
+      mCyl(W, h.x, h.z, 0.20, 0.52, 0.32, 0.22, 16, cA('#32425f'), 17, 0.4, false, false);
+      mCyl(W, h.x, h.z, 0.52, 0.60, 0.36, 0.32, 18, cA('#45577a'), 17, 0.4, true, false);
       mRing(W, h.x, h.z, 0.605, 0.14, 0.28, 16, cA(h.col, 2), FLAT, 0);
       // translucent projection cone (glass pass)
       mCyl(Ga, h.x, h.z, 0.60, 2.02, 0.30, 0.78, 18, cGl(h.col, 0.10), FLAT, 0.3, false, false);
@@ -799,14 +808,14 @@ window.RA = window.RA || {};
       var px = pd.x, pz = pd.z, mx = pd.m, ac = pd.col;
       var a0 = mx < 0 ? (Math.PI - 1.18) : (-1.18), a1 = mx < 0 ? (Math.PI + 1.18) : (1.18);
       // circular slate dais
-      mDisc(W, px, pz, 0.018, 2.7, 40, cA('#20283a'), 16, 1 / 6);
-      mRing(W, px, pz, 0.022, 2.52, 2.72, 40, cA('#3a4763'), 17, 0.4);
+      mDisc(W, px, pz, 0.018, 2.7, 40, cA('#38486a'), 16, 1 / 6);
+      mRing(W, px, pz, 0.022, 2.52, 2.72, 40, cA('#5a6d92'), 17, 0.4);
       mRing(W, px, pz, 0.026, 2.46, 2.54, 40, cA(ac, 1), FLAT, 0);
       // curved bench (seat + base wall + backrest + light hem)
       mCyl(W, px, pz, 0.02, 0.44, 2.30, 2.30, 22, cA('#252e42'), 17, 0.4, false, false, a0, a1);
       mRing(W, px, pz, 0.46, 1.70, 2.34, 24, cA('#39465f'), 17, 0.4, a0, a1);
       mRing(W, px, pz, 0.475, 1.76, 2.28, 24, cA('#46546f'), 17, 0.4, a0, a1);
-      mCyl(W, px, pz, 0.46, 1.04, 2.44, 2.36, 24, cA('#2e3a52'), 17, 0.4, false, false, a0, a1);
+      mCyl(W, px, pz, 0.46, 1.04, 2.44, 2.36, 24, cA('#45577a'), 17, 0.4, false, false, a0, a1);
       mCyl(W, px, pz, 1.04, 1.09, 2.38, 2.30, 24, cA(ac, 2), FLAT, 0.3, false, false, a0, a1);
       mRing(W, px, pz, 0.05, 2.30, 2.44, 24, cA(ac, 1), FLAT, 0, a0, a1);
       // glass coffee table at the centre
@@ -820,7 +829,7 @@ window.RA = window.RA || {};
       [-1, 1].forEach(function (sg) {
         var ang = sg > 0 ? a1 + 0.30 : a0 - 0.30;
         var bx2 = px + Math.cos(ang) * 2.55, bz2 = pz + Math.sin(ang) * 2.55;
-        mCyl(W, bx2, bz2, 0.02, 0.72, 0.10, 0.08, 8, cA('#2a3448'), FLAT, 0.5, false, false);
+        mCyl(W, bx2, bz2, 0.02, 0.72, 0.10, 0.08, 8, cA('#41537a'), FLAT, 0.5, false, false);
         mCyl(W, bx2, bz2, 0.72, 0.80, 0.13, 0.13, 10, cA(ac, 2), FLAT, 0.3, true, false);
         mRing(W, bx2, bz2, 0.03, 0.22, 0.34, 12, cA(ac, 1), FLAT, 0);
         colBox(bx2, bz2, 0.34, 0.34, 0.8, 0);
@@ -890,17 +899,17 @@ window.RA = window.RA || {};
     /* ---------- 9. indoor 8-step mini parkour (gold/cyan glowing pads) → east balcony chest ---------- */
     PARKOUR.forEach(function (p, i) {
       var cc2 = i % 2 ? '#7df6ff' : '#ffd34d';
-      mCyl(W, p.x, p.z, p.y - 0.24, p.y, 1.12, 1.04, 22, cA('#323a4b'), 16, 0.4, true, true);
+      mCyl(W, p.x, p.z, p.y - 0.24, p.y, 1.12, 1.04, 22, cA('#4a5a7a'), 16, 0.4, true, true);
       mRing(W, p.x, p.z, p.y + 0.008, 0.74, 1.02, 22, cA(cc2, 2), FLAT, 0);
       mRing(W, p.x, p.z, 0.014 + p.y, 0.22, 0.38, 14, cA('#ffffff', 2), FLAT, 0);
-      mCyl(W, p.x, p.z, p.y - 0.86, p.y - 0.24, 0.34, 1.06, 18, cA('#1c2434'), 16, 0.4, false, false);
+      mCyl(W, p.x, p.z, p.y - 0.86, p.y - 0.24, 0.34, 1.06, 18, cA('#34435f'), 16, 0.4, false, false);
       mRing(W, p.x, p.z, p.y - 0.87, 0.26, 0.40, 14, cA(cc2, 1), FLAT, 0);
       // faint support strut down to the floor so the course reads as architecture
-      mCyl(W, p.x, p.z, 0, p.y - 0.86, 0.10, 0.14, 8, cA('#2a3345'), FLAT, 0.4, false, false);
+      mCyl(W, p.x, p.z, 0, p.y - 0.86, 0.10, 0.14, 8, cA('#3d4e70'), FLAT, 0.4, false, false);
       colBox(p.x, p.z, 2.05, 2.05, 0.22, p.y - 0.22);
     });
     // top platform on the east balcony + treasure chest
-    mCyl(W, PK_TOP.x, PK_TOP.z, 7.40, 7.54, 1.78, 1.72, 24, cA('#323a4b'), 16, 0.4, true, false);
+    mCyl(W, PK_TOP.x, PK_TOP.z, 7.40, 7.54, 1.78, 1.72, 24, cA('#4a5a7a'), 16, 0.4, true, false);
     mRing(W, PK_TOP.x, PK_TOP.z, 7.55, 1.30, 1.66, 24, cA('#ffd34d', 2), FLAT, 0);
     mRing(W, PK_TOP.x, PK_TOP.z, 7.556, 0.86, 0.98, 20, cA('#7df6ff', 1), FLAT, 0);
     colBox(PK_TOP.x, PK_TOP.z, 3.3, 3.3, 0.14, 7.40);
@@ -920,12 +929,225 @@ window.RA = window.RA || {};
       hb(W, cx, cy + 0.02, cz, 1.12, 0.05, 0.78, '#43e2ff', 2, FLAT, 0.3);
     })();
 
+
+    /* ============================================================
+       10. v14.0 — BRIGHT FESTIVAL FILL (user: "아직 너무 허전해 / 어두워도 분위기는 밝게")
+           skylight panels + light shafts · LED ribbon tickers · hologram spectator stands ·
+           skin/weapon booths · arcade & score kiosks · trophy showcase · pennant bunting · gloss rails
+       ============================================================ */
+
+    /* 10a. skylight panels (ice-white glowing panes under the vault) + soft light shafts falling to the floor */
+    (function () {
+      [-29.2, -17.55, -5.85, 5.85, 17.55, 29.2].forEach(function (pz) {
+        hb(W, 0, 21.10, pz, 27.0, 0.22, 6.10, '#2a3a5c', 0, FLAT, 0.3);          // frame
+        hb(W, 0, 20.96, pz, 25.4, 0.10, 4.70, '#f2f8ff', 2, FLAT, 0.3);          // glowing pane
+        hb(W, 0, 20.90, pz, 18.6, 0.05, 1.50, '#a9dfff', 2, FLAT, 0.3);          // cyan core band
+        for (var mx2 = -12; mx2 <= 12; mx2 += 4) hb(W, mx2, 20.90, pz, 0.26, 0.07, 4.74, '#33456a', 0, FLAT, 0.3);
+        hb(W, 0, 20.90, pz - 2.42, 25.6, 0.06, 0.16, '#43e2ff', 2, FLAT, 0.3);
+        hb(W, 0, 20.90, pz + 2.42, 25.6, 0.06, 0.16, '#43e2ff', 2, FLAT, 0.3);
+        hb(W, 0, 20.90, pz - 2.26, 25.6, 0.05, 0.10, '#ffd34d', 1, FLAT, 0.3);
+        hb(W, 0, 20.90, pz + 2.26, 25.6, 0.05, 0.10, '#ffd34d', 1, FLAT, 0.3);
+        // two soft light shafts (translucent pass) from every panel down to the floor
+        [-6.6, 6.6].forEach(function (bx) {
+          mCyl(Ga, bx, pz, 0.0, 20.7, 3.9, 1.5, 14, cGl(bx < 0 ? '#cfeeff' : '#fff0c4', 0.042), FLAT, 0.2, false, false);
+        });
+      });
+    })();
+
+    /* 10b. LED ribbon tickers (cheering boards) wrapping all four walls just above the gold trim */
+    (function () {
+      var colsR = ['#43e2ff', '#ffd34d', '#ff5c7a', '#e8f4ff', '#6bff9e'];
+      function ribbon(side, y) {
+        wallBox(W, side, 0, y, 0.30, 79.6, 0.72, 0.16, '#1c2740', 0, FLAT, 0.3);
+        for (var u = -39.0; u < 39.0; u += 2.0) {
+          var k2 = Math.round((u + 39.0) / 2.0);
+          var w2 = (k2 % 5 === 4) ? 0.55 : 1.56;
+          wallBox(W, side, u + 1.0, y, 0.39, w2, 0.36, 0.05, colsR[k2 % colsR.length], 2, FLAT, 0.3);
+        }
+        wallBox(W, side, 0, y + 0.46, 0.33, 79.6, 0.06, 0.10, '#dcecff', 1, FLAT, 0.3);
+        wallBox(W, side, 0, y - 0.46, 0.33, 79.6, 0.06, 0.10, '#ffd34d', 1, FLAT, 0.3);
+      }
+      ribbon('north', 5.55); ribbon('south', 5.55); ribbon('west', 5.55); ribbon('east', 5.55);
+    })();
+
+    /* 10c. hologram spectator stands flanking the north ranking screen (3 stepped tiers + glowing crowd) */
+    (function () {
+      var teamCols = ['#2f9bff', '#ff3d55', '#43e2ff', '#ffd34d', '#8f7bff', '#ff8a4d'];
+      function stands(x0, x1, zFront) {
+        var len = x1 - x0, cx = (x0 + x1) / 2;
+        for (var t = 0; t < 3; t++) {
+          var y = 0.50 + t * 0.60, z = zFront - t * 0.78;
+          hb(W, cx, y - 0.30, z, len, 0.60, 0.82, '#3d4e70', 0, 17, 0.35);
+          hb(W, cx, y + 0.02, z, len, 0.05, 0.84, t % 2 ? '#43e2ff' : '#ffd34d', 2, FLAT, 0.3);
+          var n = Math.floor(len / 1.15);
+          for (var i = 0; i < n; i++) {
+            var sx = x0 + (i + 0.5) * (len / n);
+            var cc = teamCols[(i + t * 3) % teamCols.length];
+            var bobH = ((i * 7 + t * 3) % 3) * 0.10;
+            hb(W, sx, y + 0.36, z + 0.05, 0.36, 0.44, 0.24, cc, 1, FLAT, 0.4);                // glowing torso
+            hb(W, sx, y + 0.70 + bobH, z + 0.05, 0.26, 0.24, 0.24, cc, 2, FLAT, 0.4);         // glowing head
+            hb(W, sx, y + 0.08, z + 0.12, 0.30, 0.16, 0.26, mix(cc, '#101a2e', 0.5), 0, FLAT, 0.4); // lap
+          }
+        }
+        colBox(cx, zFront - 0.78, len, 2.7, 1.9, 0);
+      }
+      stands(-39.5, -22.2, -36.5);
+      stands(22.2, 39.5, -36.5);
+    })();
+
+    /* 10d. skin / weapon booths — glowing glass display cases lined up along both sides of the spawn lane */
+    (function () {
+      var pals = [
+        { body: '#0f6fd6', pants: '#3f9b4a', sleeve: '#f5d43c', skin: '#f5d43c', trim: '#0b4f9e', glow: '#43e2ff' },
+        { body: '#c4203a', pants: '#2a1c22', sleeve: '#ff8a9a', skin: '#f2c69d', trim: '#ffd34d', glow: '#ff6a7d' },
+        { body: '#6b3fd6', pants: '#2b2440', sleeve: '#b79cff', skin: '#f2c69d', trim: '#ffe066', glow: '#b28cff' },
+        { body: '#0f93b8', pants: '#163642', sleeve: '#5ef2ff', skin: '#f2c69d', trim: '#e8f6ff', glow: '#5ef2ff' }
+      ];
+      function booth(x, z, pal) {
+        hb(W, x, 0.40, z, 1.95, 0.80, 1.95, '#33456a', 0, 17, 0.4);              // pedestal
+        hb(W, x, 0.82, z, 2.00, 0.07, 2.00, pal.glow, 2, FLAT, 0.3);             // glowing rim
+        [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(function (c) {
+          hb(W, x + c[0] * 0.88, 1.80, z + c[1] * 0.88, 0.09, 1.96, 0.09, '#cfeaff', 1, FLAT, 0.4);
+        });
+        // glass case (4 translucent panes)
+        var gl = cGl('#b4e4ff', 0.13);
+        mQuad(Ga, [x - 0.9, 0.86, z - 0.9], [x + 0.9, 0.86, z - 0.9], [x + 0.9, 2.78, z - 0.9], [x - 0.9, 2.78, z - 0.9], gl, FLAT, null);
+        mQuad(Ga, [x + 0.9, 0.86, z + 0.9], [x - 0.9, 0.86, z + 0.9], [x - 0.9, 2.78, z + 0.9], [x + 0.9, 2.78, z + 0.9], gl, FLAT, null);
+        mQuad(Ga, [x - 0.9, 0.86, z + 0.9], [x - 0.9, 0.86, z - 0.9], [x - 0.9, 2.78, z - 0.9], [x - 0.9, 2.78, z + 0.9], gl, FLAT, null);
+        mQuad(Ga, [x + 0.9, 0.86, z - 0.9], [x + 0.9, 0.86, z + 0.9], [x + 0.9, 2.78, z + 0.9], [x + 0.9, 2.78, z - 0.9], gl, FLAT, null);
+        hb(W, x, 2.88, z, 1.95, 0.18, 1.95, '#33456a', 0, FLAT, 0.4);            // cap
+        hb(W, x, 2.77, z, 1.30, 0.06, 1.30, '#f2f8ff', 2, FLAT, 0.3);            // top light
+        hb(W, x, 2.985, z, 1.45, 0.05, 1.45, pal.glow, 2, FLAT, 0.3);            // crown light
+        // blocky mannequin inside the case
+        var my0 = 0.86;
+        hb(W, x - 0.095, my0 + 0.16, z, 0.15, 0.32, 0.18, pal.pants, 0, FLAT, 0.6);
+        hb(W, x + 0.095, my0 + 0.16, z, 0.15, 0.32, 0.18, pal.pants, 0, FLAT, 0.6);
+        hb(W, x, my0 + 0.50, z, 0.40, 0.36, 0.22, pal.body, 0, FLAT, 0.6);
+        hb(W, x - 0.27, my0 + 0.50, z, 0.13, 0.34, 0.18, pal.sleeve, 0, FLAT, 0.6);
+        hb(W, x + 0.27, my0 + 0.50, z, 0.13, 0.34, 0.18, pal.sleeve, 0, FLAT, 0.6);
+        hb(W, x, my0 + 0.50, z - 0.115, 0.10, 0.30, 0.02, pal.trim, 0, FLAT, 0.6);
+        hb(W, x, my0 + 0.81, z, 0.28, 0.26, 0.26, pal.skin, 0, FLAT, 0.6);
+        mRing(W, x, z, my0 + 1.02, 0.20, 0.265, 14, cA(pal.glow, 2), FLAT, 0);
+        colBox(x, z, 2.0, 2.0, 2.95, 0);
+      }
+      var bz = [-11.8, -7.6, -3.4, 0.8];
+      bz.forEach(function (z, i) {
+        booth(-29.6, z, pals[i]);
+        booth(29.6, z, pals[3 - i]);
+      });
+    })();
+
+    /* 10e. mini arcade cabinets (south concourse) + score kiosks (mid-field) */
+    (function () {
+      function arcade(x, z, fx, fz, c1, c2) {
+        function fb(off, y, w, h, th, hex, em) {
+          if (fz) hb(W, x, y, z + fz * off, w, h, th, hex, em, FLAT, 0.35);
+          else hb(W, x + fx * off, y, z, th, h, w, hex, em, FLAT, 0.35);
+        }
+        hb(W, x, 0.82, z, 0.96, 1.64, 0.96, '#2c3e63', 0, 17, 0.4);
+        hb(W, x, 1.70, z, 1.00, 0.16, 1.00, '#22314f', 0, FLAT, 0.4);
+        fb(0.485, 1.34, 0.62, 0.52, 0.05, '#12203c', 0);
+        fb(0.50, 1.34, 0.52, 0.42, 0.04, c1, 2);
+        fb(0.51, 1.50, 0.34, 0.06, 0.03, '#ffffff', 2);
+        fb(0.51, 1.22, 0.16, 0.14, 0.03, c2, 2);
+        fb(0.485, 1.84, 0.76, 0.24, 0.05, c2, 2);
+        fb(0.60, 1.02, 0.88, 0.10, 0.26, '#41577f', 0);
+        fb(0.74, 1.07, 0.07, 0.16, 0.07, c1, 2);
+        fb(0.52, 0.32, 0.70, 0.34, 0.05, '#1e2c4a', 0);
+        fb(0.53, 0.44, 0.20, 0.07, 0.04, '#ffd34d', 2);
+        mRing(W, x, z, 0.02, 0.74, 0.84, 18, cA(c1, 1), FLAT, 0);
+        colBox(x, z, 1.2, 1.2, 1.78, 0);
+      }
+      var arcCols = [['#43e2ff', '#ffd34d'], ['#ff5c7a', '#43e2ff'], ['#ffd34d', '#ff5c7a'], ['#6bff9e', '#43e2ff'], ['#b28cff', '#ffd34d']];
+      for (var i = 0; i < 5; i++) {
+        arcade(-29.2 + i * 2.25, 31.4, 0, -1, arcCols[i][0], arcCols[i][1]);
+        arcade(29.2 - i * 2.25, 31.4, 0, -1, arcCols[4 - i][0], arcCols[4 - i][1]);
+      }
+      function kiosk(x, z, fx, fz, c1, c2) {
+        function fb(off, y, w, h, th, hex, em) {
+          if (fz) hb(W, x, y, z + fz * off, w, h, th, hex, em, FLAT, 0.35);
+          else hb(W, x + fx * off, y, z, th, h, w, hex, em, FLAT, 0.35);
+        }
+        hb(W, x, 0.22, z, 1.05, 0.44, 1.05, '#2c3e63', 0, 17, 0.4);
+        hb(W, x, 1.50, z, 0.78, 2.16, 0.78, '#27375a', 0, FLAT, 0.4);
+        fb(0.395, 1.52, 0.64, 1.62, 0.05, '#0f1c36', 0);
+        fb(0.41, 1.80, 0.50, 0.18, 0.04, c1, 2);
+        fb(0.41, 1.52, 0.40, 0.14, 0.04, c2, 2);
+        fb(0.41, 1.26, 0.30, 0.14, 0.04, c1, 2);
+        fb(0.41, 1.00, 0.22, 0.14, 0.04, c2, 2);
+        hb(W, x, 2.62, z, 0.86, 0.10, 0.86, c1, 2, FLAT, 0.3);
+        colBox(x, z, 1.15, 1.15, 2.66, 0);
+      }
+      kiosk(-24.4, 6.4, 1, 0, '#43e2ff', '#ffd34d');
+      kiosk(24.4, 6.4, -1, 0, '#ff5c7a', '#43e2ff');
+      kiosk(-24.4, 22.6, 1, 0, '#ffd34d', '#ff5c7a');
+      kiosk(24.4, 22.6, -1, 0, '#43e2ff', '#6bff9e');
+    })();
+
+    /* 10f. champion trophy showcase (south, facing the fountain) */
+    (function () {
+      var z0 = 31.9;
+      hb(W, 0, 0.55, z0 + 0.15, 6.6, 1.10, 0.9, '#33456a', 0, 17, 0.4);          // plinth
+      hb(W, 0, 1.12, z0 + 0.15, 6.72, 0.08, 1.0, '#ffd34d', 2, FLAT, 0.3);
+      hb(W, 0, 2.5, z0 + 0.55, 6.6, 2.9, 0.22, '#2b3b60', 0, 17, 0.35);         // back wall
+      hb(W, 0, 1.9, z0 + 0.40, 6.4, 0.06, 0.30, '#43e2ff', 1, FLAT, 0.3);       // shelf glow
+      hb(W, 0, 3.96, z0 + 0.30, 6.9, 0.20, 0.7, '#27375a', 0, FLAT, 0.4);       // canopy
+      hb(W, 0, 3.84, z0 + 0.15, 6.2, 0.07, 0.30, '#f2f8ff', 2, FLAT, 0.3);      // canopy light
+      hb(W, 0, 4.16, z0 + 0.30, 6.9, 0.06, 0.5, '#ffd34d', 2, FLAT, 0.3);       // gold crown strip
+      mQuad(Ga, [-3.25, 1.16, z0 - 0.25], [3.25, 1.16, z0 - 0.25], [3.25, 3.86, z0 - 0.25], [-3.25, 3.86, z0 - 0.25], cGl('#b4e4ff', 0.16), FLAT, null);
+      [-2.3, 0, 2.3].forEach(function (tx, i) {
+        var tp = 1.30;
+        hb(W, tx, tp - 0.09, z0 + 0.05, 0.92, 0.18, 0.62, '#3d4f78', 0, FLAT, 0.4);   // trophy plinth
+        mCyl(W, tx, z0 + 0.05, tp, tp + 0.12, 0.32, 0.26, 14, cA('#ffe066', 2), FLAT, 0.4, true, false);
+        mCyl(W, tx, z0 + 0.05, tp + 0.12, tp + 0.34, 0.07, 0.07, 10, cA('#ffd34d', 2), FLAT, 0.4, false, false);
+        mCyl(W, tx, z0 + 0.05, tp + 0.34, tp + 0.70, 0.13, 0.30, 16, cA('#ffd34d', 2), FLAT, 0.4, false, false);
+        mSphere(W, tx, tp + 0.78, z0 + 0.05, 0.13, 3, 8, cA('#fff3b0', 2), FLAT, 1);
+        mRing(W, tx, z0 + 0.05, tp + 0.02, 0.44, 0.54, 16, cA(i === 1 ? '#fff3b0' : '#7fe4ff', 2), FLAT, 0);
+        hb(W, tx, 3.60, z0 + 0.10, 0.5, 0.06, 0.24, '#f2f8ff', 2, FLAT, 0.3);          // spot beam
+      });
+      colBox(0, z0, 6.9, 1.4, 3.6, 0);
+    })();
+
+    /* 10g. pennant strings across the upper hall (celebration bunting) */
+    (function () {
+      var cols2 = ['#43e2ff', '#ffd34d', '#ff5c7a', '#6bff9e', '#b28cff', '#ffffff'];
+      function bunting(z, y, halfW, n) {
+        for (var i = 0; i < n; i++) {
+          var xc = -halfW + (2 * halfW) * (i + 0.5) / n;
+          var w = (2 * halfW / n) * 0.70, h = 0.95 + (i % 3) * 0.14;
+          var cc = cA(cols2[i % cols2.length], 1);
+          mQuad(W, [xc - w / 2, y, z], [xc + w / 2, y, z], [xc, y - h, z], [xc, y - h, z], cc, FLAT, null);
+        }
+        hb(W, 0, y + 0.07, z, halfW * 2 + 0.6, 0.05, 0.05, '#9fc0e8', 1, FLAT, 0.3);
+      }
+      bunting(-17.55, 17.7, 15.6, 11);
+      bunting(-5.85, 17.4, 15.6, 11);
+      bunting(5.85, 17.4, 15.6, 11);
+      bunting(17.55, 17.7, 15.6, 11);
+    })();
+
+    /* 10h. floor gloss — crisp white / gold / cyan court rails so the bright slate floor reads like a lit arena court */
+    (function () {
+      var wh = cA('#eaf4ff', 1), gd2 = cA('#ffd34d', 1), cy2 = cA('#7fe8ff', 1);
+      mRing(W, FC.x, FC.z, 0.022, 9.2, 9.42, 64, wh, FLAT, 0);                  // compass ring around the plaza
+      mRing(W, FC.x, FC.z, 0.026, 9.55, 9.70, 64, cy2, FLAT, 0);
+      [-1, 1].forEach(function (s) {
+        frect(W, s * 3.1 - 0.07, -1.2, s * 3.1 + 0.07, 6.5, 0.03, gd2);          // launch lane (gold)
+        frect(W, s * 3.55 - 0.05, -1.2, s * 3.55 + 0.05, 6.5, 0.03, cy2);        // launch lane (cyan)
+      });
+      // white perimeter court line just inside the concourse band
+      frect(W, -38.7, -38.7, 38.7, -38.6, 0.022, wh);
+      frect(W, -38.7, 38.6, 38.7, 38.7, 0.022, wh);
+      frect(W, -38.7, -38.7, -38.6, 38.7, 0.022, wh);
+      frect(W, 38.6, -38.7, 38.7, 38.7, 0.022, wh);
+    })();
+
     return {
       id: 'hub', name: '3D 로비', sub: 'LIVE HUB', half: HALF, height: 24,
       boxes: B, hideBoxes: true, rawVerts: W, glassVerts: Ga, pads: [],
       spawns: { 0: [{ x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw }], 1: [] },
-      sky: { top: '#060d1c', horizon: '#1b3a6a', stars: 0.6, clouds: 0.12, sun: [0.72, 0.82], sunCol: '#6fa8ff', sunPow: 0.85 },
-      fog: { color: '#0c1424', density: 0.0011 }, light: [0.35, 0.85, 0.40],
+      sky: { top: '#14306c', horizon: '#3f86e0', stars: 0.5, clouds: 0.26, sun: [0.72, 0.82], sunCol: '#a7d8ff', sunPow: 1.25 },
+      fog: { color: '#1b2d52', density: 0.0009 }, light: [0.35, 0.85, 0.40],
       mini: { floor: '#1c222e', wall: '#3a4658', pad: '#ffd34d', accent: '#43e2ff' }
     };
   }
@@ -1575,6 +1797,7 @@ window.RA = window.RA || {};
     var sy = Math.sin(HUB.yaw), cy = Math.cos(HUB.yaw);
     var mx = (sy * f + cy * s) * spd * dt;
     var mz = (-cy * f + sy * s) * spd * dt;
+    var px0 = HUB.pos.x, pz0 = HUB.pos.z;                       // v14.0 — stride phase follows the real displacement
     if (mx || mz) {
       if (RA.Core && RA.Core.moveXZ) RA.Core.moveXZ(HUB.map, HUB.pos, mx, mz, 0.42, 1.8, HUB.pos.y, 0.55);
       else { HUB.pos.x += mx; HUB.pos.z += mz; }
@@ -1653,8 +1876,10 @@ window.RA = window.RA || {};
       var pkp = $('hubParkourProg');
       if (pkp) { if (pkNow > 0) { pkp.textContent = '🏃 파쿠르 ' + pkNow + ' / ' + PARKOUR.length; pkp.classList.remove('hidden'); } else pkp.classList.add('hidden'); }
     }
-    // walk animation phase — period scales with the blend (faster when running, slow breathing when idle)
-    HUB.walk += dt * (1.2 + 9.6 * (HUB.animMove || 0));
+    // walk animation phase (v14.0) — advanced by the distance actually travelled ÷ stride length, so the planted foot never slides;
+    // walking at 5.5 m/s gives ~3 steps/s, sprinting at 7.6 m/s ~3.5 steps/s, and the phase freezes the moment you stop.
+    var mvd = Math.sqrt((HUB.pos.x - px0) * (HUB.pos.x - px0) + (HUB.pos.z - pz0) * (HUB.pos.z - pz0));
+    if (mvd > 0.0005) HUB.walk += mvd * (RA.Avatar3D && RA.Avatar3D.cycleRate ? RA.Avatar3D.cycleRate(HUB.animMove || 0) : 3.4);
     // rectangular hall boundary: keep the player inside the walls
     var lim = WALL - 0.9;
     HUB.pos.x = clamp(HUB.pos.x, -lim, lim);
@@ -1679,10 +1904,14 @@ window.RA = window.RA || {};
     Object.keys(HUB.players).forEach(function (id) {
       var p = HUB.players[id];
       var k = 1 - Math.exp(-dt * 12);
+      var ox2 = p.x, oz2 = p.z;
       p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; p.z += (p.tz - p.z) * k;
       p.yaw = lerpAngle(p.yaw, p.tyaw, Math.min(1, dt * 12));
       p.moveB = (p.moveB == null ? p.moving : p.moveB) + ((p.moving ? 0.9 : 0) - (p.moveB == null ? p.moving : p.moveB)) * Math.min(1, dt * 10);
-      p.walk += dt * (1.2 + 9.2 * (p.moveB || 0));
+      // v14.0 — remote stride phase also follows interpolated distance (teleport snaps are dropped)
+      var pmv = Math.sqrt((p.x - ox2) * (p.x - ox2) + (p.z - oz2) * (p.z - oz2));
+      if (pmv > 1.2) pmv = 0;
+      if (pmv > 0.0005) p.walk += pmv * (RA.Avatar3D && RA.Avatar3D.cycleRate ? RA.Avatar3D.cycleRate(p.moveB || 0) : 3.4);
       if (now - p.lastT > 8000) { delete HUB.players[id]; }
     });
   }
@@ -1891,6 +2120,16 @@ window.RA = window.RA || {};
       var mx = Math.cos(a) * rr, mz = Math.sin(a) * rr + 4, my = 8 + (i % 5) * 2.4 + Math.sin(time * 0.7 + i) * 0.4;
       mSphere(arr, mx, my, mz, 0.05, 2, 4, cA('#bfe4ff', 1), FLAT, 1);
     }
+    /* v14.0 — 46 twinkling light motes drifting through the hall's upper air (sparkle dust / confetti) */
+    for (var si = 0; si < 46; si++) {
+      var sa = si * 2.399963 + time * (0.05 + (si % 5) * 0.012);
+      var sr = 6 + (si % 9) * 3.8;
+      var sx = Math.cos(sa) * sr, sz = Math.sin(sa) * sr * 0.85 + 2;
+      var sy = 2.4 + ((si * 7) % 22) * 0.68 + Math.sin(time * (0.5 + (si % 4) * 0.17) + si) * 0.55;
+      var tw = 0.5 + 0.5 * Math.sin(time * (1.4 + (si % 3) * 0.8) + si * 1.7);
+      var sc = si % 4 === 0 ? '#ffe680' : (si % 4 === 1 ? '#9ee9ff' : (si % 4 === 2 ? '#ffffff' : '#ffb3d9'));
+      mSphere(arr, sx, sy, sz, 0.022 + 0.030 * tw, 2, 4, cA(sc, 2), FLAT, 1);
+    }
   }
 
   function renderHub() {
@@ -1942,7 +2181,7 @@ window.RA = window.RA || {};
     if (A3 && A3.pushFigure) {
       A3.pushFigure(arr, {
         x: HUB.pos.x, y: HUB.pos.y, z: HUB.pos.z, yaw: HUB.yaw,
-        walk: HUB.walk, moving: emOwn ? 0 : (HUB.animMove || 0), air: !HUB.onGround, time: time,
+        walk: HUB.walk, moving: emOwn ? 0 : (HUB.animMove || 0), air: !HUB.onGround, time: time, vy: HUB.vel.y,
         av: A3.myCompact(), owner: !!(RA.Core && RA.Core.isOwner && RA.Core.isOwner()),
         team: null, weapon: null, trailId: 'hub:self',
         emote: emOwn, emoteT: emOwn && RA.Emotes.elapsed ? RA.Emotes.elapsed() : 0
@@ -1993,6 +2232,7 @@ window.RA = window.RA || {};
       duelTarget: HUB.duel.targetId || '', duelOutgoing: !!(HUB.duel.outgoing), duelInvite: !!(HUB.duel.invite),
       emote: (RA.Emotes && RA.Emotes.current) ? RA.Emotes.current() : '',
       pkStep: HUB.pkStep || 0, pkFx: HUB.pkFxT || 0,
+      walk: +(HUB.walk || 0).toFixed(2), animMove: +(HUB.animMove || 0).toFixed(3), vy: +(HUB.vel.y || 0).toFixed(2),
       portalCd: Math.max(0, HUB.portalCdUntil - Date.now())
     };
   };

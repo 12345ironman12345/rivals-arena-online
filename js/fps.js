@@ -1792,7 +1792,7 @@ window.RA = window.RA || {};
     e.ai = {
       thinkT: Math.random() * 0.2, path: null, pathIdx: 0, pathT: 0, strafeDir: Math.random() < 0.5 ? 1 : -1, strafeT: rand(0.5, 1.4),
       reactT: 0, los: false, losT: 0, fireCd: rand(0.5, 1.3), burstLeft: 0, burstCd: 0, dashCd: 0, jumpCd: rand(1, 3), dashT: 0,
-      padTarget: null, stuckT: 0, lx: e.pos.x, lz: e.pos.z, aimYaw: e.yaw, aimPitch: 0, moving: 0, walkPhase: Math.random() * 6,
+      padTarget: null, stuckT: 0, lx: e.pos.x, lz: e.pos.z, aimYaw: e.yaw, aimPitch: 0, moving: 0, walkPhase: Math.random() * 6, wx: e.pos.x, wz: e.pos.z,
       target: null, strafeMove: 0, velX: 0, velZ: 0, sniperAim: 0, mvx: 0, mvz: 0, knockT: 0, knockX: 0, knockZ: 0,
       bossDashT: rand(4.0, 6.0), bossBarrageT: rand(3.0, 4.5), bossWarnT: 0, bossChargeT: 0, bossChargeX: 0, bossChargeZ: 0,
       bossHitDone: false, bossBarrageLeft: 0, bossRingT: 0
@@ -1997,7 +1997,12 @@ window.RA = window.RA || {};
       RA.Core.moveXZ(map, e.pos, ai.velX * dt, ai.velZ * dt, 0.4, PH, e.pos.y, STEP);
       verticalPhysics(e, dt, false);
       var sp = Math.sqrt(ai.velX * ai.velX + ai.velZ * ai.velZ);
-      ai.moving = sp; ai.walkPhase += dt * (2 + sp * 1.6);
+      ai.moving = sp;
+      // v14.0 — bot stride phase advances by distance actually covered ÷ stride length (matches Avatar3D.pushFigure's R6 rig)
+      var md2 = Math.sqrt((e.pos.x - ai.wx) * (e.pos.x - ai.wx) + (e.pos.z - ai.wz) * (e.pos.z - ai.wz));
+      if (md2 > 2.5) md2 = 0;
+      if (md2 > 0.0005) ai.walkPhase += md2 * (RA.Avatar3D && RA.Avatar3D.cycleRate ? RA.Avatar3D.cycleRate(clamp(sp / 4.2, 0, 1)) : 3.4);
+      ai.wx = e.pos.x; ai.wz = e.pos.z;
       e.revealT = Math.max(0, (e.revealT || 0) - dt);
     }
   }
@@ -2263,7 +2268,7 @@ window.RA = window.RA || {};
       RA.Avatar3D.pushFigure(arr, {
         x: e.pos.x, y: e.pos.y || 0, z: e.pos.z, yaw: e.yaw,
         walk: e.ai ? e.ai.walkPhase : 0, moving: e.ai ? clamp(e.ai.moving / 4.2, 0, 1) : 0,
-        air: !e.onGround, time: time || 0, av: e.av, team: { c: team, lt: teamLt },
+        air: !e.onGround, vy: (e.vel && e.vel.y) || 0, time: time || 0, av: e.av, team: { c: team, lt: teamLt },
         flash: e.hitFlash > 0.35, slow: e.slowT > 0, burn: !!e.burn, owner: !!e.owner, boss: !!e.boss,
         weapon: e.weapon || e.botWeapon || 'ar', pitch: e.pitch || 0, gunDark: gunDark, gunLt: gunLt,
         trailId: 'fps:' + (e.pvpSlotKey || e.name || 'bot') + ':' + (idx || 0),

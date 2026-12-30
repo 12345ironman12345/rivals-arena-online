@@ -32,6 +32,15 @@ window.RA = window.RA || {};
     { x: -7.6, z: 7.6, r: 1.45, power: 16.8, color: '#ffd34d' }, { x: 7.6, z: 7.6, r: 1.45, power: 16.8, color: '#5eefff' }
   ];
   var RACK = { x: 15, z: 4.9 };
+  /* v11.0 — 미니 파쿠르 점프 코스: 8단 발광 디딤돌이 하늘로 이어지고 꼭대기에 보물 열쇠 상자 */
+  var PARKOUR = [
+    { x: 2.46, z: -6.77, y: 0.45 }, { x: 4.72, z: -7.55, y: 1.25 },
+    { x: 7.21, z: -7.21, y: 2.05 }, { x: 9.33, z: -5.83, y: 2.85 },
+    { x: 10.27, z: -3.34, y: 3.65 }, { x: 9.98, z: -0.70, y: 4.45 },
+    { x: 8.57, z: 1.51, y: 5.25 }, { x: 6.60, z: 3.60, y: 6.05 }
+  ];
+  var PK_TOP = PARKOUR[PARKOUR.length - 1];
+  var PK_KEY = 'ra_parkour_key_v1';
   /* lawn garden sectors (diagonals) + tree ring */
   var LAWNS = [45, 135, 225, 315];
   var TREES = [];
@@ -65,7 +74,7 @@ window.RA = window.RA || {};
     ch: null, joined: false, players: {}, lastSend: 0, lastPresence: 0, myMetaSig: '',
     lb: [], lbLoaded: false, lbErr: false,
     labels: {}, portalLabels: {}, proj: { x: 0, y: 0, w: 0 },
-    padCd: 0, duel: { target: null, targetId: '', outgoing: null, invite: null, sentAt: 0, invTimer: 0 }
+    padCd: 0, pkCd: 0, pkFxT: 0, pkStep: 0, duel: { target: null, targetId: '', outgoing: null, invite: null, sentAt: 0, invTimer: 0 }
   };
   var tmpP = { x: 0, y: 0, w: 0 };
 
@@ -342,6 +351,37 @@ window.RA = window.RA || {};
       mDisc(W, p.x, p.z, 0.02, 1.5, 24, cA('#eef6ff'), 17, 0.5);
       mRing(W, p.x, p.z, 0.03, 1.22, 1.48, 24, cA(p.color, 1), M, 0);
     });
+
+    /* ---------- 5.4 v11.0 — 🏃 미니 파쿠르 점프 코스 (8단 발광 디딤돌 → 보물 열쇠 상자) ---------- */
+    PARKOUR.forEach(function (p, i) {
+      var cc2 = i % 2 ? '#7df6ff' : '#ffd34d';
+      mCyl(W, p.x, p.z, p.y - 0.24, p.y, 0.98, 0.90, 20, cA('#e4f0fb'), 16, 0.4, true, true);
+      mRing(W, p.x, p.z, p.y + 0.008, 0.62, 0.88, 20, cA(cc2, 1), M, 0);
+      mRing(W, p.x, p.z, p.y + 0.014, 0.20, 0.34, 14, cA('#ffffff', 2), M, 0);
+      mCyl(W, p.x, p.z, p.y - 0.80, p.y - 0.24, 0.30, 0.92, 16, cA(mixH('#cfe0f2', cc2, 0.35)), 16, 0.4, false, false);
+      mRing(W, p.x, p.z, p.y - 0.81, 0.24, 0.36, 14, cA(cc2, 1), M, 0);
+      colBox(p.x, p.z, 1.72, 1.72, 0.20, p.y - 0.20);
+    });
+    // top platform (8th step) + glowing treasure key chest
+    mCyl(W, PK_TOP.x, PK_TOP.z, PK_TOP.y - 0.26, PK_TOP.y, 1.92, 1.82, 22, cA('#eef6ff'), 16, 0.4, true, true);
+    mRing(W, PK_TOP.x, PK_TOP.z, PK_TOP.y + 0.008, 1.32, 1.76, 22, cA('#ffd34d', 2), M, 0);
+    mCyl(W, PK_TOP.x, PK_TOP.z, PK_TOP.y - 1.1, PK_TOP.y - 0.26, 0.42, 1.7, 18, cA('#cfe0f2'), 16, 0.4, false, false);
+    colBox(PK_TOP.x, PK_TOP.z, 3.3, 3.3, 0.24, PK_TOP.y - 0.24);
+    (function () {
+      var cx = PK_TOP.x, cz = PK_TOP.z - 0.15, cy = PK_TOP.y;
+      // chest body + curved lid + golden straps + glowing keyhole
+      hb(W, cx, cy + 0.22, cz, 0.92, 0.44, 0.60, '#a8703c', 0, 17, 0.5);
+      RA.Geo.pushBoxR(W, null, 0, 0, 0, cx, cy + 0.40, cz, 0.92, 0.30, 0.60, cA('#8a5a30'), FLAT, 0.5);
+      RA.Geo.pushBoxR(W, null, 0, 0, 0, cx, cy + 0.55, cz, 0.80, 0.14, 0.50, cA('#d4a24a'), FLAT, 0.5);
+      [-0.28, 0.28].forEach(function (ox) { hb(W, cx + ox, cy + 0.30, cz, 0.10, 0.62, 0.64, '#ffd34d', 1, FLAT, 0.5); });
+      hb(W, cx, cy + 0.30, cz - 0.315, 0.16, 0.20, 0.03, '#fff3b0', 2, FLAT, 0.5);
+      mSphere(W, cx, cy + 0.74, cz, 0.10, 4, 8, cA('#ffe066', 2), M, 1);
+      // floating golden key above the chest
+      var ky = cy + 1.18 + Math.sin(0) * 0.06;
+      hb(W, cx, ky, cz, 0.09, 0.34, 0.05, '#ffd34d', 2, FLAT, 0.5);
+      hb(W, cx, ky + 0.20, cz, 0.24, 0.12, 0.05, '#ffd34d', 2, FLAT, 0.5);
+      hb(W, cx, ky - 0.14, cz - 0.09, 0.18, 0.07, 0.05, '#ffd34d', 2, FLAT, 0.5);
+    })();
 
     /* ---------- 5.5 v10.0 — ⚔️ VS 대결 발판 3세트 (1v1 · 2v2 · 3v3, battle-gate lane) ---------- */
     PADS_DUEL.forEach(function (p, di) {
@@ -1097,6 +1137,27 @@ window.RA = window.RA || {};
       HUB.pos.y = ny;
     }
     if (HUB.pos.y < -3) { HUB.pos.x = 0; HUB.pos.z = 6.8; HUB.pos.y = 0; HUB.vel.y = 0; }
+    // v11.0 — parkour course: reaching the top platform opens the daily treasure (once per day, localStorage)
+    HUB.pkFxT = Math.max(0, (HUB.pkFxT || 0) - dt);
+    HUB.pkCd = Math.max(0, (HUB.pkCd || 0) - dt);
+    if (HUB.pkCd <= 0 && HUB.onGround) {
+      var pkdx = HUB.pos.x - PK_TOP.x, pkdz = HUB.pos.z - PK_TOP.z;
+      if (pkdx * pkdx + pkdz * pkdz < 1.65 * 1.65 && HUB.pos.y > PK_TOP.y - 0.4) {
+        HUB.pkCd = 2.6;
+        tryOpenChest();
+      }
+    }
+    // parkour progress (which step the player currently stands on)
+    var pkNow = 0;
+    for (var pki = 0; pki < PARKOUR.length; pki++) {
+      var pkk = PARKOUR[pki], pdx = HUB.pos.x - pkk.x, pdz = HUB.pos.z - pkk.z;
+      if (pdx * pdx + pdz * pdz < 1.5 * 1.5 && Math.abs(HUB.pos.y - pkk.y) < 0.45) pkNow = pki + 1;
+    }
+    if (pkNow !== HUB.pkStep) {
+      HUB.pkStep = pkNow;
+      var pkp = $('hubParkourProg');
+      if (pkp) { if (pkNow > 0) { pkp.textContent = '🏃 파쿠르 ' + pkNow + ' / ' + PARKOUR.length; pkp.classList.remove('hidden'); } else pkp.classList.add('hidden'); }
+    }
     // walk animation phase
     if (moving && HUB.onGround) HUB.walk += dt * 10.5;
     else if (!HUB.onGround) HUB.walk += dt * 2;
@@ -1147,6 +1208,72 @@ window.RA = window.RA || {};
       p.walk += dt * (2 + 8 * p.moving);
       if (now - p.lastT > 8000) { delete HUB.players[id]; }
     });
+  }
+
+  /* ---- v11.0 parkour treasure chest: daily +1 key (localStorage), celebration toast + FX ---- */
+  function pkToday() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function pkToast(msg) {
+    var el = $('hubParkourToast');
+    if (!el) { el = document.createElement('div'); el.id = 'hubParkourToast'; el.className = 'hub-parkour-toast'; (document.getElementById('hub') || document.body).appendChild(el); }
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(HUB._pkToastT);
+    HUB._pkToastT = setTimeout(function () { el.classList.remove('show'); }, 2800);
+  }
+  function tryOpenChest() {
+    HUB.pkFxT = 1.3;
+    var today = pkToday(), last = '';
+    try { last = localStorage.getItem(PK_KEY) || ''; } catch (e) {}
+    if (last === today) { pkToast('🏃 파쿠르 정복! 오늘의 보물 열쇠는 이미 받았어요 · 내일 다시!'); return false; }
+    try { localStorage.setItem(PK_KEY, today); } catch (e2) {}
+    try { if (RA.Core && RA.Core.addKeys) RA.Core.addKeys(1); } catch (e3) {}
+    pkToast('✨ 보물 상자 발견! +1 🔑 열쇠 획득! (하루 1회)');
+    try { RA.Sfx.play('roundFanfare'); } catch (e4) {}
+    return true;
+  }
+  Hub.tryOpenChest = tryOpenChest;
+  Hub.parkour = PARKOUR;
+  Hub.parkourTop = PK_TOP;
+  Hub.pkState = function () {
+    var last = ''; try { last = localStorage.getItem(PK_KEY) || ''; } catch (e) {}
+    return { step: HUB.pkStep || 0, claimedToday: last === pkToday(), fx: HUB.pkFxT || 0 };
+  };
+
+  /* ---- v11.0 central fountain: sparkling blue water droplets arcing around the trophy podium ---- */
+  function pushFountain(arr, time) {
+    var N = 9;
+    for (var j = 0; j < N; j++) {
+      var a = j / N * TP + time * 0.22;
+      for (var k = 0; k < 5; k++) {
+        var t = (time * 0.62 + j * 0.113 + k * 0.2) % 1;
+        var y = 0.42 + 4.3 * t - 3.7 * t * t;
+        if (y < 0.34) continue;
+        var rad = 2.52 + t * 0.95;
+        var wx2 = Math.cos(a) * rad, wz2 = Math.sin(a) * rad;
+        var sz = 0.042 + 0.034 * (1 - t);
+        mSphere(arr, wx2, y, wz2, sz, 3, 5, cA(k % 2 ? '#4fd8ff' : '#9ff6ff', k % 2), FLAT, 1.15, 0.5);
+      }
+      mSphere(arr, Math.cos(a) * 2.98, 0.52, Math.sin(a) * 2.98, 0.065 + 0.03 * Math.abs(Math.sin(time * 5 + j)), 2, 4, cA('#ffffff', 2), FLAT, 1.0, 0.5);
+    }
+    mRing(arr, 0, 0, 0.36, 2.42, 2.72, 28, cA('#7df6ff', 1), FLAT, 0);
+    mRing(arr, 0, 0, 0.37, 2.9, 3.02, 28, cA('#bfe9ff', 1), FLAT, 0);
+  }
+  function pushParkourFx(arr, time) {
+    if (!(HUB.pkFxT > 0)) return;
+    var k = 1 - HUB.pkFxT / 1.3;
+    var tp = PK_TOP;
+    mRing(arr, tp.x, tp.z, tp.y + 0.2 + k * 0.7, 0.4 + k * 1.9, 0.52 + k * 2.05, 22, cA('#ffd34d', 2), FLAT, 0);
+    mRing(arr, tp.x, tp.z, tp.y + 0.3 + k * 1.3, 0.2 + k * 1.2, 0.3 + k * 1.35, 18, cA('#fff3b0', 2), FLAT, 0);
+    for (var i = 0; i < 14; i++) {
+      var a = i / 14 * TP + time * 2.2, rr = 0.9 + k * 1.8;
+      mSphere(arr, tp.x + Math.cos(a) * rr, tp.y + 0.7 + k * 2.4 + Math.sin(a * 2 + time * 6) * 0.22, tp.z + Math.sin(a) * rr, 0.10 + 0.06 * (1 - k), 2, 4, cA(i % 2 ? '#ffe066' : '#fff6c8', 2), FLAT, 1.0, 0.5);
+    }
+    mSphere(arr, tp.x, tp.y + 1.0 + k * 1.2, tp.z - 0.15, 0.16, 3, 6, cA('#ffe066', 2), FLAT, 1.0, 0.5);
+  }
+  /* tiny local colour mix (hex) for hub-only decorations */
+  function mixH(a, b, t) {
+    function p6(h) { h = String(h || '#ffffff').replace('#', ''); if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0]; }
+    function h2(n) { n = Math.round(Math.max(0, Math.min(255, n))); return (n < 16 ? '0' : '') + n.toString(16); }
+    var x = p6(a), y = p6(b); return '#' + h2(x[0] + (y[0] - x[0]) * t) + h2(x[1] + (y[1] - x[1]) * t) + h2(x[2] + (y[2] - x[2]) * t);
   }
 
   function pushPortalIcon(arr, p, ang, iy, time) {
@@ -1387,18 +1514,22 @@ window.RA = window.RA || {};
     pushFlags(arr, time);
     pushBoardRows(arr, time);
     pushSkyLife(arr, time);
+    pushFountain(arr, time);
+    pushParkourFx(arr, time);
     return new Float32Array(arr);
   }
 
-  Hub.teleport = function (x, z, yaw) {
-    HUB.pos.x = +x || 0; HUB.pos.z = +z || 0; HUB.pos.y = 0; HUB.vel.x = 0; HUB.vel.y = 0; HUB.vel.z = 0;
+  Hub.teleport = function (x, z, yaw, y) {
+    HUB.pos.x = +x || 0; HUB.pos.z = +z || 0; HUB.pos.y = (+y) || 0; HUB.vel.x = 0; HUB.vel.y = 0; HUB.vel.z = 0;
     if (yaw != null) HUB.yaw = +yaw;
+    HUB.onGround = !((+y) > 0.2);
   };
   /* test / camera helper: move the player and orbit camera without input */
   Hub.setView = function (o) {
     o = o || {};
     if (o.x != null) HUB.pos.x = +o.x;
     if (o.z != null) HUB.pos.z = +o.z;
+    if (o.y != null) { HUB.pos.y = +o.y; HUB.vel.y = 0; HUB.onGround = true; }
     if (o.yaw != null) HUB.yaw = +o.yaw;
     if (o.pitch != null) HUB.pitch = +o.pitch;
   };
@@ -1408,7 +1539,8 @@ window.RA = window.RA || {};
       pos: { x: HUB.pos.x, y: HUB.pos.y, z: HUB.pos.z }, near: HUB.nearId,
       lb: HUB.lb.length, yaw: HUB.yaw, pitch: HUB.pitch, onlineN: HUB.onlineN || 1,
       duelTarget: HUB.duel.targetId || '', duelOutgoing: !!(HUB.duel.outgoing), duelInvite: !!(HUB.duel.invite),
-      emote: (RA.Emotes && RA.Emotes.current) ? RA.Emotes.current() : ''
+      emote: (RA.Emotes && RA.Emotes.current) ? RA.Emotes.current() : '',
+      pkStep: HUB.pkStep || 0, pkFx: HUB.pkFxT || 0
     };
   };
   Hub._players = function () {

@@ -1,4 +1,4 @@
-/* RIVALS ARENA v10.0 — static game data: 24 distinct maps (+ 구름 성채 · 벚꽃 정원 · 네온 시티), 48 weapons (+9 OP), skins, 7 rank tiers, difficulties, expanded avatar cosmetics */
+/* RIVALS ARENA v11.0 — static game data: 28 battle maps (+ 훈련장) incl. 해적선 · 우주 정거장 · 캔디 월드 · 고대 신전, 57 weapons (48 + 9 OP), skins, 9 modes, 7 rank tiers, difficulties, expanded avatar cosmetics */
 window.RA = window.RA || {};
 (function (RA) {
   'use strict';
@@ -2098,7 +2098,11 @@ window.RA = window.RA || {};
       { x: 6, z: 0, range: 31, type: 'strafe', amp: 5.4, speed: 3.3 },
       { x: 13, z: -3.4, range: 38, type: 'static' },
       { x: 13, z: 3.4, range: 38, type: 'static' },
-      { x: 20, z: 0, range: 45, type: 'strafe', amp: 4.2, speed: 4.0 }
+      { x: 20, z: 0, range: 45, type: 'strafe', amp: 4.2, speed: 4.0 },
+      /* v11.0 training 2.0 — left-right sweeping targets */
+      { x: -9, z: 0, range: 16, type: 'sweep', amp: 5.2, speed: 2.2 },
+      { x: 10, z: 0, range: 35, type: 'sweep', amp: 5.8, speed: 2.8 },
+      { x: 17, z: 2.6, range: 42, type: 'sweep', amp: 4.2, speed: 3.6 }
     ];
     return {
       id: 'training', name: '사격 훈련장', sub: 'TRAINING RANGE', tag: '60초 에임 챌린지',
@@ -2108,6 +2112,245 @@ window.RA = window.RA || {};
       sky: { top: '#3a96f2', horizon: '#e6f6ff', stars: 0, clouds: 0.9, sun: [0.5, 0.9], sunCol: '#fffbe8', sunPow: 2.0 },
       fog: { color: '#e8f6ff', density: 0.0028 }, light: [0.4, 0.88, 0.28],
       mini: { floor: '#cfe3f5', wall: '#9fd8ff', pad: '#00E5FF', accent: '#ff8a3d' }
+    };
+  }
+
+
+  /* ============================== 25. PIRATESHIP (해적선) ============================== */
+  function buildPirateship() {
+    var B = [], half = 40, H = 9;
+    var DECK = '#b9834f', DECK2 = '#a87444', WOOD = '#7a4f30', WOODL = '#c9975d', GOLD = '#d4a24a', GOLD2 = '#ffd34d';
+    var SAIL = '#f4f8fb', SAIL2 = '#dfe9f2', ROPE = '#e8d7b0';
+    shell(B, half, H, { floor: DECK, floorTile: 2, floorUv: 0.42, wall: WOOD, wallTile: 2, cap: GOLD, trim: GOLD2, wallUv: 0.5 });
+    // deck plank seams + gunwale trim
+    for (var pz = -32; pz <= 32; pz += 8) bx(B, 0, pz, 76, 0.22, 0.03, DECK2, 2, 0.01, 0.5);
+    bx(B, 0, 0, 64, 1.2, 0.05, WOODL, 2, 0.02, 0.45);
+    // cabin at the stern (north, -z)
+    bx(B, 0, -34.5, 22, 8.5, 4.4, WOODL, 2, 0, 0.5);
+    bx(B, 0, -34.5, 23, 9.5, 0.5, WOOD, 2, 4.4, 0.5);
+    bx(B, 0, -34.5, 12, 0.4, 1.0, GOLD, 6, 0.55, 0.5, 1);
+    bx(B, 0, -30.2, 4.6, 0.3, 3.3, '#3a2a22', 1, 0, 0.5);
+    bx(B, 0, -30.1, 3.4, 0.14, 2.5, '#ffe9b8', 6, 0.35, 0.5, 1);
+    bx(B, -7.5, -30.15, 2.0, 0.14, 1.4, '#ffe9b8', 6, 2.0, 0.5, 1);
+    bx(B, 7.5, -30.15, 2.0, 0.14, 1.4, '#ffe9b8', 6, 2.0, 0.5, 1);
+    arch(B, 0, -29.2, 'x', 5.4, 4.2, 0.7, GOLD, 2, GOLD2);
+    // ship's wheel on the cabin front
+    bx(B, 0, -30.25, 1.9, 0.3, 1.9, GOLD, 6, 1.0, 0.5, 1);
+    bx(B, 0, -30.45, 0.7, 0.3, 0.7, WOOD, 2, 1.6, 0.5);
+    // three masts (feature: curved mast + billowing white sails)
+    [[0, -12, 9.0, 1.0], [0, 10, 9.0, 1.06], [0, 27, 6.4, 0.86]].forEach(function (m) {
+      feat(B, { t: 'mast', x: m[0], z: m[1], h: m[2], s: m[3] });
+      bx(B, m[0], m[1], 1.25 * m[3], 1.25 * m[3], m[2], WOOD, 2, 0, 0.6);
+      bx(B, m[0], m[1], 0.34, 7.4 * m[3], 5.2, SAIL, 13, m[2] * 0.42, 0.4);
+      bx(B, m[0], m[1] - 1.4 * m[3], 0.30, 4.4 * m[3], 3.1, SAIL2, 13, m[2] * 0.62, 0.4);
+    });
+    // crow's nests
+    [[0, -12], [0, 10]].forEach(function (m) {
+      bx(B, m[0], m[1], 2.2, 2.2, 0.5, GOLD, 6, 6.3, 0.5, 1);
+    });
+    // barrels (curved in mapdeco) + crates for cover
+    [[-9, -7], [9, -7], [-9, 6], [9, 6], [-14, 16], [14, 16], [-14, -18], [14, -18]].forEach(function (p) {
+      feat(B, { t: 'barrel', x: p[0], z: p[1], w: 1.25, d: 1.25, h: 1.35 });
+      bx(B, p[0], p[1], 1.25, 1.25, 1.35, WOODL, 2, 0, 0.75);
+    });
+    [[-20, -2], [20, 2], [-20, 6], [20, -6], [-6, 20], [6, -20]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 1.9, 1.9, 1.5, i % 2 ? WOODL : DECK2, 2, 0, 0.6);
+      if (i % 3 === 0) bx(B, p[0], p[1], 1.4, 1.4, 1.2, WOODL, 2, 1.5, 0.6);
+    });
+    // deck cannons along both sides (cylinders rendered by transform) + railings
+    [[-26, -20], [-26, -6], [-26, 8], [-26, 22], [26, -20], [26, -6], [26, 8], [26, 22]].forEach(function (c) {
+      bx(B, c[0], c[1], 2.0, 1.2, 0.9, '#3a4450', 1, 0, 0.6);
+      bx(B, c[0] + (c[0] < 0 ? -0.9 : 0.9), c[1], 1.5, 0.5, 0.5, '#2a323c', 1, 0.42, 0.5);
+    });
+    // low side barriers (waist-high gunwale cover)
+    [[-30, -2, 1.0, 9.0], [30, 2, 1.0, 9.0], [-12, 32, 9.0, 1.0], [12, 32, 9.0, 1.0], [-8, -24, 7.0, 1.0], [8, -24, 7.0, 1.0]].forEach(function (c) {
+      bx(B, c[0], c[1], c[2], c[3], 1.3, WOODL, 2, 0, 0.6);
+      bx(B, c[0], c[1], c[2] + 0.08, c[3] + 0.08, 0.18, GOLD, 6, 1.3, 0.5, 1);
+    });
+    // golden compass rose medallion at the center of the deck
+    feat(B, { t: 'ring', cx: 0, cz: 0, r: 6.2, n: 1, w: 0.55, h: 0.05, col: GOLD2, tile: 6, capCol: null, a0: 0 });
+    bx(B, 0, 0, 8.4, 0.34, 0.05, GOLD, 6, 0.03, 0.5, 1);
+    bx(B, 0, 0, 0.34, 8.4, 0.05, GOLD, 6, 0.03, 0.5, 1);
+    bx(B, 0, 0, 2.0, 2.0, 0.09, GOLD2, 6, 0.03, 0.5, 1);
+    var pads = [
+      { x: -17, z: 14, r: 1.3, power: 16.5, color: GOLD2 }, { x: 17, z: -14, r: 1.3, power: 16.5, color: GOLD2 },
+      { x: 17, z: 14, r: 1.3, power: 16.5, color: '#5eefff' }, { x: -17, z: -14, r: 1.3, power: 16.5, color: '#5eefff' }
+    ];
+    addPads(B, pads, '#8a6a44');
+    return {
+      id: 'pirateship', name: '해적선', sub: 'PIRATE SHIP', tag: '돛대 · 나무 통 · 황금 나침반', biome: '해적선',
+      desc: '바다 위 대형 범선의 갑판. 흰 돛을 단 세 돛대와 선장실 아치, 나무 통, 황금 나침반과 푸른 수평선이 펼쳐진다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#3aa2ef', horizon: '#d8f1ff', stars: 0, clouds: 0.72, sun: [0.68, 0.8], sunCol: '#fff3d0', sunPow: 1.75 },
+      fog: { color: '#d4ecff', density: 0.0014 }, light: [0.46, 0.9, 0.3],
+      mini: { floor: '#c9975d', wall: '#7a4f30', pad: '#ffd34d', accent: '#ffd34d' }
+    };
+  }
+
+  /* ============================== 26. SPACE (우주 정거장) ============================== */
+  function buildSpace() {
+    var B = [], half = 40, H = 10;
+    var HULL = '#c4d4e8', HULL2 = '#9fb4d2', STEEL = '#6f83a4', DARK = '#1c2742', CY = '#39e6ff', PUR = '#b26bff', WHT = '#eef6ff';
+    shell(B, half, H, { floor: '#2f3c60', floorTile: 14, floorUv: 0.34, wall: HULL, wallTile: 8, cap: '#22335c', trim: CY, wallUv: 0.5 });
+    // glowing corridor lanes + energy rings on the floor
+    [[0, 76, 0.3, 76, CY], [-20, 0.26, 0.05, CY], [20, 76, 0.26, 0.05, PUR]].forEach(function (l, i) { });
+    bx(B, 0, 0, 76, 0.28, 0.05, CY, 6, 0.01, 0.5, 1);
+    bx(B, 0, 0, 0.28, 76, 0.05, CY, 6, 0.01, 0.5, 1);
+    feat(B, { t: 'ring', cx: 0, cz: 0, r: 11.0, n: 1, w: 0.6, h: 0.06, col: CY, tile: 6, capCol: null, a0: 0 });
+    feat(B, { t: 'ring', cx: 0, cz: 0, r: 6.6, n: 1, w: 0.4, h: 0.06, col: PUR, tile: 6, capCol: null, a0: 0 });
+    // central reactor core (curved in mapdeco)
+    bx(B, 0, 0, 2.6, 2.6, 5.4, STEEL, 14, 0, 0.5);
+    bx(B, 0, 0, 1.6, 1.6, 0.4, HULL, 14, 0.0, 0.5);
+    bx(B, 0, 0, 2.9, 2.9, 0.22, CY, 6, 2.2, 0.5, 1);
+    bx(B, 0, 0, 2.9, 2.9, 0.22, PUR, 6, 4.2, 0.5, 1);
+    // curved corridor arches (4 gates)
+    arch(B, 0, -22, 'x', 6.6, 4.8, 0.62, HULL, 14, CY);
+    arch(B, 0, 22, 'x', 6.6, 4.8, 0.62, HULL, 14, CY);
+    arch(B, -22, 0, 'z', 6.6, 4.8, 0.62, HULL, 14, PUR);
+    arch(B, 22, 0, 'z', 6.6, 4.8, 0.62, HULL, 14, PUR);
+    // observation dome tower (northwest) + glass dome
+    bx(B, 0, -31, 6.0, 6.0, 4.2, HULL, 14, 0, 0.5);
+    bx(B, 0, -31, 7.0, 7.0, 0.4, CY, 6, 4.2, 0.5, 1);
+    // glass cover panels + energy crates
+    [[-9, -9, 4.6, 1.2], [9, 9, 4.6, 1.2], [9, -9, 1.2, 4.6], [-9, 9, 1.2, 4.6],
+     [-24, 9, 1.2, 5.6], [24, -9, 1.2, 5.6], [9, 24, 5.6, 1.2], [-9, -24, 5.6, 1.2]].forEach(function (c, i) {
+      bx(B, c[0], c[1], c[2], c[3], 1.5, DARK, 14, 0, 0.5);
+      bx(B, c[0], c[1], c[2] + 0.08, c[3] + 0.08, 0.16, i % 2 ? CY : PUR, 6, 1.5, 0.5, 1);
+      bx(B, c[0], c[1], c[2] * 0.7, c[3] * 0.7, 0.10, '#6fd8ff', 13, 0.7, 0.4, 1);
+    });
+    [[-16, 22], [16, -22], [22, 16], [-22, -16], [-30, -20], [30, 20]].forEach(function (p, i) {
+      crate(B, p[0], p[1], 1.8, 0, i % 2 ? HULL2 : STEEL);
+      if (i % 2 === 0) crate(B, p[0], p[1], 1.3, 1.8, CY);
+    });
+    // side consoles / pods
+    [[-31, 0, 3.0], [31, 0, 3.0], [0, 31, 3.0], [0, -14, 3.0]].forEach(function (p) {
+      bx(B, p[0], p[1], 3.0, 3.0, 1.6, HULL2, 14, 0, 0.5);
+      bx(B, p[0], p[1], 3.2, 3.2, 0.15, CY, 6, 1.6, 0.5, 1);
+    });
+    var pads = [
+      { x: -12, z: 12, r: 1.35, power: 19.0, color: CY }, { x: 12, z: -12, r: 1.35, power: 19.0, color: CY },
+      { x: 12, z: 12, r: 1.35, power: 19.0, color: PUR }, { x: -12, z: -12, r: 1.35, power: 19.0, color: PUR }
+    ];
+    addPads(B, pads, '#3a4a72');
+    return {
+      id: 'space', name: '우주 정거장', sub: 'SPACE STATION', tag: '지구 곡선 · 에너지 링 · 무중력 점프패드', biome: '우주 정거장',
+      desc: '지구 곡선이 보이는 우주 돔 정거장. 발광 에너지 링과 곡선 코리더 아치, 강력한 무중력 점프패드, 별빛이 가득한 스카이가 반짝인다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#040a20', horizon: '#16326a', stars: 1.0, clouds: 0, sun: [0.5, 0.78], sunCol: '#9fc8ff', sunPow: 1.25 },
+      fog: { color: '#0b1a3a', density: 0.0012 }, light: [0.4, 0.86, 0.4],
+      mini: { floor: '#2f3c60', wall: '#c4d4e8', pad: '#39e6ff', accent: '#b26bff' }
+    };
+  }
+
+  /* ============================== 27. CANDY (캔디 월드) ============================== */
+  function buildCandy() {
+    var B = [], half = 38, H = 9;
+    var PINK = '#ffd9ea', PINK2 = '#ffb2d2', MINT = '#bff2e0', MINT2 = '#8fe3c6', CRM = '#fff4d8', CHOC = '#8a5a3c';
+    var RED = '#ff5c8a', YEL = '#ffe066', BLU = '#8fd6ff', LIL = '#d6b8ff';
+    shell(B, half, H, { floor: PINK, floorTile: 16, floorUv: 0.36, wall: MINT, wallTile: 16, cap: PINK2, trim: YEL, wallUv: 0.45 });
+    // pastel checker plaza + cream cross paths
+    bx(B, 0, 0, 72, 5.0, 0.035, CRM, 16, 0.01, 0.4);
+    bx(B, 0, 0, 5.0, 72, 0.035, CRM, 16, 0.01, 0.4);
+    bx(B, 0, 0, 13, 13, 0.03, MINT, 16, 0.02, 0.35);
+    feat(B, { t: 'ring', cx: 0, cz: 0, r: 5.2, n: 1, w: 0.7, h: 0.05, col: PINK2, tile: 6, capCol: null, a0: 0 });
+    // giant lollipop orchard (curved in mapdeco)
+    [[-14, -14, 1.0, RED], [14, -14, 1.05, YEL], [-14, 14, 1.05, BLU], [14, 14, 1.0, LIL],
+     [-26, -6, 0.95, RED], [26, 6, 0.95, YEL], [-6, 24, 0.9, LIL], [6, -24, 0.9, BLU],
+     [-27, 22, 0.9, YEL], [27, -22, 0.9, RED], [22, 26, 0.85, BLU], [-22, -26, 0.85, LIL]].forEach(function (l) {
+      feat(B, { t: 'lolli', x: l[0], z: l[1], s: l[2], col: l[3] });
+      bx(B, l[0], l[1], 0.7, 0.7, 2.4 * l[2], '#fff4f8', 16, 0, 0.6);
+      bx(B, l[0], l[1], 2.3 * l[2], 0.5, 2.3 * l[2], l[3], 6, 2.5 * l[2], 0.5, 1);
+    });
+    // donut arch gates
+    arch(B, 0, -13, 'x', 8.6, 5.2, 0.95, PINK2, 16, YEL);
+    arch(B, 0, 13, 'x', 8.6, 5.2, 0.95, MINT2, 16, RED);
+    arch(B, -20, 0, 'z', 7.6, 4.8, 0.85, LIL, 16, YEL);
+    arch(B, 20, 0, 'z', 7.6, 4.8, 0.85, BLU, 16, RED);
+    // cupcake turrets (curved in mapdeco)
+    [[-27, -27], [27, 27], [-27, 27], [27, -27]].forEach(function (p, i) {
+      feat(B, { t: 'cupcake', x: p[0], z: p[1], col: [PINK2, MINT2, YEL, LIL][i] });
+      bx(B, p[0], p[1], 4.6, 4.6, 4.6, CHOC, 16, 0, 0.5);
+      bx(B, p[0], p[1], 5.0, 5.0, 0.3, CRM, 16, 4.6, 0.5);
+    });
+    // candy-cane barriers / wafer cover
+    [[-8, -7, 4.4, 1.2], [8, 7, 4.4, 1.2], [7, -8, 1.2, 4.4], [-7, 8, 1.2, 4.4],
+     [-22, 8, 1.2, 5.0], [22, -8, 1.2, 5.0], [8, 22, 5.0, 1.2], [-8, -22, 5.0, 1.2]].forEach(function (c, i) {
+      bx(B, c[0], c[1], c[2], c[3], 1.45, i % 2 ? PINK2 : MINT2, 16, 0, 0.55);
+      bx(B, c[0], c[1], c[2] + 0.08, c[3] + 0.08, 0.2, CRM, 16, 1.45, 0.5);
+    });
+    [[-18, 0], [18, 0], [0, 18], [0, -18], [-24, -16], [24, 16]].forEach(function (p, i) {
+      crate(B, p[0], p[1], 1.8, 0, i % 2 ? PINK2 : YEL);
+      if (i % 2 === 0) crate(B, p[0], p[1], 1.4, 1.8, MINT);
+    });
+    var pads = [
+      { x: -11, z: 11, r: 1.3, power: 16.5, color: RED }, { x: 11, z: -11, r: 1.3, power: 16.5, color: RED },
+      { x: 11, z: 11, r: 1.3, power: 16.5, color: BLU }, { x: -11, z: -11, r: 1.3, power: 16.5, color: BLU }
+    ];
+    addPads(B, pads, '#f2b8d2');
+    return {
+      id: 'candy', name: '캔디 월드', sub: 'CANDY WORLD', tag: '롤리팝 가로수 · 도넛 아치 · 컵케이크 포탑', biome: '캔디 월드',
+      desc: '파스텔 핑크와 민트빛 광장. 거대한 둥근 막대사탕 가로수와 도넛 아치, 컵케이크 포탑, 달콤한 구름 하늘이 반긴다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#7fd6ff', horizon: '#fff0f8', stars: 0, clouds: 1.0, sun: [0.5, 0.86], sunCol: '#fff2c8', sunPow: 1.7 },
+      fog: { color: '#ffeef7', density: 0.0015 }, light: [0.48, 0.9, 0.28],
+      mini: { floor: '#ffd9ea', wall: '#bff2e0', pad: '#ff5c8a', accent: '#ffe066' }
+    };
+  }
+
+  /* ============================== 28. ANCIENT (고대 신전) ============================== */
+  function buildAncient() {
+    var B = [], half = 42, H = 10;
+    var STONE = '#8f9b78', STONE2 = '#a9b492', MOSS = '#6f9c5c', MOSS2 = '#8fbf78', GOLDD = '#d9b23c', GOLD2 = '#ffe066';
+    var WATER = '#3fb6d8', LEAF = '#3f8f5a';
+    shell(B, half, H, { floor: STONE, floorTile: 12, floorUv: 0.34, wall: '#6f7f5e', wallTile: 12, cap: '#4f5c40', trim: GOLD2, wallUv: 0.5 });
+    // mossy paths + central altar platform
+    bx(B, 0, 0, 80, 4.6, 0.04, STONE2, 12, 0.01, 0.4);
+    bx(B, 0, 0, 4.6, 80, 0.04, STONE2, 12, 0.01, 0.4);
+    bx(B, 0, 0, 16, 16, 0.12, '#b8ad7f', 12, 0.02, 0.4);
+    bx(B, 0, 0, 12, 12, 0.18, '#c9bd8c', 12, 0.12, 0.4);
+    // golden altar + orb (curved in mapdeco)
+    bx(B, 0, 0, 3.4, 3.4, 1.5, GOLDD, 6, 0.3, 0.5, 1);
+    bx(B, 0, 0, 1.6, 1.6, 2.4, '#8a7a3c', 12, 1.8, 0.5);
+    bx(B, 0, 0, 1.9, 1.9, 0.3, GOLD2, 6, 4.2, 0.5, 1);
+    // ring of mossy temple columns (curved columns via feat ring)
+    ringOf(B, 0, 0, 12.0, 8, 1.5, 6.6, '#9aa78a', 12, GOLDD, 0.4);
+    // ruined archways
+    arch(B, 0, -20, 'x', 7.4, 5.6, 0.85, '#a9b492', 12, GOLDD);
+    arch(B, 0, 20, 'x', 7.4, 5.6, 0.85, '#a9b492', 12, GOLDD);
+    arch(B, -23, 0, 'z', 6.8, 5.2, 0.78, '#a9b492', 12, GOLDD);
+    arch(B, 23, 0, 'z', 6.8, 5.2, 0.78, '#a9b492', 12, GOLDD);
+    arch(B, -26, -24, 'x', 5.2, 3.6, 0.7, '#8f9b78', 12, null);
+    arch(B, 26, 24, 'x', 5.2, 3.6, 0.7, '#8f9b78', 12, null);
+    // round tropical (palm) trees + mossy stones
+    [[-30, -12, 1.1], [30, 12, 1.1], [-12, 30, 1.05], [12, -30, 1.05], [-31, 31, 1.0], [31, -31, 1.0], [-16, -31, 1.0], [16, 31, 1.0]].forEach(function (t) { palmTree(B, t[0], t[1], t[2]); });
+    [[-9, -9, 4.4, 1.3], [9, 9, 4.4, 1.3], [9, -9, 1.3, 4.4], [-9, 9, 1.3, 4.4],
+     [-22, 10, 1.3, 5.0], [22, -10, 1.3, 5.0], [10, 22, 5.0, 1.3], [-10, -22, 5.0, 1.3],
+     [-34, 0, 3.0, 1.4], [34, 0, 3.0, 1.4]].forEach(function (c) {
+      bx(B, c[0], c[1], c[2], c[3], 1.45, '#9aa78a', 12, 0, 0.55);
+      bx(B, c[0], c[1], c[2] + 0.06, c[3] + 0.06, 0.2, MOSS, 12, 1.45, 0.5);
+    });
+    [[-19, 19], [19, -19], [19, 19], [-19, -19], [-27, 8], [27, -8]].forEach(function (p, i) {
+      crate(B, p[0], p[1], 1.9, 0, i % 2 ? '#a9b492' : '#8f9b78');
+      if (i % 2 === 0) crate(B, p[0], p[1], 1.4, 1.9, '#9aa78a');
+    });
+    // small sacred pond (visual pool) at the east side
+    bx(B, 29, -20, 9, 7, 0.14, WATER, 13, 0, 0.5);
+    bx(B, 29, -20, 10, 0.6, 0.45, '#b8ad7f', 12, 0, 0.5);
+    bx(B, 29, -16, 10, 0.6, 0.45, '#b8ad7f', 12, 0, 0.5);
+    bx(B, 24.2, -20, 0.6, 7.6, 0.45, '#b8ad7f', 12, 0, 0.5);
+    bx(B, 33.8, -20, 0.6, 7.6, 0.45, '#b8ad7f', 12, 0, 0.5);
+    var pads = [
+      { x: -13, z: 13, r: 1.3, power: 16.5, color: GOLD2 }, { x: 13, z: -13, r: 1.3, power: 16.5, color: GOLD2 },
+      { x: 13, z: 13, r: 1.3, power: 16.5, color: '#7df6ff' }, { x: -13, z: -13, r: 1.3, power: 16.5, color: '#7df6ff' }
+    ];
+    addPads(B, pads, '#8a8a6a');
+    return {
+      id: 'ancient', name: '고대 신전', sub: 'ANCIENT TEMPLE', tag: '이끼 기둥 · 무너진 아치 · 금빛 제단', biome: '고대 신전',
+      desc: '이끼 낀 원통 신전 기둥과 무너진 아치문이 둘러싼 금빛 제단. 둥근 열대수와 폭포, 안개 낀 산맥이 신비롭게 펼쳐진다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#4aa8d8', horizon: '#d8f0e2', stars: 0, clouds: 0.5, sun: [0.42, 0.82], sunCol: '#fff2c4', sunPow: 1.8 },
+      fog: { color: '#d2e8d8', density: 0.0022 }, light: [0.46, 0.88, 0.28],
+      mini: { floor: '#8f9b78', wall: '#6f7f5e', pad: '#ffe066', accent: '#ffe066' }
     };
   }
 
@@ -2136,9 +2379,13 @@ window.RA = window.RA || {};
     skycastle: buildSkycastle(),
     sakura: buildSakura(),
     neoncity: buildNeoncity(),
+    pirateship: buildPirateship(),
+    space: buildSpace(),
+    candy: buildCandy(),
+    ancient: buildAncient(),
     training: buildTraining()
   };
-  RA.MAP_ORDER = ['arena', 'crossroads', 'starship', 'warehouse', 'rooftop', 'desert', 'snow', 'lava', 'playground', 'castle', 'station', 'dock', 'stadium', 'library', 'factory', 'temple', 'arcade', 'canyon', 'mall', 'dojo', 'orbital', 'skycastle', 'sakura', 'neoncity'];
+  RA.MAP_ORDER = ['arena', 'crossroads', 'starship', 'warehouse', 'rooftop', 'desert', 'snow', 'lava', 'playground', 'castle', 'station', 'dock', 'stadium', 'library', 'factory', 'temple', 'arcade', 'canyon', 'mall', 'dojo', 'orbital', 'skycastle', 'sakura', 'neoncity', 'pirateship', 'space', 'candy', 'ancient'];
 
   /* v6.0 — map party-size eligibility (1 = 1v1 · 2 = 2v2 · 3 = 3v3) */
   RA.MAP_SIZES = {
@@ -2146,7 +2393,8 @@ window.RA = window.RA || {};
     desert: [2, 3], snow: [1, 2, 3], lava: [1, 2], playground: [1, 2], castle: [2, 3],
     station: [1, 2], dock: [2, 3], stadium: [2, 3], library: [1, 2], factory: [2, 3],
     temple: [1, 2, 3], arcade: [1, 2], canyon: [2, 3], mall: [2, 3], dojo: [1, 2], orbital: [2, 3],
-    skycastle: [1, 2, 3], sakura: [1, 2, 3], neoncity: [1, 2, 3]
+    skycastle: [1, 2, 3], sakura: [1, 2, 3], neoncity: [1, 2, 3],
+    pirateship: [1, 2, 3], space: [1, 2, 3], candy: [1, 2, 3], ancient: [1, 2, 3]
   };
   RA.mapSizes = function (id) { return (RA.MAP_SIZES && RA.MAP_SIZES[id]) ? RA.MAP_SIZES[id] : [1, 2, 3]; };
   RA.mapSizeLabel = function (id) {
@@ -2161,7 +2409,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '10.0';
+  RA.VERSION = '11.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2347,7 +2595,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '10.0';
+  RA.VERSION = '11.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {
@@ -2615,9 +2863,12 @@ window.RA = window.RA || {};
     boss: { id: 'boss', name: '메가 보스전', sub: 'BOSS RAID', desc: '거대 보스 1기와 1대1 · 연사·돌진 패턴 · 격파 시 열쇠', icon: 'boss' },
     one10: { id: 'one10', name: '👑 1대10 무쌍', sub: 'SOLO RAMPAGE · ADMIN', desc: '혼자서 적 10명을 상대하는 관리자 전용 모드', icon: 'one10' },
     top: { id: 'top', name: '탑뷰 아레나', sub: 'TOP-DOWN', desc: '조감 시점 아레나 슈터', icon: 'top' },
-    train: { id: 'train', name: '훈련장', sub: 'TRAINING', desc: '60초 에임 트레이닝', icon: 'train' }
+    train: { id: 'train', name: '훈련장', sub: 'TRAINING', desc: '60초 에임 트레이닝', icon: 'train' },
+    sniper1: { id: 'sniper1', name: '스나이퍼 원샷', sub: 'SNIPER ONE-SHOT', desc: '저격총 고정 · 한 방 즉사 · 5선승', icon: 'sniper1' },
+    melee: { id: 'melee', name: '근접 칼전', sub: 'MELEE ONLY', desc: '근접 무기 고정 · 이동속도 1.2배 · 5선승', icon: 'melee' },
+    gungame: { id: 'gungame', name: '무기 랜덤전', sub: 'GUN GAME', desc: '킬할 때마다 무기 교체 · 선착 6킬 승리', icon: 'gungame' }
   };
-  RA.MODE_ORDER = ['duel', 'team', 'ffa', 'boss', 'top', 'train'];
+  RA.MODE_ORDER = ['duel', 'team', 'ffa', 'boss', 'top', 'train', 'sniper1', 'melee', 'gungame'];
 
   /* ============================== MAP LOBBY META (v3) ============================== */
   // theme icon (SVG symbol id), suggested best mode badge, lobby player count hint
@@ -2645,7 +2896,11 @@ window.RA = window.RA || {};
     crossroads: { icon: 'tm-crossroads', best: '1대1 · 2대2 · 3대3', theme: '교차로' },
     skycastle: { icon: 'tm-skycastle', best: '1대1 · 2대2 · 3대3', theme: '하늘 성채' },
     sakura: { icon: 'tm-sakura', best: '1대1 · 2대2 · 3대3', theme: '벚꽃 정원' },
-    neoncity: { icon: 'tm-neoncity', best: '1대1 · 2대2 · 3대3', theme: '네온 시티' }
+    neoncity: { icon: 'tm-neoncity', best: '1대1 · 2대2 · 3대3', theme: '네온 시티' },
+    pirateship: { icon: 'tm-pirateship', best: '1대1 · 2대2 · 3대3', theme: '해적선' },
+    space: { icon: 'tm-space', best: '1대1 · 2대2 · 3대3', theme: '우주 정거장' },
+    candy: { icon: 'tm-candy', best: '1대1 · 2대2 · 3대3', theme: '캔디 월드' },
+    ancient: { icon: 'tm-ancient', best: '1대1 · 2대2 · 3대3', theme: '고대 신전' }
   };
 
   /* ============================== CRATES (v3 unboxing) ============================== */

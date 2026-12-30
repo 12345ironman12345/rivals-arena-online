@@ -482,6 +482,87 @@ window.RA = window.RA || {};
     }
   }
 
+
+  /* ---- v11.0 extra curved feature builders (barrel · lollipop · cupcake · ship mast) ---- */
+  function buildBarrel(A, x, z, r, h) {
+    var wood = cA('#a8703c'), woodD = cA('#8a5a30'), band = cA('#d4a24a');
+    mCyl(A, x, z, 0, h * 0.16, r * 0.84, r * 0.98, 12, woodD, FLAT, 0.6, false, true);
+    mCyl(A, x, z, h * 0.16, h * 0.5, r * 0.98, r * 1.08, 12, wood, FLAT, 0.6, false, false);
+    mCyl(A, x, z, h * 0.5, h * 0.84, r * 1.08, r * 0.98, 12, wood, FLAT, 0.6, false, false);
+    mCyl(A, x, z, h * 0.84, h, r * 0.98, r * 0.82, 12, woodD, FLAT, 0.6, true, false);
+    [0.16, 0.5, 0.84].forEach(function (f) {
+      mCyl(A, x, z, h * f - 0.05, h * f + 0.05, r * 1.13, r * 1.13, 12, band, FLAT, 0.5, false, false);
+    });
+    mCyl(A, x, z, h, h + 0.06, r * 0.66, r * 0.62, 12, woodD, FLAT, 0.6, true, false);
+  }
+  function buildLolli(A, x, z, sc, colHex) {
+    var r = 1.25 * sc, cy = 2.5 * sc + 1.15 * sc;
+    // candy stick
+    mCyl(A, x, z, 0, cy, 0.11 * sc, 0.10 * sc, 8, cA('#fff6fb'), FLAT, 0.6, false, false);
+    // round candy head + swirl rings + glossy highlight
+    mSphere(A, x, cy, z, r, 5, 12, cA(colHex), FLAT, 1.0, 0.4);
+    mTorus(A, x, cy, z, 1, 0, 0, 1, r * 0.70, 0.10 * sc, 0, TP, 16, 5, cA('#ffffff', 1), FLAT, 0.4);
+    mTorus(A, x, cy, z, 1, 0, 0, 1, r * 0.40, 0.09 * sc, 0, TP, 14, 5, cA('#ffffff', 1), FLAT, 0.4);
+    mTorus(A, x, cy, z + 0.01, 1, 0, 0, 1, r * 0.94, 0.07 * sc, 0, TP, 18, 4, cA(mixHex(colHex, '#ffffff', 0.5), 1), FLAT, 0.4);
+    mSphere(A, x - r * 0.35, cy + r * 0.45, z + r * 0.55, r * 0.22, 3, 6, cA('#ffffff', 2), FLAT, 1.0);
+    // base candy ring
+    mRing(A, x, z, 0.035, 0.35 * sc, 0.55 * sc, 12, cA(colHex, 1), FLAT, 0);
+  }
+  function buildCupcake(A, x, z, colHex) {
+    var wrap = cA('#a8703c'), wrapD = cA('#8a5a30');
+    mCyl(A, x, z, 0, 0.35, 2.05, 2.15, 16, wrapD, FLAT, 0.5, false, true);
+    mCyl(A, x, z, 0.35, 2.7, 2.15, 2.65, 16, wrap, FLAT, 0.5, false, false);
+    for (var i = 0; i < 8; i++) {
+      var a = i / 8 * TP;
+      mCylBetween(A, x + Math.cos(a) * 2.2, 0.35, z + Math.sin(a) * 2.2, x + Math.cos(a) * 2.66, 2.7, z + Math.sin(a) * 2.66, 0.05, 0.05, 5, cA('#6b4428'), FLAT, 0.5);
+    }
+    // frosting swirl (stacked domes) + cherry
+    mDome(A, x, z, 2.7, 2.75, 1.5, 4, 16, cA(colHex), FLAT, 0.42);
+    mDome(A, x, z, 3.55, 1.85, 1.15, 4, 14, cA(mixHex(colHex, '#ffffff', 0.3)), FLAT, 0.42);
+    mDome(A, x, z, 4.4, 1.0, 0.75, 3, 12, cA(mixHex(colHex, '#ffffff', 0.55)), FLAT, 0.42);
+    mSphere(A, x, 5.45, z, 0.46, 4, 9, cA('#ff3b5c', 1), FLAT, 1.0);
+    mCylBetween(A, x, 5.8, z, x + 0.15, 6.25, z, 0.05, 0.03, 5, cA('#2f7d3f'), FLAT, 0.5);
+    // sprinkles
+    for (var k = 0; k < 10; k++) {
+      var sa = k * 1.7 + 0.4, sr = 1.1 + (k % 3) * 0.45, sy = 3.15 + (k % 3) * 0.5;
+      mSphere(A, x + Math.cos(sa) * sr, sy, z + Math.sin(sa) * sr, 0.11, 2, 5, cA(['#ffe066', '#ff5c8a', '#8fd6ff', '#b6ff8a'][k % 4], 1), FLAT, 1);
+    }
+  }
+  function buildSail(A, cx, cz, halfW, y0, h, colHex) {
+    var nx2 = 6, ny2 = 5, col = cA(colHex || '#f4f8fb');
+    var grid = [];
+    for (var iy = 0; iy <= ny2; iy++) {
+      grid.push([]);
+      var v = iy / ny2;
+      for (var iz = 0; iz <= nx2; iz++) {
+        var u = iz / nx2;
+        var bulge = Math.sin(u * PI) * 0.95 + 0.25 * Math.sin(v * PI);
+        grid[iy].push([cx + bulge, y0 + v * h, cz - halfW + u * halfW * 2]);
+      }
+    }
+    for (var y2 = 0; y2 < ny2; y2++) for (var z2 = 0; z2 < nx2; z2++) {
+      mQuad(A, grid[y2][z2], grid[y2][z2 + 1], grid[y2 + 1][z2 + 1], grid[y2 + 1][z2], (y2 + z2) % 2 ? col : cA(mixHex(colHex || '#f4f8fb', '#dfe9f2', 0.5)), FLAT, null);
+    }
+  }
+  function buildMast(A, f) {
+    var h = f.h, sc = f.s || 1, mz = f.z;
+    var wood = cA('#8a5a30'), woodD = cA('#6b4424'), gold = cA('#d4a24a');
+    mCyl(A, f.x, mz, 0, h * 0.5, 0.62 * sc, 0.5 * sc, 12, woodD, FLAT, 0.5, false, true);
+    mCyl(A, f.x, mz, h * 0.5, h, 0.5 * sc, 0.32 * sc, 12, wood, FLAT, 0.5, false, false);
+    [0.25, 0.5, 0.75].forEach(function (fr) { mCyl(A, f.x, mz, h * fr - 0.09, h * fr + 0.09, 0.64 * sc * (1 - fr * 0.3), 0.64 * sc * (1 - fr * 0.3), 12, gold, FLAT, 0.5, false, false); });
+    // yard arms
+    [0.42, 0.62].forEach(function (fr) { mCylBetween(A, f.x, h * fr + 0.2, mz - 3.9 * sc, f.x, h * fr + 0.2, mz + 3.9 * sc, 0.14, 0.12, 8, woodD, FLAT, 0.5); });
+    // billowing white sails (main + top)
+    buildSail(A, f.x, mz, 3.7 * sc, h * 0.42 - 0.15, 5.15, '#f4f8fb');
+    buildSail(A, f.x - 0.15, mz, 2.2 * sc, h * 0.62 - 0.1, 3.0, '#e6eff8');
+    // crow's nest
+    mCyl(A, f.x, mz, h * 0.74, h * 0.76, 1.15 * sc, 1.15 * sc, 14, wood, FLAT, 0.5, true, false);
+    mRing(A, f.x, mz, h * 0.76 + 0.5, 1.0 * sc, 1.12 * sc, 14, gold, FLAT, 0);
+    for (var i = 0; i < 8; i++) { var a = i / 8 * TP; mCyl(A, f.x + Math.cos(a) * 1.05 * sc, mz + Math.sin(a) * 1.05 * sc, h * 0.76, h * 0.76 + 0.55, 0.07, 0.05, 6, woodD, FLAT, 0.5, false, false); }
+    // pennant
+    mSphere(A, f.x, h + 0.22, mz, 0.30, 4, 8, cA('#ffd34d', 2), FLAT, 1.0);
+  }
+
   /* ---- map.boxes feature replay (helpers in maps.js registered these) ---- */
   function featDeco(A, map, cfg, skipFn) {
     var F = map.boxes && map.boxes.__feat;
@@ -517,6 +598,22 @@ window.RA = window.RA || {};
             column(A, px, pz, f.w * 0.44, f.h, f.col, f.tile, f.capCol, 1);
           }
         }
+      } else if (f.t === 'barrel') {
+        hideBox(map, f.x, f.z, f.w, f.d, f.h, 0);
+        buildBarrel(A, f.x, f.z, f.w * 0.5, f.h);
+      } else if (f.t === 'lolli') {
+        hideBox(map, f.x, f.z, 0.7, 0.7, 2.4 * f.s, 0);
+        hideBox(map, f.x, f.z, 2.3 * f.s, 0.5, 2.3 * f.s, 2.5 * f.s);
+        buildLolli(A, f.x, f.z, f.s, f.col || '#ff5c8a');
+      } else if (f.t === 'cupcake') {
+        hideBox(map, f.x, f.z, 4.6, 4.6, 4.6, 0);
+        hideBox(map, f.x, f.z, 5.0, 5.0, 0.3, 4.6);
+        buildCupcake(A, f.x, f.z, f.col || '#ffb2d2');
+      } else if (f.t === 'mast') {
+        hideBox(map, f.x, f.z, 1.25 * f.s, 1.25 * f.s, f.h, 0);
+        hideBox(map, f.x, f.z, 0.34, 7.4 * f.s, 5.2, f.h * 0.42);
+        hideBox(map, f.x, f.z, 0.30, 4.4 * f.s, 3.1, f.h * 0.62);
+        buildMast(A, f);
       } else if (f.t === 'pad') {
         var pc = f.color || '#4fd8ff';
         mCyl(A, f.x, f.z, 0, 0.14, 1.34, 1.30, 16, cA('#3a4763'), 17, 0.5, true, false);
@@ -584,6 +681,12 @@ window.RA = window.RA || {};
     skycastle: { wallCol: '#e8f0fb', capCol: '#ffd34d', step: 0 },
     sakura: { floor: ['#e9e2cf', 12, 0.34], wallCol: '#b98a5e', capCol: '#5a3a26', step: 9.4, pilCol: '#d9b48a' },
     neoncity: { floor: ['#5568b0', 17, 0.36], wallCol: '#1c2444', capCol: '#ff3bd4', step: 8.9, pilCol: '#2f3d72' },
+    pirateship: { floor: ['#c08a54', 2, 0.42], wallCol: '#7a4f30', capCol: '#d4a24a', step: 9.4, pilCol: '#9a6a40' },
+    space: { floor: ['#3d4d78', 14, 0.38], wallCol: '#c4d4e8', capCol: '#39e6ff', step: 9.4, pilCol: '#dbe8f8',
+      rotunda: { r: 2.2, h: 11.5, col: '#dfe9f8', trim: '#39e6ff', roof: '#39e6ff', roofH: 3.8, glow: '#9ff6ff', inset: 2.2 } },
+    candy: { floor: ['#ffe2ef', 16, 0.34], wallCol: '#bff2e0', capCol: '#ff9ec4', step: 9, pilCol: '#d9f7ec',
+      rotunda: { r: 2.0, h: 9.5, col: '#ffd9ea', trim: '#ffe066', roof: '#ff9ec4', roofH: 3.4, glow: '#ffffff', inset: 2.0 } },
+    ancient: { floor: ['#98a482', 12, 0.36], wallCol: '#6f7f5e', capCol: '#4f5c40', step: 9.8, pilCol: '#8a9a78' },
     training: { floor: ['#e9eef4', 7, 0.42], wallCol: '#dbe3ed', capCol: '#9fb4cc', step: 8, pilCol: '#eef3f9' }
   };
   RA.MapDeco = { CONF: CONF };
@@ -1201,12 +1304,185 @@ function trNeoncity(A, map, o) {
   return true;
 }
 
+
+/* ---- v11.0 transforms for the 4 new themed maps ---- */
+function hideArchBoxes(map, cx, cz, along, span, h, th) {
+  var d = span / 2;
+  if (along === 'z') {
+    hideBox(map, cx, cz - d, th, th, h, 0);
+    hideBox(map, cx, cz + d, th, th, h, 0);
+    hideBox(map, cx, cz, th + 0.15, span + th, 0.6, h);
+    hideBox(map, cx, cz, th + 0.5, span + th + 0.4, 0.28, h + 0.6);
+  } else {
+    hideBox(map, cx - d, cz, th, th, h, 0);
+    hideBox(map, cx + d, cz, th, th, h, 0);
+    hideBox(map, cx, cz, span + th, th + 0.15, 0.6, h);
+    hideBox(map, cx, cz, span + th + 0.4, th + 0.5, 0.28, h + 0.6);
+  }
+}
+
+function trPirateship(A, map, o) {
+  // stern cabin flat roof → curved wooden barrel-vault roof + gold ridge
+  hideBox(map, 0, -34.5, 23, 9.5, 0.5, 4.4);
+  mCylBetween(A, -11.7, 4.4, -34.5, 11.7, 4.4, -34.5, 4.6, 4.6, 16, cA('#7a4f30'), 2, 0.3);
+  mCylBetween(A, -11.7, 4.4, -34.5, 11.7, 4.4, -34.5, 1.6, 1.6, 12, cA('#9a6a40'), 2, 0.3);
+  mCylBetween(A, -11.9, 9.02, -34.5, 11.9, 9.02, -34.5, 0.16, 0.16, 8, cA('#ffd34d', 2), FLAT, 0.5);
+  // ship's wheel (golden ring + spokes)
+  var wh = hideBox(map, 0, -30.25, 1.9, 0.3, 1.9, 1.0)[0];
+  if (wh) {
+    wh.dv = 1;
+    mTorus(A, 0, 1.95, -30.1, 1, 0, 0, 1, 0.78, 0.10, 0, TP, 16, 5, cA('#ffd34d', 1), FLAT, 0.4);
+    mTorus(A, 0, 1.95, -30.1, 1, 0, 0, 1, 0.25, 0.09, 0, TP, 12, 5, cA('#d4a24a'), FLAT, 0.4);
+    for (var i = 0; i < 8; i++) { var a = i / 8 * TP; mCylBetween(A, 0, 1.95, -30.08, Math.cos(a) * 0.95, 1.95 + Math.sin(a) * 0.95, -30.08, 0.055, 0.05, 6, cA('#ffd34d'), FLAT, 0.5); }
+    mSphere(A, 0, 1.95, -30.12, 0.2, 4, 8, cA('#d4a24a'), FLAT, 1.0);
+  }
+  // deck cannons → round barrels on wooden carriages
+  [[-26, -20], [-26, -6], [-26, 8], [-26, 22], [26, -20], [26, -6], [26, 8], [26, 22]].forEach(function (c) {
+    var dir = c[0] < 0 ? -1 : 1;
+    hideBox(map, c[0], c[1], 2.0, 1.2, 0.9, 0);
+    hideBox(map, c[0] + dir * 0.9, c[1], 1.5, 0.5, 0.5, 0.42);
+    mCyl(A, c[0], c[1], 0, 0.55, 0.62, 0.52, 12, cA('#7a4f30'), 2, 0.5, true, false);
+    mCylBetween(A, c[0] + dir * 0.1, 0.58, c[1], c[0] + dir * 2.05, 0.66, c[1], 0.27, 0.22, 10, cA('#2a323c'), 1, 0.5);
+    mCylBetween(A, c[0] + dir * 1.95, 0.655, c[1], c[0] + dir * 2.15, 0.665, c[1], 0.30, 0.30, 10, cA('#d4a24a'), FLAT, 0.5);
+    mCylBetween(A, c[0] - dir * 0.15, 0.58, c[1], c[0] + dir * 0.25, 0.58, c[1], 0.30, 0.30, 10, cA('#1a2028'), 1, 0.5);
+  });
+  // golden compass rose medallion
+  hideBox(map, 0, 0, 8.4, 0.34, 0.05, 0.03);
+  hideBox(map, 0, 0, 0.34, 8.4, 0.05, 0.03);
+  hideBox(map, 0, 0, 2.0, 2.0, 0.09, 0.03);
+  mCyl(A, 0, 0, 0, 0.09, 1.35, 1.35, 20, cA('#d4a24a'), FLAT, 0.4, true, false);
+  mRing(A, 0, 0, 0.10, 1.05, 1.32, 20, cA('#fff3b0', 2), FLAT, 0);
+  for (var p = 0; p < 4; p++) {
+    var pa = p * PI / 2;
+    var Rb = RA.Geo.rotY3(pa);
+    RA.Geo.pushBoxR(A, Rb, 0, 0.05, 0, 0, 0, -3.0, 0.34, 0.07, 2.4, cA(p % 2 ? '#ffd34d' : '#fff3b0', 2), FLAT, 0.5);
+    RA.Geo.pushBoxR(A, RA.Geo.rotY3(pa + PI / 4), 0, 0.05, 0, 0, 0, -2.1, 0.24, 0.07, 1.6, cA('#d4a24a', 1), FLAT, 0.5);
+  }
+  return true;
+}
+
+function trSpace(A, map, o) {
+  // central reactor box → glass-cored cylindrical reactor with glowing hoops
+  var bt = hideBox(map, 0, 0, 2.6, 2.6, 5.4, 0)[0];
+  if (bt) {
+    bt.dv = 1;
+    mCyl(A, 0, 0, 0, 0.5, 1.9, 1.72, 18, cA('#9fb4d2'), 14, 0.45, true, false);
+    mCyl(A, 0, 0, 0.5, 1.35, 1.5, 1.15, 18, cA('#c4d4e8'), 14, 0.45, false, false);
+    mCyl(A, 0, 0, 1.35, 4.5, 0.95, 0.90, 16, cA('#39e6ff', 1), FLAT, 0.4, false, false);
+    mCyl(A, 0, 0, 1.35, 4.5, 0.55, 0.50, 14, cA('#d6fbff', 2), FLAT, 0.4, false, false);
+    mCyl(A, 0, 0, 4.5, 5.3, 1.15, 0.72, 16, cA('#c4d4e8'), 14, 0.45, true, false);
+    mSphere(A, 0, 5.75, 0, 0.42, 4, 10, cA('#b26bff', 2), FLAT, 1.0);
+    [1.9, 2.9, 3.9].forEach(function (y, i) {
+      mCyl(A, 0, 0, y - 0.10, y + 0.10, 1.42 - i * 0.05, 1.42 - i * 0.05, 18, cA(i % 2 ? '#b26bff' : '#39e6ff', 2), FLAT, 0.4, false, false);
+      mTorus(A, 0, y, 0, 1, 0, 0, 1, 1.62, 0.07, 0, TP, 18, 5, cA('#e8f6ff', 1), FLAT, 0.4);
+    });
+    mCyl(A, 0, 0, 0.5, 1.35, 1.56, 1.56, 18, cA('#39e6ff', 2), FLAT, 0.4, false, false);
+  }
+  // observation tower → round drum + glass dome
+  var tt = hideBox(map, 0, -31, 6.0, 6.0, 4.2, 0)[0];
+  if (tt) {
+    tt.dv = 1;
+    hideBox(map, 0, -31, 7.0, 7.0, 0.4, 4.2);
+    mCyl(A, 0, -31, 0, 0.6, 3.30, 3.10, 16, cA('#9fb4d2'), 14, 0.4, false, false);
+    mCyl(A, 0, -31, 0.6, 3.2, 2.75, 2.45, 16, cA('#c4d4e8'), 14, 0.4, false, false);
+    mCyl(A, 0, -31, 3.2, 3.62, 2.55, 3.05, 16, cA('#eef6ff'), 14, 0.4, true, false);
+    mCyl(A, 0, -31, 3.40, 3.56, 3.07, 3.07, 18, cA('#39e6ff', 2), FLAT, 0.4, false, false);
+    mDome(A, 0, -31, 3.62, 2.95, 2.7, 4, 16, cA('#bfe9ff', 1), FLAT, 0.4);
+    mCyl(A, 0, -31, 6.3, 7.1, 0.14, 0.05, 6, cA('#9fb4d2'), FLAT, 0.5, false, false);
+    mSphere(A, 0, 7.2, -31, 0.22, 4, 8, cA('#ffd34d', 2), FLAT, 1.0);
+  }
+  // side consoles → round pods with glowing hoops
+  [[-31, 0], [31, 0], [0, 31], [0, -14]].forEach(function (p) {
+    if (!hideBox(map, p[0], p[1], 3.0, 3.0, 1.6, 0)[0]) return;
+    mCyl(A, p[0], p[1], 0, 0.3, 1.68, 1.58, 14, cA('#9fb4d2'), 14, 0.45, true, false);
+    mCyl(A, p[0], p[1], 0.3, 1.6, 1.5, 1.4, 14, cA('#c4d4e8'), 14, 0.45, false, false);
+    mCyl(A, p[0], p[1], 1.2, 1.38, 1.46, 1.46, 14, cA('#39e6ff', 2), FLAT, 0.4, false, false);
+    mCyl(A, p[0], p[1], 1.6, 1.86, 1.4, 0.9, 14, cA('#eef6ff'), 14, 0.45, true, false);
+  });
+  return true;
+}
+
+function trCandy(A, map, o) {
+  [['x', 0, -13, 8.6, 5.2, 0.95, '#ffb2d2'], ['x', 0, 13, 8.6, 5.2, 0.95, '#8fe3c6'],
+   ['z', -20, 0, 7.6, 4.8, 0.85, '#d6b8ff'], ['z', 20, 0, 7.6, 4.8, 0.85, '#8fd6ff']].forEach(function (ar, ai) {
+    var along = ar[0], cx = ar[1], cz = ar[2], span = ar[3], h = ar[4], th = ar[5], col = ar[6];
+    hideArchBoxes(map, cx, cz, along, span, h, th);
+    // sprinkle pearls along the donut arch
+    var ux = along === 'x' ? 1 : 0, uz = along === 'x' ? 0 : 1, Ru = span * 0.5;
+    for (var i = 0; i < 11; i++) {
+      var t = PI * (0.08 + 0.84 * i / 10);
+      var px = cx + ux * Math.cos(t) * Ru, py = h - 0.05 + Math.sin(t) * 0.65, pz = cz + uz * Math.cos(t) * Ru;
+      mSphere(A, px, py + 0.28, pz, 0.16, 3, 6, cA(['#ffe066', '#ff5c8a', '#8fd6ff', '#ffffff', '#b6ff8a'][(i + ai) % 5], 1), FLAT, 1.0);
+    }
+  });
+  // candy-cane cover walls: round their top cream slabs into frosting beads
+  [[-8, -7, 4.4, 1.2], [8, 7, 4.4, 1.2], [7, -8, 1.2, 4.4], [-7, 8, 1.2, 4.4],
+   [-22, 8, 1.2, 5.0], [22, -8, 1.2, 5.0], [8, 22, 5.0, 1.2], [-8, -22, 5.0, 1.2]].forEach(function (c) {
+    var slab = hideBox(map, c[0], c[1], c[2] + 0.08, c[3] + 0.08, 0.2, 1.45)[0];
+    if (!slab) return;
+    var alongX = c[2] > c[3];
+    var n = Math.round((alongX ? c[2] : c[3]) / 0.9);
+    for (var i = 0; i < n; i++) {
+      var f = (i + 0.5) / n - 0.5;
+      var bx2 = c[0] + (alongX ? f * c[2] : 0), bz2 = c[1] + (alongX ? 0 : f * c[3]);
+      mSphere(A, bx2, 1.55, bz2, 0.46, 3, 7, cA('#fff4d8'), FLAT, 0.8, 0.6);
+    }
+  });
+  return true;
+}
+
+function trAncient(A, map, o) {
+  // golden altar + pedestal + orb
+  var b0 = hideBox(map, 0, 0, 3.4, 3.4, 1.5, 0.3)[0];
+  if (b0) {
+    b0.dv = 1;
+    hideBox(map, 0, 0, 1.6, 1.6, 2.4, 1.8);
+    hideBox(map, 0, 0, 1.9, 1.9, 0.3, 4.2);
+    mCyl(A, 0, 0, 0.3, 0.62, 2.25, 2.15, 18, cA('#b8ad7f'), 12, 0.45, true, false);
+    mCyl(A, 0, 0, 0.62, 1.45, 1.95, 1.80, 18, cA('#d9b23c'), 6, 0.45, false, false);
+    mCyl(A, 0, 0, 1.45, 1.85, 1.80, 1.55, 18, cA('#c9a233'), 6, 0.45, true, false);
+    mCyl(A, 0, 0, 1.85, 2.6, 1.15, 0.95, 14, cA('#a9b492'), 12, 0.45, false, false);
+    mCyl(A, 0, 0, 2.6, 4.2, 0.92, 0.72, 14, cA('#8f9b78'), 12, 0.45, false, false);
+    mCyl(A, 0, 0, 3.0, 3.16, 0.98, 0.98, 14, cA('#ffe066', 2), FLAT, 0.4, false, false);
+    mCyl(A, 0, 0, 4.0, 4.35, 0.72, 1.20, 14, cA('#d9b23c'), 6, 0.45, true, false);
+    mRing(A, 0, 0, 4.38, 0.82, 1.12, 16, cA('#ffe066', 2), FLAT, 0);
+    // golden orb + halo rings
+    mSphere(A, 0, 5.15, 0, 0.88, 6, 14, cA('#ffd23f', 2), FLAT, 1.0);
+    mSphere(A, 0, 5.15, 0, 0.50, 4, 10, cA('#fff6c8', 2), FLAT, 1.0);
+    mTorus(A, 0, 5.15, 0, 1, 0, 0, 1, 1.35, 0.07, 0, TP, 20, 5, cA('#fff3b0', 2), FLAT, 0.4);
+    mTorus(A, 0, 5.15, 0, 0, 1, 1, 0, 1.25, 0.06, 0, TP, 20, 5, cA('#ffe066', 1), FLAT, 0.4);
+  }
+  // ring of 8 mossy columns (hide pillar boxes → curved columns are drawn by feat 'ring')
+  for (var i = 0; i < 8; i++) {
+    var a = 0.4 + i / 8 * TP;
+    var x = Math.cos(a) * 12.0, z = Math.sin(a) * 12.0;
+    hideBox(map, x, z, 1.5, 1.5, 6.6, 0);
+    hideBox(map, x, z, 1.8, 1.8, 0.26, 6.6);
+  }
+  // archway boxes hidden (curved torus arches from feat 'arch' take over)
+  hideArchBoxes(map, 0, -20, 'x', 7.4, 5.6, 0.85);
+  hideArchBoxes(map, 0, 20, 'x', 7.4, 5.6, 0.85);
+  hideArchBoxes(map, -23, 0, 'z', 6.8, 5.2, 0.78);
+  hideArchBoxes(map, 23, 0, 'z', 6.8, 5.2, 0.78);
+  hideArchBoxes(map, -26, -24, 'x', 5.2, 3.6, 0.7);
+  hideArchBoxes(map, 26, 24, 'x', 5.2, 3.6, 0.7);
+  // pond rims → rounded stone edging bands
+  [[29, -20, 10, 0.6], [29, -16, 10, 0.6], [24.2, -20, 0.6, 7.6], [33.8, -20, 0.6, 7.6]].forEach(function (r) {
+    hideBox(map, r[0], r[1], r[2], r[3], 0.45, 0);
+  });
+  mRing(A, 29, -20, 0.46, 4.6, 5.0, 16, cA('#b8ad7f'), 12, 0.4);
+  mRing(A, 29, -20, 0.15, 4.0, 4.3, 16, cA('#8fe8e2', 1), FLAT, 0);
+  mDisc(A, 29, -20, 0.13, 4.1, 18, cA('#3fb6d8'), 13, 0.4);
+  return true;
+}
+
 var TRANSFORMS = {
   arena: trArena, crossroads: trCrossroads, starship: trStarship, warehouse: trWarehouse,
   rooftop: trRooftop, desert: trDesert, snow: trSnow, lava: trLava, playground: trPlayground,
   castle: trCastle, station: trStation, dock: trDock, stadium: trStadium, library: trLibrary,
   factory: trFactory, temple: trTemple, arcade: trArcade, canyon: trCanyon, mall: trMall,
-  dojo: trDojo, orbital: trOrbital, skycastle: trSkycastle, sakura: trSakura, neoncity: trNeoncity
+  dojo: trDojo, orbital: trOrbital, skycastle: trSkycastle, sakura: trSakura, neoncity: trNeoncity,
+  pirateship: trPirateship, space: trSpace, candy: trCandy, ancient: trAncient
 };
 
 /* ============================================================
@@ -1261,7 +1537,52 @@ var BACKS = {
     cloudRing(A, m.half, { seed: 93, n: 8, col: '#ffffff', yMin: 16, yMax: 26, r: 6 });
   },
   neoncity: function (A, m) { cityRing(A, m.half, { seed: 95, n: 30, d0: 10, d1: 40, cols: ['#1c2444', '#253058', '#2d3a66'], win: '#ff5fa8', winEm: 1, hMin: 22, hMax: 52, wMax: 8, spire: '#39e6ff' }); },
-  training: function (A, m) { hillRing(A, m.half, { seed: 97, n: 10, cols: ['#8fd98f', '#a6e2a6'], hMin: 4, hMax: 8, rMin: 12, rMax: 18 }); forestRing(A, m.half, { seed: 98, n: 14, cols: ['#58cc70', '#43bd5e'], d0: 10, d1: 22, s: 2.6 }); }
+  training: function (A, m) { hillRing(A, m.half, { seed: 97, n: 10, cols: ['#8fd98f', '#a6e2a6'], hMin: 4, hMax: 8, rMin: 12, rMax: 18 }); forestRing(A, m.half, { seed: 98, n: 14, cols: ['#58cc70', '#43bd5e'], d0: 10, d1: 22, s: 2.6 }); },
+  pirateship: function (A, m) {
+    // rolling ocean swells + distant islands + drifting clouds
+    hillRing(A, m.half, { seed: 111, n: 26, cols: ['#2f86c4', '#3a96d4', '#2478b4'], hMin: 1.2, hMax: 3.2, rMin: 14, rMax: 26, d0: 8, d1: 60, y: -2.2 });
+    cloudRing(A, m.half, { seed: 112, n: 10, col: '#ffffff', yMin: 16, yMax: 28, r: 6 });
+    for (var i = 0; i < 4; i++) {
+      var a = 0.8 + i * 1.45, r = m.half + 46 + (i % 2) * 24, isx = Math.cos(a) * r, isz = Math.sin(a) * r, s = 6 + (i % 3) * 2.5;
+      mCyl(A, isx, isz, -2, 1.2, s * 1.5, s * 0.9, 12, cA('#e0cf9a'), 11, 0.2, true, false);
+      mSphere(A, isx, 2.4, isz, s * 0.5, 4, 8, cA('#4f9e5e'), FLAT, 0.8, 0.4);
+      mSphere(A, isx + s * 0.3, 4.2, isz, s * 0.25, 3, 6, cA('#6fc07e'), FLAT, 0.9, 0.3);
+    }
+  },
+  space: function (A, m) {
+    // giant Earth curve + glowing atmosphere rim + moon
+    mSphere(A, 0, 46, -330, 150, 8, 20, cA('#2f6fd8'), FLAT, 1.0, 0.5);
+    mSphere(A, 0, 46, -330, 151.5, 3, 20, cA('#7fd0ff', 1), FLAT, 1.0, 0.5);
+    for (var i = 0; i < 8; i++) {
+      var a = i * 0.8 + 0.4, rr2 = 70 + (i % 3) * 24;
+      mSphere(A, Math.cos(a) * rr2, 60 + (i % 4) * 22, -300 + Math.sin(a) * rr2 * 0.5, 22 + (i % 3) * 10, 3, 10, cA('#eaf6ff', 1), FLAT, 0.3, 0.5);
+    }
+    mSphere(A, 210, 120, -260, 16, 4, 12, cA('#cfd8e8'), FLAT, 1.0);
+    for (var k = 0; k < 12; k++) { var ka = k / 12 * TP, kr = m.half + 34 + (k % 3) * 16; mSphere(A, Math.cos(ka) * kr, 10 + (k % 4) * 9, Math.sin(ka) * kr, 1.4 + (k % 3) * 0.8, 3, 6, cA(k % 2 ? '#39e6ff' : '#b26bff', 1), FLAT, 1); }
+  },
+  candy: function (A, m) {
+    cloudRing(A, m.half, { seed: 121, n: 16, col: '#ffffff', yMin: 14, yMax: 30, r: 7 });
+    cloudRing(A, m.half, { seed: 122, n: 12, col: '#ffe6f2', yMin: -4, yMax: 6, r: 6 });
+    hillRing(A, m.half, { seed: 123, n: 14, cols: ['#ffd1e4', '#d6f5e8', '#fff0d0', '#e6d8ff'], hMin: 6, hMax: 14, rMin: 12, rMax: 22, d0: 20, d1: 54 });
+    for (var i = 0; i < 8; i++) {
+      var a = i / 8 * TP + 0.3, r = m.half + 30 + (i % 2) * 14, lx = Math.cos(a) * r, lz = Math.sin(a) * r;
+      mCyl(A, lx, lz, 0, 14 + (i % 3) * 4, 0.34, 0.28, 8, cA('#fff6fb'), FLAT, 0.3, false, false);
+      mSphere(A, lx, 16 + (i % 3) * 4, lz, 2.6 + (i % 2) * 0.8, 4, 10, cA(['#ff5c8a', '#ffe066', '#8fd6ff', '#d6b8ff'][i % 4], 1), FLAT, 1.0, 0.3);
+    }
+  },
+  ancient: function (A, m) {
+    mountainRing(A, m.half, { seed: 131, n: 14, cols: ['#5f7a58', '#6f8c64', '#4f6a4c'], hMin: 24, hMax: 54, rMin: 18, rMax: 34, d0: 34, d1: 74, snow: '#e8f6e8' });
+    cloudRing(A, m.half, { seed: 132, n: 14, col: '#e6f6ec', yMin: 6, yMax: 16, r: 6 });
+    forestRing(A, m.half, { seed: 133, n: 20, cols: ['#3f8a4a', '#2f7d3f', '#4f9e5e'], d0: 10, d1: 30, s: 3.2 });
+    // waterfall ribbon on the far mountain (north) + mist at its base
+    var wx = 0, wz = -m.half - 44;
+    mCyl(A, wx, wz, 8, 40, 2.2, 2.8, 10, cA('#bfe9ff', 1), FLAT, 0.3, false, false);
+    mCyl(A, wx, wz, 8, 40, 1.0, 1.4, 8, cA('#f2fbff', 2), FLAT, 0.3, false, false);
+    for (var i = 0; i < 6; i++) mSphere(A, wx + (i - 2.5) * 2.4, 6 + (i % 2) * 1.6, wz + 3, 3.0 - Math.abs(i - 2.5) * 0.3, 4, 8, cA('#f2fbff', 1), FLAT, 0.6, 0.3);
+    hillRing(A, m.half, { seed: 134, n: 10, cols: ['#6f8c64', '#5f7a58'], hMin: 6, hMax: 12, rMin: 14, rMax: 22, d0: 30, d1: 56, y: 2 });
+    // floating golden motes (sacred fireflies)
+    for (var k = 0; k < 14; k++) { var ka = k * 0.75, kr = m.half + 18 + (k % 3) * 10; mSphere(A, Math.cos(ka) * kr, 8 + (k % 5) * 4, Math.sin(ka) * kr, 0.5, 3, 6, cA('#ffe066', 2), FLAT, 1); }
+  }
 };
 
 /* ============================================================

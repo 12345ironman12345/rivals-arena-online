@@ -194,9 +194,38 @@ window.RA = window.RA || {};
     var d = RA.DEFAULT_LOADOUT || { primary: 'ar', secondary: 'pistol', melee: 'knife', utility: 'grenade' };
     return ['primary', 'secondary', 'melee', 'utility'].map(function (slot) { return d[slot]; });
   };
+  /* v11.0 — special modes: fixed / rotating weapons */
+  var GG_ORDER = ['ar', 'smg', 'shotgun', 'pistol', 'sniper', 'ak', 'deagle', 'minigun', 'katana', 'knife'];
+  FPS.GUN_GAME_ORDER = GG_ORDER;
+  FPS.forcedWeapon = function () {
+    if (!G || !G.match) return '';
+    if (G.match.sniperOne) return 'sniper';
+    if (G.match.meleeOnly) return G.match.meleeWeapon || 'katana';
+    if (G.match.gunGame) return G.match.ggWeapon || 'ar';
+    return '';
+  };
+  FPS.activeList = function () {
+    var fw = FPS.forcedWeapon();
+    if (fw) return [fw];
+    return FPS.loadoutList();
+  };
+  FPS.gunGameAdvance = function (p) {
+    if (!G || !G.match || !G.match.gunGame) return;
+    var cur = GG_ORDER.indexOf(G.match.ggWeapon || 'ar'); if (cur < 0) cur = 0;
+    var nxt = GG_ORDER[Math.min(GG_ORDER.length - 1, cur + 1)];
+    G.match.ggWeapon = nxt;
+    p = p || G.ents[0];
+    p.weapon = nxt; p.reloading = false; p.reloadT = 0; p.vmEquip = 1; p.pendingBurst = 0; p.ads = 0;
+    var w = RA.WEAPONS[nxt];
+    if (w && !w.melee && !w.grenade) p.ammo[nxt] = w.mag;
+    FPS.buildHotbar(); FPS.updateHotbar();
+    if (RA.Core && RA.Core.showWeaponSwitch) { try { RA.Core.showWeaponSwitch(nxt); } catch (e1) {} }
+    if (RA.Core && RA.Core.showCallout) { try { RA.Core.showCallout('GUN GAME', '무기 교체 → ' + (w ? w.name : nxt), 1.3, 's2'); } catch (e2) {} }
+    if (RA.Sfx && RA.Sfx.play) { try { RA.Sfx.play('swapClick'); } catch (e3) {} }
+  };
   function cycleWeapon(dir) {
     if (!G) return;
-    var list = FPS.loadoutList(); if (!list.length) return;
+    var list = FPS.activeList(); if (!list.length || list.length < 2) return;
     var p = G.ents[0]; if (!p) return;
     var idx = list.indexOf(p.weapon); if (idx < 0) idx = 0;
     for (var s = 1; s <= list.length; s++) {
@@ -209,7 +238,7 @@ window.RA = window.RA || {};
   FPS.buildHotbar = function () {
     if (!hotbarEl) return;
     hotbarEl.innerHTML = '';
-    var list = FPS.loadoutList();
+    var list = FPS.activeList();
     var slots = ['primary', 'secondary', 'melee', 'utility'];
     list.forEach(function (wid, i) {
       var w = RA.WEAPONS[wid];
@@ -656,6 +685,18 @@ window.RA = window.RA || {};
     p.weapon = (lw && loList.indexOf(lw) >= 0) ? lw : (loList[0] || 'ar');
     if (G.match && G.match.training) p.weapon = loList[0] || 'ar';
     if (G.save && G.save.loadout && G.save.loadout.primary && loList[0] === G.save.loadout.primary && G.match && G.match.round > 1 && p.weapon !== loList[0]) p.weapon = loList[0]; // v6.0 — intermission swap: new primary opens the next round
+    // v11.0 — special modes override the loadout weapon after the intermission swap
+    if (G.match && G.match.sniperOne) {
+      p.ammo.sniper = RA.WEAPONS.sniper.mag; p.weapon = 'sniper';
+    } else if (G.match && G.match.meleeOnly) {
+      p.weapon = G.match.meleeWeapon || 'katana';
+    } else if (G.match && G.match.gunGame) {
+      if (!G.match.ggWeapon) G.match.ggWeapon = GG_ORDER[0];
+      p.weapon = G.match.ggWeapon;
+      var ggw = RA.WEAPONS[p.weapon];
+      if (ggw && !ggw.melee && !ggw.grenade) p.ammo[p.weapon] = ggw.mag;
+    }
+    FPS.buildHotbar();
     p.pendingBurst = 0; p.dualSide = 0; p.slowT = 0; p.slowMul = 1; p.burn = null;
     RA.Core.questEvent('weapon', p.weapon);
     IN.adsHeld = false;
@@ -670,8 +711,8 @@ window.RA = window.RA || {};
     FPS.resetFX();
     FPS.updateHotbar();
     if (G.match && G.match.training) {
-      G.train = { time: 60, score: 0, shots: 0, hits: 0, infiniteAmmo: true };
-      (G.targets || []).forEach(function (t) { t.alive = true; t.hp = t.maxHp; t.respawnT = 0; t.hitFlash = 0; t.z = t.baseZ; t.dir = 1; });
+      G.train = { time: 60, score: 0, shots: 0, hits: 0, infiniteAmmo: true, hsCombo: 0, hsComboBest: 0 };
+      (G.targets || []).forEach(function (t) { t.alive = true; t.hp = t.maxHp; t.respawnT = 0; t.hitFlash = 0; t.z = t.baseZ; t.dir = 1; t.ph = 0; });
       var el = document.getElementById('btnInfinite'); if (el) el.classList.add('on');
     }
     document.getElementById('scope').classList.add('hidden');
@@ -681,6 +722,8 @@ window.RA = window.RA || {};
 
   FPS.setWeapon = function (wid, userAction) {
     var p = G.ents[0]; if (!p || !RA.WEAPONS[wid]) return;
+    var fwM = FPS.forcedWeapon();
+    if (fwM && wid !== fwM) return; // v11.0 special mode: weapon is locked
     if (RA.Core && RA.Core.isWeaponUnlocked && !RA.Core.isWeaponUnlocked(wid)) return;
     if (p.weapon === wid) return;
     if (DANCE.on) stopDance(); // v4.3: switching weapons ends the dance
@@ -929,7 +972,8 @@ window.RA = window.RA || {};
         RA.Sfx.play('dash');
       }
       if (IN.jump && p.onGround) {
-        p.vel.y = 7.5 * cheatJumpMul(); p.onGround = false;
+        var jumpV = (G.match && G.match.sniperOne) ? 9.4 : 7.5; // v11.0 sniper one-shot: faster jump
+        p.vel.y = jumpV * cheatJumpMul(); p.onGround = false;
         RA.Sfx.play('jump');
       }
     }
@@ -946,7 +990,8 @@ window.RA = window.RA || {};
     } else if (p.dashT > 0) {
       // keep dash burst velocity
     } else {
-      var speed = 6.3 * (w.moveMul || 1) * lerp(1, 0.7, p.adsEased) * (p.reloading ? 0.9 : 1) * (p.slowT > 0 ? (p.slowMul || 1) : 1) * spdMul;
+      var modeSpd = (G.match && G.match.meleeOnly) ? 1.2 : 1; // v11.0 melee-only: 1.2x speed
+      var speed = 6.3 * (w.moveMul || 1) * modeSpd * lerp(1, 0.7, p.adsEased) * (p.reloading ? 0.9 : 1) * (p.slowT > 0 ? (p.slowMul || 1) : 1) * spdMul;
       var tx = wishX * speed, tz = wishZ * speed;
       var acc = p.onGround ? 15 : 4.2;
       var k = 1 - Math.exp(-dt * acc);
@@ -1126,10 +1171,11 @@ window.RA = window.RA || {};
     p.fireCd = (w.burst && w.burst > 1) ? (w.burstGap || 0.06) : w.interval;
     kickViewmodel(p, w);
     addShell(p, w);
-    p.camKick = Math.min(0.2, p.camKick + w.kick);
-    p.pitch = clamp(p.pitch + w.recoil * lerp(1, 0.62, p.adsEased), -1.45, 1.45);
-    p.recoilYaw += rand(-1, 1) * w.recoil * 0.55;
-    p.shake = Math.min(1.2, p.shake + w.kick * 1.6);
+    var snK = (G.match && G.match.sniperOne) ? 1.35 : 1;
+    p.camKick = Math.min(0.2, p.camKick + w.kick * snK);
+    p.pitch = clamp(p.pitch + w.recoil * snK * lerp(1, 0.62, p.adsEased), -1.45, 1.45);
+    p.recoilYaw += rand(-1, 1) * w.recoil * 0.55 * snK;
+    p.shake = Math.min(1.2, p.shake + w.kick * 1.6 * snK);
     RA.Sfx.play(w.sfx);
     if (w.boltT) p.boltSfx = 0.35;
 
@@ -1318,12 +1364,21 @@ window.RA = window.RA || {};
 
   FPS.hitTarget = function (tg, dmg, head, x, y, z) {
     var tr = G.train; if (!tr) return;
-    var pts = Math.round(dmg) + (head ? 40 : 0);
+    // v11.0 training 2.0 — consecutive headshot combo counter + bonus points
+    if (head) {
+      tr.hsCombo = (tr.hsCombo || 0) + 1;
+      if (tr.hsCombo > (tr.hsComboBest || 0)) tr.hsComboBest = tr.hsCombo;
+    } else if (dmg > 0) {
+      tr.hsCombo = 0;
+    }
+    var comboBonus = head ? Math.min(80, Math.max(0, (tr.hsCombo || 1) - 1) * 10) : 0;
+    var pts = Math.round(dmg) + (head ? 40 + comboBonus : 0);
     tg.hp -= dmg; tg.hitFlash = 1;
     tr.score += pts;
-    addNumber(x, y + 0.35, z, '+' + pts + (head ? ' HS' : ''), head ? '#FFD34D' : '#ffffff', head);
+    addNumber(x, y + 0.35, z, '+' + pts + (head ? (' HS' + (tr.hsCombo >= 2 ? ' ×' + tr.hsCombo : '')) : ''), head ? '#FFD34D' : '#ffffff', head);
     RA.Core.showHitmarker(head, false);
     RA.Sfx.play(head ? 'hsDing' : 'hitTick', 0.8);
+    if (head && tr.hsCombo === 4) { try { RA.Core.showCallout('HEADSHOT COMBO!', '헤드샷 4연속! 보너스 점수 폭발', 1.4, 's3'); } catch (eC) {} }
     if (tg.hp <= 0 && tg.alive) {
       tg.alive = false; tg.respawnT = 1.05; tg.hp = tg.maxHp;
       tr.score += 100;
@@ -2060,6 +2115,10 @@ window.RA = window.RA || {};
         t.z += t.dir * t.speed * dt;
         if (t.z > t.baseZ + t.amp) { t.z = t.baseZ + t.amp; t.dir = -1; }
         if (t.z < t.baseZ - t.amp) { t.z = t.baseZ - t.amp; t.dir = 1; }
+      } else if (t.type === 'sweep' && G.state === 'playing') {
+        // v11.0 training 2.0 — smooth left-right sweeping target
+        t.ph = (t.ph || 0) + t.speed * 0.6 * dt;
+        t.z = t.baseZ + Math.sin(t.ph) * t.amp;
       }
     }
   }
@@ -3197,6 +3256,12 @@ window.RA = window.RA || {};
       return skin.glow;
     }
     var clsV = vmClassOf(p.weapon);
+    // v11.0 — sleek curved weapon models (js/vm3d.js): chamfered receivers, round barrels, scopes, coils...
+    var usedV11 = false;
+    if (RA.WeaponVM && RA.WeaponVM.has && RA.WeaponVM.has(p.weapon)) {
+      try { usedV11 = RA.WeaponVM.build(arr, p.weapon, R, ox, oy, oz, VS, colorFor); } catch (eVm) { usedV11 = false; }
+    }
+    if (!usedV11) {
     var extras = VM_EXTRAS_W[p.weapon] || VM_EXTRAS[clsV] || VM_EXTRAS.rifle;
     for (var i = 0; i < parts.length; i++) {
       var pt = parts[i];
@@ -3229,6 +3294,7 @@ window.RA = window.RA || {};
         var oTile = (op[7] === 4 || op[7] === 1) ? 15 : op[7];
         Geo.pushBoxR(arr, R, ox, oy, oz, op[0] * VS, op[1] * VS, op[2] * VS, op[3] * VS, op[4] * VS, op[5] * VS, col4(oHex, op[8] || 0), oTile, 0.95);
       }
+    }
     }
     // muzzle in camera space
     var ml = VM_MUZZLE[p.weapon] || VM_MUZZLE[VM_ALIAS[p.weapon]] || VM_MUZZLE.ar;

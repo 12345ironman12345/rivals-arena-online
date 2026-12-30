@@ -1406,6 +1406,10 @@ window.RA = window.RA || {};
     if (attacker && attacker.isPlayer && !target.isPlayer && Core.cheatActive('oneShot')) {
       amount = Math.max(amount, (target.hp || 0) + 1, target.maxHp || 150, 9999);
     }
+    // v11.0 — 스나이퍼 원샷: every sniper hit is instant lethal (both sides)
+    if (G.match && G.match.sniperOne && attacker && attacker !== target) {
+      amount = Math.max(amount, 9999);
+    }
     amount = Math.max(0, amount);
     if (amount <= 0) return;
     target.hp -= amount; target.hitFlash = 1;
@@ -1456,6 +1460,7 @@ window.RA = window.RA || {};
     if (credit && credit.isPlayer) {
       G.pstats.kills++; if (isHead) G.pstats.headshots++;
       if (G.match && G.match.ffa) updateScoreboard(); // v5.0 — keep the FFA kill counter live
+      if (G.match && G.match.gunGame && RA.FPS && RA.FPS.gunGameAdvance) { try { RA.FPS.gunGameAdvance(credit); } catch (eGg) {} }
       RA.Sfx.play('killChime', 0.9);
       try { Core.trackWeaponKill(weaponId); } catch (eTw) {}
       G.comboN++; G.comboT = 3.1;
@@ -1572,6 +1577,9 @@ window.RA = window.RA || {};
     if (m.raid) return '1대10 무쌍';
     if (m.boss) return '메가 보스전';
     if (m.ffa) return '개인전 FFA';
+    if (m.sniperOne) return '스나이퍼 원샷';
+    if (m.meleeOnly) return '근접 칼전';
+    if (m.gunGame) return '무기 랜덤전';
     if (m.mode === 'duel') return '1대1 듀얼';
     if (m.mode === 'top') return '탑뷰 아레나 ' + Core.teamLabel(m.teamSize || 1);
     if (m.mode === 'team') return Core.teamLabel(m.teamSize || 3) + ' 팀전';
@@ -1771,7 +1779,8 @@ window.RA = window.RA || {};
     if (G.sel.mode === 'one10' && !Core.isAdmin()) G.sel.mode = 'duel';
     // v4.0 — every new match pops the 4-slot loadout picker first ("판마다 고르기").
     // `fromPicker` is set by Core.confirmMatchLoadout; `skipPicker` is only for test hooks.
-    if (!opts.fromPicker && !opts.skipPicker) { Core.openMatchLoadout(opts); return; }
+    var specialFixed = (G.sel.mode === 'sniper1' || G.sel.mode === 'melee' || G.sel.mode === 'gungame');
+    if (!opts.fromPicker && !opts.skipPicker && !specialFixed) { Core.openMatchLoadout(opts); return; }
     closePickerUI();
     var sel = G.sel;
     if (sel.teamSize == null) sel.teamSize = G.save.team_size || 3;
@@ -1781,12 +1790,20 @@ window.RA = window.RA || {};
     var mode = sel.mode, top = mode === 'top', training = mode === 'train', raid = mode === 'one10';
     if (raid && !Core.isAdmin()) { raid = false; mode = sel.mode = 'duel'; }
     var ffa = mode === 'ffa', boss = mode === 'boss';
+    var sn1 = mode === 'sniper1', ml1 = mode === 'melee', gg = mode === 'gungame';
+    // v11.0 special modes: melee-only uses the equipped melee loadout weapon (fallback katana)
+    var meleeW = 'katana';
+    try {
+      var mlw = (G.save && G.save.loadout) ? G.save.loadout.melee : '';
+      if (mlw && RA.WEAPONS[mlw] && RA.WEAPONS[mlw].melee && Core.isWeaponUnlocked(mlw)) meleeW = mlw;
+    } catch (eMl) {}
     var teamSize = training ? 1 : (top ? sel.topSize : (mode === 'team' ? sel.teamSize : 1));
     var mapId = training ? 'training' : sel.map;
     G.map = RA.MAPS[mapId]; G.mapId = mapId; G.topdown = top;
     Core.questEvent('map', mapId);
     G.online = oc ? { kind: oc.kind, code: oc.code, targetKills: oc.targetKills || 0, timeLimitS: oc.timeLimitS || 60 } : null;
-    G.match = { mode: mode, top: top, training: training, raid: raid, ffa: ffa, boss: boss, teamSize: teamSize, enemyCount: raid ? 10 : (ffa ? 5 : (boss ? 1 : teamSize)), diff: sel.diff, mapId: mapId, firstTo: oc ? 99 : (boss ? 1 : 5), killGoal: ffa ? 5 : 0, score: [0, 0], round: 1, over: false, forcedLoss: false };
+    G.match = { mode: mode, top: top, training: training, raid: raid, ffa: ffa, boss: boss, teamSize: teamSize, enemyCount: raid ? 10 : (ffa ? 5 : (boss ? 1 : teamSize)), diff: sel.diff, mapId: mapId, firstTo: oc ? 99 : (boss ? 1 : (gg ? 6 : 5)), killGoal: ffa ? 5 : (gg ? 6 : 0), score: [0, 0], round: 1, over: false, forcedLoss: false,
+      sniperOne: sn1, meleeOnly: ml1, gunGame: gg, meleeWeapon: meleeW, ggWeapon: gg ? 'ar' : '' };
     G.annihilator = null;
     G.spectate = null; if (document.body) document.body.classList.remove('spectating'); var spb0 = $('spectateBar'); if (spb0) spb0.classList.add('hidden'); spUiKey = '';
     G.pstats = { kills: 0, deaths: 0, headshots: 0, damage: 0 };
@@ -1805,6 +1822,11 @@ window.RA = window.RA || {};
       });
     }
     buildEntities();
+    // v11.0 — special modes: force bot weapons too (sniper-only / melee-only)
+    if (sn1 || ml1) {
+      var forceW = sn1 ? 'sniper' : meleeW;
+      for (var fe = 1; fe < G.ents.length; fe++) { G.ents[fe].weapon = forceW; G.ents[fe].botWeapon = forceW; }
+    }
     if (oc && oc.kind === 'pvp' && RA.PVP && RA.PVP.onMatchBuilt) { try { RA.PVP.onMatchBuilt(oc); } catch (ePvB) {} }
     Core.resetAdminCheats();
     G.screen = 'game';
@@ -1995,6 +2017,7 @@ window.RA = window.RA || {};
     html += '<div class="sum-stat h"><b>' + tr.hits + '</b><span>명중</span></div>';
     html += '<div class="sum-stat"><b>' + tr.shots + '</b><span>발사</span></div>';
     html += '<div class="sum-stat"><b>' + score + '</b><span>점수</span></div>';
+    html += '<div class="sum-stat h"><b>×' + (tr.hsComboBest || 0) + '</b><span>헤드샷 콤보</span></div>';
     html += '</div>';
     html += keyBonus;
     html += '<div class="modal-actions"><button class="mbtn" data-act="lobby">로비로</button><button class="mbtn primary" data-act="retryTrain">다시 도전</button></div>';
@@ -2367,7 +2390,7 @@ window.RA = window.RA || {};
     });
     // deploy summary
     var mdef = RA.MODES[sel.mode], mapDef = sel.mode === 'train' ? RA.MAPS.training : RA.MAPS[sel.map], diff = RA.DIFFS[sel.diff];
-    var sub = sel.mode === 'train' ? '60초 · 무한 탄약 · 정지/이동 표적' : (sel.mode === 'ffa' ? '개인전 FFA · 나 vs AI 5명 · 선착 5킬/5선승' : (sel.mode === 'boss' ? '메가 보스전 · 1대1 레이드 · 격파 시 열쇠' : (sel.mode === 'one10' ? '👑 1대10 무쌍 · 5선승 · 적 10명' : (sel.mode === 'top' ? ('탑뷰 ' + Core.teamLabel(sel.topSize) + ' · 5선승') : (sel.mode === 'team' ? (Core.teamLabel(sel.teamSize) + ' 팀전 · 5선승') : (mdef.name + ' · 5선승'))))));
+    var sub = sel.mode === 'train' ? '60초 · 무한 탄약 · 정지/이동 표적' : (sel.mode === 'ffa' ? '개인전 FFA · 나 vs AI 5명 · 선착 5킬/5선승' : (sel.mode === 'boss' ? '메가 보스전 · 1대1 레이드 · 격파 시 열쇠' : (sel.mode === 'one10' ? '👑 1대10 무쌍 · 5선승 · 적 10명' : (sel.mode === 'top' ? ('탑뷰 ' + Core.teamLabel(sel.topSize) + ' · 5선승') : (sel.mode === 'team' ? (Core.teamLabel(sel.teamSize) + ' 팀전 · 5선승') : (sel.mode === 'sniper1' ? '저격총 고정 · 한 방 즉사 · 5선승' : (sel.mode === 'melee' ? '근접 무기 고정 · 스피드 1.2× · 5선승' : (sel.mode === 'gungame' ? '킬마다 무기 교체 · 선착 6킬 승리' : (mdef.name + ' · 5선승')))))))));
     $('deploySummary').innerHTML = '<b>' + mdef.name + '</b><span class="ds-chip">' + mapDef.name + '</span><span class="ds-chip red">AI ' + diff.name + '</span><span style="font-size:11.5px;color:var(--muted)">' + sub + '</span>';
     $('btnDeploy').querySelector('span').textContent = sel.mode === 'train' ? '훈련 시작' : '전투 시작';
     var df = $('deployFixed'); if (df) df.querySelector('span').textContent = sel.mode === 'train' ? '훈련 시작' : '전투 시작';
@@ -2485,7 +2508,9 @@ window.RA = window.RA || {};
       var eqSlot = RA.slotOf(wid), eq = s.loadout[eqSlot] === wid;
       var b = document.createElement('button'); b.type = 'button';
       b.className = (G.armoryWeapon === wid ? 'active ' : '') + (unlocked ? '' : 'locked-w ') + (eq ? 'eq-w ' : '') + (isOp ? 'op-w' : ''); b.dataset.w = wid; b.dataset.slot = eqSlot;
-      b.innerHTML = (isOp ? '<i class="w-op">👑 전용</i>' : (unlocked ? '' : '<i class="w-lock"><svg class="ic"><use href="#i-key"></use></svg>' + Core.priceOf(w.keyCost) + '</i>')) + '<svg class="ic"><use href="#i-' + w.icon + '"></use></svg> <span>' + w.name + '</span>' +
+      var wSk = RA.SKIN_BY_ID[s['skin_' + wid]] || RA.SKINS[0];
+      var wArt = (RA.WeaponArt && RA.WeaponArt.svg) ? RA.WeaponArt.svg(wid, wSk, { cls: 'wa-svg wa-thumb-svg' }) : '<svg class="ic"><use href="#i-' + w.icon + '"></use></svg>';
+      b.innerHTML = (isOp ? '<i class="w-op">👑 전용</i>' : (unlocked ? '' : '<i class="w-lock"><svg class="ic"><use href="#i-key"></use></svg>' + Core.priceOf(w.keyCost) + '</i>')) + '<span class="wa-thumb">' + wArt + '</span><span class="w-nm">' + w.name + '</span>' +
         (eq ? '<i class="w-eq">장착됨 · ' + (RA.SLOT_ORDER.indexOf(eqSlot) + 1) + '</i>' : '');
       b.addEventListener('click', function () {
         G.armoryWeapon = wid;
@@ -2502,7 +2527,9 @@ window.RA = window.RA || {};
       lockEl.classList.remove('hidden');
       var adm = Core.canCheat();
       var costTxt = '<svg class="ic"><use href="#i-key"></use></svg>' + Core.priceLabelHtml(w.keyCost, adm) + '<span>해금</span>';
-      lockEl.innerHTML = '<div class="wlock-ic"><svg viewBox="0 0 64 24" style="fill:currentColor"><use href="#i-' + w.icon + '"></use></svg></div>' +
+      var lkSk = RA.SKIN_BY_ID[s['skin_' + wid]] || RA.SKINS[0];
+      var lkArt = (RA.WeaponArt && RA.WeaponArt.svg) ? RA.WeaponArt.svg(wid, lkSk, { cls: 'wa-svg wa-lock-svg' }) : '<svg viewBox="0 0 64 24" style="fill:currentColor"><use href="#i-' + w.icon + '"></use></svg>';
+      lockEl.innerHTML = '<div class="wlock-ic">' + lkArt + '</div>' +
         '<h3>' + w.name + '</h3><div class="wl-code">' + w.code + ' · ' + w.label + '</div>' +
         '<div class="wl-desc">' + w.desc + '</div>' +
         '<div class="wl-stats"><div class="wl-stat"><b>' + w.dmg + '</b><span>공격력</span></div><div class="wl-stat"><b>' + (w.mag === Infinity ? '∞' : w.mag) + '</b><span>탄창</span></div><div class="wl-stat"><b>' + (w.interval <= 0.1 ? '초고속' : (w.interval <= 0.25 ? '빠름' : (w.interval <= 0.6 ? '보통' : '강한 한 방'))) + '</b><span>연사</span></div><div class="wl-stat"><b>' + w.adsZoom.toFixed(1) + 'x</b><span>줌</span></div></div>' +
@@ -2528,13 +2555,14 @@ window.RA = window.RA || {};
       var btnCls = equipped ? 'equipped' : (owned ? 'owned' : 'locked');
       var adm2 = Core.canCheat();
       var btnTxt = equipped ? '<svg class="ic"><use href="#i-check"></use></svg> 장착 중' : (owned ? '장착' : '<svg class="ic"><use href="#i-pickles"></use></svg>' + Core.priceLabelHtml(sk.price, adm2));
+      var skArt = (RA.WeaponArt && RA.WeaponArt.svg) ? RA.WeaponArt.svg(wid, sk, { cls: 'wa-svg wa-card-svg' }) : '<svg viewBox="0 0 64 24" style="color:' + sk.accent + '"><use href="#i-' + w.icon + '"></use></svg>';
       var html = '<div class="skin-preview">' +
         '<span class="rar-badge">' + rar.name + '</span>' +
-        '<svg viewBox="0 0 64 24" style="color:' + sk.accent + '"><use href="#i-' + w.icon + '"></use></svg>' +
+        skArt +
         '</div><div class="skin-body"><div class="skin-name"><b>' + sk.name + '</b><em>' + sk.sub + ' · ' + rar.en + '</em></div><div class="skin-desc">' + sk.desc + ' · ' + w.name + '</div>';
       html += '<button class="skin-btn ' + btnCls + '" data-act-skin="' + sk.id + '">' + btnTxt + '</button></div>';
       card.innerHTML = html;
-      card.querySelector('.skin-preview').style.background = 'radial-gradient(ellipse at 50% 100%, ' + sk.accent + '55, transparent 70%), linear-gradient(160deg,' + sk.body + ',' + sk.dark + ')';
+      card.querySelector('.skin-preview').style.background = 'radial-gradient(ellipse at 50% 62%, #ffffff 0%, #eef5fd 52%, ' + sk.accent + '66 100%), linear-gradient(160deg, #f7fbff, ' + sk.dark + '22)';
       card.querySelector('.skin-btn').addEventListener('click', function (ev) {
         ev.stopPropagation();
         if (equipped) return;
@@ -3754,6 +3782,22 @@ window.RA = window.RA || {};
       $('trainTime').textContent = Math.max(0, tr.time).toFixed(1);
       $('trainScore').textContent = Math.round(tr.score);
       $('trainAcc').textContent = (tr.shots ? Math.round(tr.hits / tr.shots * 100) : 100) + '%';
+      var tbEl = $('trainBest');
+      if (tbEl) {
+        var prevBest = Math.max(0, G.save.train_best || 0);
+        tbEl.textContent = Math.max(prevBest, Math.round(tr.score));
+        var bw = $('trainBestWrap'); if (bw) bw.classList.toggle('newrec', Math.round(tr.score) > prevBest);
+      }
+      var tcEl = $('trainCombo');
+      if (tcEl) {
+        var hc = tr.hsCombo || 0;
+        if (hc >= 2) {
+          tcEl.classList.remove('hidden');
+          tcEl.classList.toggle('hot', hc >= 4);
+          var cn = $('trainComboN'); if (cn) cn.textContent = String(hc);
+          var cs = $('trainComboSub'); if (cs) cs.textContent = '연속 헤드샷! 보너스 +' + Math.min(80, (hc - 1) * 10) + '점';
+        } else tcEl.classList.add('hidden');
+      }
     }
     // v6.0 — 🔫 between-round weapon swap button (roundend / countdown only, hidden in training)
     var swBtn = $('btnSwapWeapons');
@@ -3926,6 +3970,9 @@ window.RA = window.RA || {};
         if (act === 'team3') { G.sel.mode = 'team'; G.sel.teamSize = 3; Core.saveSet('mode', 'team'); Core.saveSet('team_size', 3); Core.startMatch(); return; }
         if (act === 'ffa') { G.sel.mode = 'ffa'; Core.saveSet('mode', 'ffa'); Core.startMatch(); return; }
         if (act === 'train') { G.sel.mode = 'train'; Core.saveSet('mode', 'train'); Core.startMatch(); return; }
+        if (act === 'sniper1') { G.sel.mode = 'sniper1'; Core.saveSet('mode', 'sniper1'); Core.startMatch(); return; }
+        if (act === 'melee') { G.sel.mode = 'melee'; Core.saveSet('mode', 'melee'); Core.startMatch(); return; }
+        if (act === 'gungame') { G.sel.mode = 'gungame'; Core.saveSet('mode', 'gungame'); Core.startMatch(); return; }
       });
       var msx = $('matchSheetClose'); if (msx) msx.addEventListener('click', function () { Core.closeMatchSheet(); });
     })();

@@ -656,25 +656,37 @@ window.RA = window.RA || {};
 
   Renderer.prototype.setMap = function (map) {
     this.map = map;
-    var arr = [];
     // v10.0 — decorate battle maps with the curved deco layer (rawVerts + hideBoxes)
     if (RA.MapDeco && RA.MapDeco.decorate && !map.rawVerts && map.boxes && map.id !== 'hub') RA.MapDeco.decorate(map);
-    if (map.rawVerts && map.rawVerts.length) { // v9.0 — prebuilt curved-mesh vertices (hub plaza / v10 map deco)
-      var rv = map.rawVerts;
-      for (var rk = 0; rk < rv.length; rk++) arr.push(rv[rk]);
-    }
-    if (!map.hideBoxes) {
-      var boxes = map.boxes;
-      for (var i = 0; i < boxes.length; i++) {
-        var b = boxes[i];
-        if (b.dv) continue; // v10.0 — deco-hidden box (redrawn as curved mesh in rawVerts)
-        var col = hexRGB(b.color);
-        col.push(b.em ? 1 : 0);
-        pushBoxR(arr, null, 0, 0, 0, b.x, b.y + b.h * 0.5, b.z, b.w, b.h, b.d, col, b.tile, b.uv);
+    var appendBoxes = !map.hideBoxes && map.boxes;
+    if (map.rawVerts && map.rawVerts.length && !appendBoxes) {
+      // v17.0 — static fast path: single typed-array copy (was a per-float push loop → much faster map loads)
+      this.worldData = new Float32Array(map.rawVerts);
+      this.worldCount = this.worldData.length / 13;
+    } else {
+      var arr = [];
+      if (map.rawVerts && map.rawVerts.length) { // v9.0 — prebuilt curved-mesh vertices (hub plaza / v10 map deco)
+        var rv = map.rawVerts, rn = rv.length, rarr = new Array(rn);
+        for (var rk = 0; rk < rn; rk++) rarr[rk] = rv[rk];
+        arr = rarr;
       }
+      if (appendBoxes) {
+        var boxes = map.boxes;
+        for (var i = 0; i < boxes.length; i++) {
+          var b = boxes[i];
+          if (b.dv) continue; // v10.0 — deco-hidden box (redrawn as curved mesh in rawVerts)
+          var hc = hexRGB(b.color);
+          var col = [hc[0], hc[1], hc[2], b.em ? 1 : 0];
+          pushBoxR(arr, null, 0, 0, 0, b.x, b.y + b.h * 0.5, b.z, b.w, b.h, b.d, col, b.tile, b.uv);
+        }
+      }
+      this.worldData = new Float32Array(arr);
+      this.worldCount = arr.length / 13;
     }
-    this.worldData = new Float32Array(arr);
-    this.worldCount = arr.length / 13;
+    // v17.0 — cache parsed sky/fog/light colours once per map (no per-frame hexRGB lookups)
+    var sk = map.sky || {}, fg = map.fog || {};
+    this._cTop = hexRGB(sk.top || '#3a7bd5'); this._cHor = hexRGB(sk.horizon || '#ffffff'); this._cSun = hexRGB(sk.sunCol || '#ffffff');
+    this._cFog = hexRGB(fg.color || '#ffffff'); this._light = map.light || [0.45, 0.9, 0.3];
     // v12.0 — optional translucent glass layer (map.glassVerts, drawn in a blended pass after the opaque world)
     var ga = (map.glassVerts && map.glassVerts.length) ? map.glassVerts : null;
     this.glassData = ga ? new Float32Array(ga) : null;
@@ -716,7 +728,8 @@ window.RA = window.RA || {};
     var cw = c.clientWidth, ch = c.clientHeight;
     if (!cw) cw = window.innerWidth || 0;
     if (!ch) ch = window.innerHeight || 0;
-    var fit = fitCanvasSize(cw, ch);
+    var qs = this._resScale || 1;
+    var fit = fitCanvasSize(qs < 1 ? Math.max(2, Math.round(cw * qs)) : cw, qs < 1 ? Math.max(2, Math.round(ch * qs)) : ch);
     var w = fit.w, h = fit.h;
     if (w < 2 || h < 2) return false;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
@@ -727,6 +740,24 @@ window.RA = window.RA || {};
 
   Renderer.prototype.beginFrame = function (ex, ey, ez, yaw, pitch, fovDeg, time) {
     this.time = time || 0;
+    /* v17.0 — adaptive resolution guard: on touch GPUs that drop frames, trim the internal pixel scale
+       (max 0.68×) and restore it when frames are fast again → keeps the lobby near 60fps without changing geometry. */
+    var tt = this.time;
+    if (this._lastT != null && tt > this._lastT) {
+      var dtt = Math.min(0.25, tt - this._lastT);
+      this._accT = (this._accT || 0) + dtt; this._accN = (this._accN || 0) + 1;
+      if (this._accT >= 1.4) {
+        var avg = this._accT / this._accN; this._accT = 0; this._accN = 0;
+        if (this._touch == null) this._touch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+        if (this._touch || Renderer.forceAutoScale) {
+          var q0 = this._resScale || 1, q1 = q0;
+          if (avg > 0.028 && q0 > 0.68) q1 = Math.max(0.68, q0 - 0.16);
+          else if (avg < 0.0172 && q0 < 1) q1 = Math.min(1, q0 + 0.08);
+          if (q1 !== q0) { this._resScale = q1; this._qDrops = (this._qDrops || 0) + (q1 < q0 ? 1 : 0); if (this.resize) this.resize(); }
+        }
+      }
+    }
+    this._lastT = tt;
     var aspect = this.w / this.h;
     var fov = fovDeg * Math.PI / 180;
     M4.perspective(this.proj, fov, aspect, 0.06, 440); // v6.0 — 1.5~2× bigger maps (Crossroads 104m): far plane 440 avoids clipping
@@ -749,7 +780,7 @@ window.RA = window.RA || {};
   Renderer.prototype.drawSky = function (yaw, pitch, time) {
     if (!this.ok || !this.map) return;
     var gl = this.gl, s = this.map.sky, l = this.lSky;
-    var top = hexRGB(s.top), hor = hexRGB(s.horizon), sun = hexRGB(s.sunCol);
+    var top = this._cTop || hexRGB(s.top), hor = this._cHor || hexRGB(s.horizon), sun = this._cSun || hexRGB(s.sunCol);
     gl.useProgram(this.pSky);
     gl.disable(gl.DEPTH_TEST);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vboSky);
@@ -788,9 +819,9 @@ window.RA = window.RA || {};
     gl.uniformMatrix4fv(l.uVP, false, this.vp);
     gl.uniform3f(l.uCam, this.cam[0], this.cam[1], this.cam[2]);
     gl.uniform1f(l.uFogDensity, m.fog.density);
-    var fc = hexRGB(m.fog.color);
+    var fc = this._cFog || hexRGB(m.fog.color), lt = this._light || m.light;
     gl.uniform3f(l.uFog, fc[0], fc[1], fc[2]);
-    gl.uniform3f(l.uLight, m.light[0], m.light[1], m.light[2]);
+    gl.uniform3f(l.uLight, lt[0], lt[1], lt[2]);
     gl.uniform1f(l.uTime, this.time);
     gl.uniform1f(l.uAlpha, 1.0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vboWorld);
@@ -809,9 +840,9 @@ window.RA = window.RA || {};
     gl.uniformMatrix4fv(l.uVP, false, this.vp);
     gl.uniform3f(l.uCam, this.cam[0], this.cam[1], this.cam[2]);
     gl.uniform1f(l.uFogDensity, m.fog.density);
-    var fc = hexRGB(m.fog.color);
+    var fc = this._cFog || hexRGB(m.fog.color), lt = this._light || m.light;
     gl.uniform3f(l.uFog, fc[0], fc[1], fc[2]);
-    gl.uniform3f(l.uLight, m.light[0], m.light[1], m.light[2]);
+    gl.uniform3f(l.uLight, lt[0], lt[1], lt[2]);
     gl.uniform1f(l.uTime, this.time);
     gl.uniform1f(l.uAlpha, 0.5);
     gl.enable(gl.BLEND);
@@ -840,14 +871,25 @@ window.RA = window.RA || {};
     } else {
       gl.uniform3f(l.uCam, this.cam[0], this.cam[1], this.cam[2]);
       gl.uniform1f(l.uFogDensity, m.fog.density);
-      var fc = hexRGB(m.fog.color);
+      var fc = this._cFog || hexRGB(m.fog.color), lt = this._light || m.light;
       gl.uniform3f(l.uFog, fc[0], fc[1], fc[2]);
-      gl.uniform3f(l.uLight, m.light[0], m.light[1], m.light[2]);
+      gl.uniform3f(l.uLight, lt[0], lt[1], lt[2]);
     }
     gl.uniform1f(l.uTime, this.time);
     gl.uniform1f(l.uAlpha, 1.0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vboDyn);
-    gl.bufferData(gl.ARRAY_BUFFER, arr, gl.DYNAMIC_DRAW);
+    if (!(arr instanceof Float32Array)) arr = new Float32Array(arr);
+    // v17.0 — persistent dynamic GPU buffer: allocate once (grow-only) and upload only the used bytes.
+    // Before: bufferData() re-specified the whole buffer every frame (hub: ~1 MB × 60 fps of reallocation).
+    var bytes = arr.byteLength, cap = this._dynCap || 0;
+    if (bytes > cap) {
+      cap = Math.max(bytes, Math.ceil(cap * 1.5), 65536);
+      gl.bufferData(gl.ARRAY_BUFFER, cap, gl.DYNAMIC_DRAW);
+      this._dynCap = cap;
+      this._dynAllocs = (this._dynAllocs || 0) + 1;
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, arr);
+    this._dynUploads = (this._dynUploads || 0) + 1;
     this._bindWorldAttribs();
     gl.drawArrays(gl.TRIANGLES, 0, count);
   };

@@ -991,7 +991,11 @@ window.RA = window.RA || {};
     { id: 'd_backstab', icon: 'i-knife', color: 'purple', title: '칼찌(뒤치기) 1회', goal: 1, pickles: 0, keys: 1, event: 'backstab' },
     { id: 'd_win', icon: 'i-crown', color: '', title: '1대1 또는 3대3 1승', goal: 1, pickles: 0, keys: 1, event: 'win' },
     { id: 'd_pad5', icon: 'i-bolt', color: 'green', title: '점프패드 5회 사용', goal: 5, pickles: 0, keys: 1, event: 'pad' },
-    { id: 'd_weap3', icon: 'i-store', color: 'blue', title: '무기 3종 이상 사용하기', goal: 3, pickles: 0, keys: 1, event: 'weapon' }
+    { id: 'd_weap3', icon: 'i-store', color: 'blue', title: '무기 3종 이상 사용하기', goal: 3, pickles: 0, keys: 1, event: 'weapon' },
+    /* v17.0 — 3 new daily quests (play 3 matches · 10 kills · lobby emote / parkour) */
+    { id: 'd_play3', icon: 'i-play', color: 'blue', title: '3판 플레이', goal: 3, pickles: 0, keys: 1, event: 'play' },
+    { id: 'd_kill10', icon: 'i-target', color: 'red', title: '10킬 달성', goal: 10, pickles: 0, keys: 1, event: 'kill' },
+    { id: 'd_lobby', icon: 'i-bolt', color: 'green', title: '로비 이모트 · 파쿠르 체험', goal: 1, pickles: 0, keys: 1, event: 'lobby' }
   ];
   var QUESTS_MILES = [
     { id: 'm_train15', icon: 'm-train', color: 'green', title: '사격 훈련장 15점 달성', goal: 15, pickles: 0, keys: 2, event: 'train' },
@@ -999,6 +1003,120 @@ window.RA = window.RA || {};
     { id: 'm_kill25', icon: 'i-target', color: 'red', title: '적 25명 처치', goal: 25, pickles: 0, keys: 2, event: 'kill' },
     { id: 'm_buy1', icon: 'i-store', color: '', title: '스킨 또는 아바타 1개 구매', goal: 1, pickles: 0, keys: 2, event: 'purchase' }
   ];
+  /* ============================================================
+     v17.0 — ACHIEVEMENTS (12 cumulative badges, localStorage ra_achv_v1)
+     Every unlock pays Keys (🔑) only — never Riva (💠 stays admin-granted).
+     ============================================================ */
+  var ACHIEVEMENTS = [
+    { id: 'a_firstwin', ic: '🏆', title: '첫 승리', desc: '1대1 · 팀전에서 첫 승리를 거두기', goal: 1, keys: 2, ev: 'win' },
+    { id: 'a_kill10', ic: '🎯', title: '킬 10', desc: '누적 10명 처치', goal: 10, keys: 2, ev: 'kill' },
+    { id: 'a_kill50', ic: '💀', title: '킬 50', desc: '누적 50명 처치', goal: 50, keys: 3, ev: 'kill' },
+    { id: 'a_streak5', ic: '🔥', title: '5연승', desc: '5판 연속 승리', goal: 5, keys: 3, ev: 'streak' },
+    { id: 'a_parkour', ic: '🏃', title: '파쿠르 정복', desc: '3D 로비 파쿠르 8단 정상에 오르기', goal: 1, keys: 2, ev: 'parkour' },
+    { id: 'a_avatar', ic: '🎨', title: '아바타 꾸미기', desc: '아바타 스튜디오에서 코디를 완성하기', goal: 1, keys: 1, ev: 'avatar' },
+    { id: 'a_train15', ic: '⏱️', title: '사격 훈련 15점', desc: '60초 훈련장에서 15점 이상 획득', goal: 15, keys: 2, ev: 'train' },
+    { id: 'a_combo5', ic: '⚡', title: '5킬 콤보', desc: '한 판에서 5연속 처치 달성', goal: 5, keys: 2, ev: 'combo' },
+    { id: 'a_maptour', ic: '🗺️', title: '맵 투어', desc: '서로 다른 맵 10곳 플레이', goal: 10, keys: 3, ev: 'map' },
+    { id: 'a_play10', ic: '🎮', title: '10판 플레이', desc: '매치 10판 완료', goal: 10, keys: 2, ev: 'play' },
+    { id: 'a_emote', ic: '🕺', title: '이모트 마스터', desc: '로비 이모트 4종 모두 사용', goal: 4, keys: 2, ev: 'emote' },
+    { id: 'a_hs10', ic: '🎯', title: '헤드샷 10', desc: '누적 헤드샷 10회', goal: 10, keys: 2, ev: 'headshot' }
+  ];
+  function blankAchv() { return { p: {}, u: {}, maps: [], emotes: [] }; }
+  function loadAchv() {
+    var a = null; try { a = JSON.parse(Core.storageGet('ra_achv_v1') || 'null'); } catch (e) { a = null; }
+    if (!a || typeof a !== 'object') a = blankAchv();
+    if (!a.p || typeof a.p !== 'object') a.p = {};
+    if (!a.u || typeof a.u !== 'object') a.u = {};
+    if (!Array.isArray(a.maps)) a.maps = [];
+    if (!Array.isArray(a.emotes)) a.emotes = [];
+    return a;
+  }
+  function saveAchv() { try { Core.storageSet('ra_achv_v1', JSON.stringify(G.achv)); } catch (e) {} }
+  function achvDef(id) { for (var i = 0; i < ACHIEVEMENTS.length; i++) if (ACHIEVEMENTS[i].id === id) return ACHIEVEMENTS[i]; return null; }
+  Core.achvList = function () { return ACHIEVEMENTS; };
+  Core.achvState = function () {
+    if (!G.achv) G.achv = loadAchv();
+    var a = G.achv, out = { unlocked: [], progress: {}, count: 0, total: ACHIEVEMENTS.length, maps: a.maps.slice(), emotes: a.emotes.slice() };
+    ACHIEVEMENTS.forEach(function (d) {
+      if (a.u[d.id]) { out.unlocked.push(d.id); out.count++; out.progress[d.id] = d.goal; }
+      else out.progress[d.id] = Math.min(d.goal, a.p[d.id] || 0);
+    });
+    return out;
+  };
+  function refreshAchvUI() {
+    if (G && G.tab === 'quests') { try { renderAchv(); } catch (e0) {} }
+    try { renderAchvStrip(); } catch (e1) {}
+  }
+  function achvUnlock(d) {
+    var a = G.achv; if (!a || a.u[d.id]) return;
+    a.u[d.id] = Date.now();
+    saveAchv();
+    if (d.keys) { try { Core.addKeys(d.keys); } catch (e0) {} }
+    try { RA.Sfx.play('reward'); } catch (e1) {}
+    try { toast('🏅 업적 해금! ' + d.ic + ' ' + d.title + (d.keys ? ' · +' + d.keys + ' 🔑' : '')); } catch (e2) {}
+    refreshAchvUI();
+  }
+  function achvBump(id, val, mode) {
+    var a = G.achv; if (!a) return;
+    var d = achvDef(id); if (!d || a.u[id]) return;
+    var p0 = a.p[id] || 0, p1;
+    if (mode === 'max') p1 = Math.max(p0, Math.min(d.goal, val == null ? 0 : val));
+    else p1 = Math.min(d.goal, p0 + (val == null ? 1 : val));
+    if (p1 === p0) return;
+    a.p[id] = p1; saveAchv();
+    if (p0 < d.goal && p1 >= d.goal) achvUnlock(d);
+  }
+  function achvEvent(type, val) {
+    if (!G) return;
+    if (!G.achv) G.achv = loadAchv();
+    var a = G.achv;
+    if (type === 'kill') { achvBump('a_kill10', val || 1); achvBump('a_kill50', val || 1); }
+    else if (type === 'headshot') achvBump('a_hs10', val || 1);
+    else if (type === 'win') achvBump('a_firstwin', 1, 'max');
+    else if (type === 'streak') achvBump('a_streak5', val || 0, 'max');
+    else if (type === 'parkour') achvBump('a_parkour', 1, 'max');
+    else if (type === 'avatar') achvBump('a_avatar', 1, 'max');
+    else if (type === 'train') achvBump('a_train15', val || 0, 'max');
+    else if (type === 'combo') achvBump('a_combo5', val || 0, 'max');
+    else if (type === 'play') achvBump('a_play10', val || 1);
+    else if (type === 'map' && val) {
+      if (a.maps.indexOf(val) < 0) { a.maps.push(val); saveAchv(); achvBump('a_maptour', a.maps.length, 'max'); }
+    } else if (type === 'emote' && val) {
+      if (a.emotes.indexOf(val) < 0) { a.emotes.push(val); saveAchv(); achvBump('a_emote', a.emotes.length, 'max'); }
+    }
+  }
+  Core.achvEvent = achvEvent;
+  function renderAchv() {
+    var el = $('achvGrid'); if (!el) return;
+    if (!G.achv) G.achv = loadAchv();
+    var a = G.achv, h = '', unlocked = 0;
+    ACHIEVEMENTS.forEach(function (d) {
+      var on = !!a.u[d.id], p = on ? d.goal : Math.min(d.goal, a.p[d.id] || 0);
+      if (on) unlocked++;
+      var pct = Math.round(Math.min(1, p / d.goal) * 100);
+      h += '<div class="achv-card' + (on ? ' unlocked' : '') + '" data-achv="' + d.id + '">' +
+        '<div class="achv-ic">' + d.ic + '</div>' +
+        '<div class="achv-main"><b>' + d.title + '</b><em>' + d.desc + '</em>' +
+        '<div class="achv-bar"><i style="width:' + pct + '%"></i></div>' +
+        '<span class="achv-prog">' + (on ? '🏅 해금 완료' : (p + ' / ' + d.goal)) + ' · 🔑 +' + d.keys + '</span></div></div>';
+    });
+    el.innerHTML = h;
+    var ce = $('achvCount'); if (ce) ce.textContent = unlocked + ' / ' + ACHIEVEMENTS.length + ' · ACHIEVEMENTS';
+  }
+  function renderAchvStrip() {
+    var el = $('onlineAchv'); if (!el) return;
+    if (!G.achv) G.achv = loadAchv();
+    var a = G.achv, n = 0, h = '<div class="oachv-head"><b>🏅 내 업적 배지</b><span id="oachvN"></span></div><div class="oachv-row">';
+    ACHIEVEMENTS.forEach(function (d) {
+      var on = !!a.u[d.id]; if (on) n++;
+      h += '<span class="oachv' + (on ? ' on' : '') + '" data-oachv="' + d.id + '" title="' + d.title + ' · 🔑 +' + d.keys + '">' + d.ic + '</span>';
+    });
+    h += '</div>';
+    el.innerHTML = h;
+    var c = $('oachvN'); if (c) c.textContent = n + ' / ' + ACHIEVEMENTS.length;
+  }
+  Core.renderAchv = renderAchv;
+
   function todayStr() { var d = new Date(); function p2(n) { return n < 10 ? '0' + n : '' + n; } return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
   function blankQuests() {
     var q = { date: todayStr(), daily: {}, miles: {}, maps: [], weapons: [], rangeKeyDate: '' };
@@ -1041,9 +1159,12 @@ window.RA = window.RA || {};
     return true;
   }
   Core.questEvent = function (type, val) {
+    try { achvEvent(type, val); } catch (eA) {}
     if (!G || !G.quests) return;
     var q = G.quests, changed = false;
-    if (type === 'kill') { changed = bumpQuest('d_kill5', val || 1) || changed; changed = bumpQuest('m_kill25', val || 1) || changed; }
+    if (type === 'kill') { changed = bumpQuest('d_kill5', val || 1) || changed; changed = bumpQuest('d_kill10', val || 1) || changed; changed = bumpQuest('m_kill25', val || 1) || changed; }
+    else if (type === 'play') changed = bumpQuest('d_play3', val || 1) || changed;
+    else if (type === 'lobby') changed = bumpQuest('d_lobby', 1, 'max') || changed;
     else if (type === 'headshot') changed = bumpQuest('d_hs3', val || 1) || changed;
     else if (type === 'backstab') changed = bumpQuest('d_backstab', 1, 'max') || changed;
     else if (type === 'win') changed = bumpQuest('d_win', 1, 'max') || changed;
@@ -1058,6 +1179,14 @@ window.RA = window.RA || {};
     else if (type === 'purchase') changed = bumpQuest('m_buy1', 1, 'max') || changed;
     if (changed) { saveQuests(); refreshQuestUI(); }
   };
+  try {
+    window.addEventListener('ra:emote', function (ev) {
+      var id = ev && ev.detail ? ev.detail.id : '';
+      if (!id) return;
+      Core.questEvent('lobby', 'emote');
+      Core.questEvent('emote', id);
+    });
+  } catch (eEm) {}
   Core.questReadyCount = function () {
     if (!G || !G.quests) return 0;
     var n = 0;
@@ -1119,6 +1248,7 @@ window.RA = window.RA || {};
     var qrc = $('questReadyCount'); if (qrc) qrc.textContent = String(Core.questReadyCount());
     var qdr = $('questDailyReset'); if (qdr) qdr.textContent = 'DAILY · ' + G.quests.date + ' · 00:00 RESET';
     renderStreak();
+    renderAchv(); // v17.0 — 12 achievement badges under the daily/milestone panels
   }
   Core.renderQuests = renderQuests;
 
@@ -1478,6 +1608,7 @@ window.RA = window.RA || {};
       try { Core.trackWeaponKill(weaponId); } catch (eTw) {}
       G.comboN++; G.comboT = 3.1;
       Core.questEvent('kill', 1);
+      if (G.comboN >= 2) Core.questEvent('combo', G.comboN);
       if (isHead) Core.questEvent('headshot', 1);
       var left = 0; for (var i = 0; i < G.ents.length; i++) if (G.ents[i].team === 1 && G.ents[i].alive) left++;
       var wipe = left === 0 && (G.match.teamSize >= 2 || G.match.raid);
@@ -1962,6 +2093,8 @@ window.RA = window.RA || {};
     Core.saveSet('streak', s.streak); Core.saveSet('best_streak', s.best_streak);
     Core.saveSet('rp', s.rp);
     if (keysEarned) { Core.addKeys(keysEarned); Core.questEvent('win', 1); }
+    Core.questEvent('play', 1);
+    Core.questEvent('streak', s.streak);
     G.state = 'matchend'; G.paused = false; m.over = true;
     if (RA.FPS && RA.FPS.stopDance) RA.FPS.stopDance(); // v4.3: dance ends with the match
     Core.resetSpectate();
@@ -2617,6 +2750,8 @@ window.RA = window.RA || {};
   Core.avatarCfg = avatarCfg;
   /* notify live listeners (3D Lobby presence + PvP room presence) after an avatar change */
   function avatarChanged() {
+    avPrev.cfg = null; // v17.0 — invalidate cached avatar config used by the 3D studio turntable
+    try { Core.questEvent('avatar', 1); } catch (eAv) {}
     try { if (RA.Hub && RA.Hub.refreshPresence) RA.Hub.refreshPresence(); } catch (e1) {}
     try { if (RA.PVP && RA.PVP.refreshPresence) RA.PVP.refreshPresence(); } catch (e2) {}
     drawShowcase();
@@ -2626,7 +2761,8 @@ window.RA = window.RA || {};
   /* ============================================================
      v9.0 — 3D AVATAR PREVIEW (armory · avatar tab): live WebGL turntable (auto-rotate + drag)
      ============================================================ */
-  var avPrev = { r: null, canvas: null, raf: 0, yaw: 0, auto: true, drag: false, lx: 0, lastDrag: 0, enabled: false, failed: false };
+  var avPrev = { r: null, canvas: null, raf: 0, yaw: 0, auto: true, drag: false, lx: 0, lastDrag: 0, enabled: false, failed: false, cfg: null };
+  var _avPrevScratch = [], _avPrevBuf = new Float32Array(0);
   function avPrevFlat(cv) {
     var c = avatarCfg();
     try { drawAvatarPreview(cv, c.head.id, c.outfit.id, c.face.id, 1, { av: c }); } catch (e) {}
@@ -2651,9 +2787,13 @@ window.RA = window.RA || {};
       rr.clear();
       rr.drawSky(Y, pitch, t);
       rr.drawWorld();
-      var arr = [];
-      RA.Avatar3D.pushFigure(arr, { x: 0, y: 0, z: 0, yaw: 0, walk: 0, moving: 0, air: false, time: t, av: Core.avatarCfg(), team: null, weapon: null });
-      rr.drawDynamic(new Float32Array(arr));
+      /* v17.0 — reuse the cached avatar config + one grow-only vertex buffer (was: new config + new Float32Array every frame) */
+      if (!avPrev.cfg) avPrev.cfg = Core.avatarCfg();
+      var arr = _avPrevScratch; arr.length = 0;
+      RA.Avatar3D.pushFigure(arr, { x: 0, y: 0, z: 0, yaw: 0, walk: 0, moving: 0, air: false, time: t, av: avPrev.cfg, team: null, weapon: null });
+      if (_avPrevBuf.length < arr.length) _avPrevBuf = new Float32Array(Math.ceil(arr.length * 1.2));
+      _avPrevBuf.set(arr);
+      rr.drawDynamic(_avPrevBuf.subarray(0, arr.length));
     } catch (e) { avPrev.enabled = false; avPrev.failed = true; avPrevFlat(cv); }
   }
   function stopAvatar3DPreview() {
@@ -2895,8 +3035,65 @@ window.RA = window.RA || {};
     }
   }
 
+  /* ============================================================
+     v17.0 — LAZY AVATAR THUMBNAILS (86 offscreen 2D renders → visible-only + cache)
+     The legacy slot cards (head/face/outfit/back/aura) each used to repaint a 232×208 canvas synchronously on
+     every studio open, equip and colour change. Now: each card is painted only when it scrolls into view
+     (IntersectionObserver) and each distinct (slot, item, colours, body) result is cached as an offscreen
+     canvas, so re-opening / re-equipping is a plain blit. Visual output is identical.
+     ============================================================ */
+  var _avThumbCache = Object.create(null), _avThumbObs = null;
+  var _avThumbStats = { built: 0, cached: 0, painted: 0, pending: 0, resets: 0 };
+  Core._avThumbStats = function () { return { built: _avThumbStats.built, cached: _avThumbStats.cached, painted: _avThumbStats.painted, pending: _avThumbStats.pending, cache: Object.keys(_avThumbCache).length }; };
+  function avThumbSig(kind, id) {
+    var s = G.save, sig = kind + ':' + id + ':';
+    for (var i = 0; i < AV_COLOR_KEYS.length; i++) sig += (s['avc_' + AV_COLOR_KEYS[i]] || '') + ',';
+    for (var j = 0; j < AV_BODY_KEYS.length; j++) sig += (s['avb_' + AV_BODY_KEYS[j]] != null ? s['avb_' + AV_BODY_KEYS[j]] : 0.5) + ',';
+    return sig;
+  }
+  function avThumbPaint(canvas, job) {
+    if (!canvas || !canvas.isConnected) return;
+    var sig = avThumbSig(job.kind, job.item.id);
+    var cached = _avThumbCache[sig];
+    var ctx = canvas.getContext('2d'); if (!ctx) return;
+    if (cached) {
+      try { ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(cached, 0, 0, canvas.width, canvas.height); } catch (e0) {}
+      _avThumbStats.cached++; _avThumbStats.painted++;
+      return;
+    }
+    var thAv = job.base; thAv[job.kind] = job.item;
+    try { drawAvatarPreview(canvas, thAv.head.id, thAv.outfit.id, thAv.face.id, 0, { av: thAv }); } catch (eT) {}
+    _avThumbStats.built++; _avThumbStats.painted++;
+    try {
+      var oc = document.createElement('canvas'); oc.width = canvas.width; oc.height = canvas.height;
+      var octx = oc.getContext('2d'); if (octx) { octx.drawImage(canvas, 0, 0); _avThumbCache[sig] = oc; }
+    } catch (e2) {}
+  }
+  function setupAvThumbs(jobs) {
+    if (_avThumbObs) { try { _avThumbObs.disconnect(); } catch (e) {} _avThumbObs = null; }
+    _avThumbStats.pending = jobs.length;
+    if (!jobs.length) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      jobs.forEach(function (j) { avThumbPaint(j.canvas, j); _avThumbStats.pending--; });
+      return;
+    }
+    var map = new Map();
+    _avThumbObs = new IntersectionObserver(function (ents) {
+      var n = 0;
+      ents.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        var j = map.get(en.target); if (!j) return;
+        map.delete(en.target); try { _avThumbObs.unobserve(en.target); } catch (e1) {}
+        avThumbPaint(en.target, j); n++;
+      });
+      if (n) _avThumbStats.pending = Math.max(0, _avThumbStats.pending - n);
+    }, { root: null, rootMargin: '140px 140px 140px 140px' });
+    jobs.forEach(function (j) { map.set(j.canvas, j); _avThumbObs.observe(j.canvas); });
+  }
+
   function renderAvatarShop() {
     var s = G.save;
+    var thumbJobs = [];
     paintWallets();
     var curAv = avatarCfg();
     startAvatar3DPreview();
@@ -2993,6 +3190,7 @@ window.RA = window.RA || {};
       }
 
       var list = RA.AVATAR[c.kind + 's'] || [], cur = s['av_' + c.kind];
+      var thBase = AV_LEGACY_THUMB[c.kind] ? avatarCfg() : null;
       var row = document.createElement('div'); row.className = 'av-row';
       list.forEach(function (it) {
         var owned = !!s['av_own_' + c.kind + '_' + it.id] || RA.AVATAR_FREE(it);
@@ -3017,9 +3215,8 @@ window.RA = window.RA || {};
         }
         card.innerHTML = thumb + '<b>' + it.name + '</b><em>' + it.sub + ' · ' + rar.en + '</em><button class="skin-btn ' + btnCls + '">' + btnTxt + '</button>';
         if (AV_LEGACY_THUMB[c.kind]) {
-          var thAv = avatarCfg();
-          thAv[c.kind] = it;
-          try { drawAvatarPreview(card.querySelector('canvas'), thAv.head.id, thAv.outfit.id, thAv.face.id, 0, { av: thAv }); } catch (eT) {}
+          // v17.0 — deferred: painted by IntersectionObserver only when the card is on screen (and cached after)
+          thumbJobs.push({ canvas: card.querySelector('canvas'), kind: c.kind, item: it, base: thBase });
         }
         card.querySelector('.skin-btn').addEventListener('click', function (ev) { ev.stopPropagation(); avPickItem(c.kind, it); });
         row.appendChild(card);
@@ -3028,6 +3225,7 @@ window.RA = window.RA || {};
       wrap.appendChild(sec);
       if (prevScroll[c.kind]) row.scrollLeft = prevScroll[c.kind];
     });
+    setupAvThumbs(thumbJobs);
     drawShowcase();
   }
 
@@ -3746,6 +3944,7 @@ window.RA = window.RA || {};
       lob.classList.add('hidden'); arm.classList.add('hidden'); qs.classList.add('hidden');
       if (onl) onl.classList.remove('hidden');
       if (RA.Online) { try { RA.Online.show(); } catch (e) {} }
+      try { renderAchvStrip(); } catch (eAs) {}
       if (onl) onl.scrollTop = 0;
     } else if (tab === 'armory') {
       lob.classList.add('hidden'); qs.classList.add('hidden'); arm.classList.remove('hidden');
@@ -4476,6 +4675,7 @@ window.RA = window.RA || {};
       spectate: null
     };
     G.quests = loadQuests();
+    G.achv = loadAchv();
     G.sel.mode = G.save.mode; G.sel.map = G.save.map; G.sel.diff = G.save.diff; G.sel.topSize = G.save.top_size; G.sel.teamSize = G.save.team_size;
     RA.Sfx.setEnabled(!!G.save.sound);
     bannerEl = $('banner'); calloutEl = $('callout'); hitmarkerEl = $('hitmarker'); killfeedEl = $('killfeed');

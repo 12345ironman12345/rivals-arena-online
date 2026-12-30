@@ -19,7 +19,9 @@ window.RA = window.RA || {};
   var FLAT = 15;
   var SKIN = '#f2c69d';
 
-  function col(hex, em) { return RA.Geo.colA(hex || '#ffffff', em || 0); }
+  /* v17.0 — memoise colour arrays (hundreds of lookups per figure per frame → was a new array every call) */
+  var _colCache = Object.create(null);
+  function col(hex, em) { var k = (hex || '#ffffff') + '|' + (em || 0), c = _colCache[k]; if (!c) { c = _colCache[k] = RA.Geo.colA(hex || '#ffffff', em || 0); } return c; }
   function mixHex(a, b, t) {
     function p6(h) { h = String(h || '#ffffff').replace('#', ''); if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0]; }
     var ca = p6(a), cb = p6(b);
@@ -90,6 +92,23 @@ window.RA = window.RA || {};
       else if (typeof bd === 'object') { for (i = 0; i < 3; i++) out.body[BODY_KEYS[i]] = n01(bd[BODY_KEYS[i]]); }
     }
     return out;
+  };
+  /* v17.0 — norm() cache: pushFigure runs every frame for the player, hub players and bots; rebuilding the
+     normalized profile + parsing HEX text each call was pure per-frame garbage. Wire objects memoised by value,
+     full catalog configs by object identity. */
+  var _normWire = Object.create(null), _normWireN = 0, _normObj = (typeof WeakMap !== 'undefined') ? new WeakMap() : null;
+  var _normRaw = A3.norm;
+  A3.norm = function (av) {
+    av = av || {};
+    var isObj = !!(av.head && typeof av.head === 'object' && av.outfit && typeof av.outfit === 'object' && av.h == null && av.o == null);
+    if (isObj && _normObj) { var o0 = _normObj.get(av); if (o0) return o0; var r0 = _normRaw(av); _normObj.set(av, r0); return r0; }
+    var cc = av.c, bb = av.bd;
+    var k = (av.h || '') + '|' + (av.f || '') + '|' + (av.o || '') + '|' + (av.b || '') + '|' + (av.a || '') + '|' + (av.hr || '') + '|' + (av.ey || '') + '|' + (av.mo || '') + '|' + (av.pt || '') + '|' + (av.sh || '') + '|' + (av.sk || '') + '|' + (typeof cc === 'string' ? cc : (cc ? JSON.stringify(cc) : '')) + '|' + (typeof bb === 'string' ? bb : (bb ? JSON.stringify(bb) : ''));
+    var hit = _normWire[k]; if (hit) return hit;
+    var r = _normRaw(av);
+    if (_normWireN > 400) { _normWire = Object.create(null); _normWireN = 0; }
+    _normWire[k] = r; _normWireN++;
+    return r;
   };
   /* compact payload for presence/broadcast (ties to the local save) */
   A3.myCompact = function () {

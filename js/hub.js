@@ -119,8 +119,10 @@ window.RA = window.RA || {};
      v12.0 CURVED-MESH EMITTERS (13-float vertex layout: pos3 n3 uv2 rgba4 tile)
      ============================================================ */
   var geo = RA.Geo || {};
-  function cA(hex, em) { return geo.colA(hex || '#ffffff', em || 0); }
-  function cGl(hex, alpha) { var c = geo.hexRGB(hex || '#ffffff'); return [c[0], c[1], c[2], alpha]; }
+  /* v17.0 — memoise colour lookups: these run hundreds of times per frame (fountain, motes, bunting, banners). */
+  var _cACache = Object.create(null), _cGlCache = Object.create(null);
+  function cA(hex, em) { var k = (hex || '#ffffff') + '|' + (em || 0), c = _cACache[k]; if (!c) { c = _cACache[k] = geo.colA(hex || '#ffffff', em || 0); } return c; }
+  function cGl(hex, alpha) { var k = (hex || '#ffffff') + '|' + alpha, c = _cGlCache[k]; if (!c) { var b = geo.hexRGB(hex || '#ffffff'); c = _cGlCache[k] = [b[0], b[1], b[2], alpha]; } return c; }
   function mv(A, x, y, z, nx, ny, nz, u, v, c, tile) { A.push(x, y, z, nx, ny, nz, u, v, c[0], c[1], c[2], c[3], tile); }
   function wuv(x, z, k) { return [x * k + 0.37, z * k + 0.37]; }
   function mQuad(A, p0, p1, p2, p3, c, tile, uvs) {
@@ -1875,6 +1877,7 @@ window.RA = window.RA || {};
     }
     if (pkNow !== HUB.pkStep) {
       HUB.pkStep = pkNow;
+      if (pkNow > 0) { try { if (RA.Core && RA.Core.questEvent) RA.Core.questEvent('lobby', 'parkour'); } catch (ePk1) {} }
       var pkp = $('hubParkourProg');
       if (pkp) { if (pkNow > 0) { pkp.textContent = '🏃 파쿠르 ' + pkNow + ' / ' + PARKOUR.length; pkp.classList.remove('hidden'); } else pkp.classList.add('hidden'); }
     }
@@ -1929,6 +1932,7 @@ window.RA = window.RA || {};
   }
   function tryOpenChest() {
     HUB.pkFxT = 1.3;
+    try { if (RA.Core && RA.Core.questEvent) RA.Core.questEvent('parkour', 1); } catch (ePk0) {}
     var today = pkToday(), last = '';
     try { last = localStorage.getItem(PK_KEY) || ''; } catch (e) {}
     if (last === today) { pkToast('🏃 파쿠르 정복! 오늘의 보물 열쇠는 이미 받았어요 · 내일 다시!'); return false; }
@@ -2134,6 +2138,30 @@ window.RA = window.RA || {};
     }
   }
 
+  /* v17.0 — slab raycast target → camera against hub collision boxes (ignores thin floor pads & boxes enclosing the head) */
+  function camClear(tx, ty, tz, ex, ey, ez) {
+    var bs = HUB.map ? HUB.map.boxes : null;
+    if (!bs) return 1;
+    var dx = ex - tx, dy = ey - ty, dz = ez - tz, best = 1, pad = 0.24;
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i];
+      if (b.h <= 0.25) continue;
+      var x0 = b.x - b.w * 0.5 - pad, x1 = b.x + b.w * 0.5 + pad;
+      var y0 = b.y - pad, y1 = b.y + b.h + pad;
+      var z0 = b.z - b.d * 0.5 - pad, z1 = b.z + b.d * 0.5 + pad;
+      if (tx > x0 && tx < x1 && ty > y0 && ty < y1 && tz > z0 && tz < z1) continue; // target inside → skip this box
+      var tmin = 0, tmax = 1, t1, t2, tt;
+      if (Math.abs(dx) < 1e-8) { if (tx < x0 || tx > x1) continue; }
+      else { t1 = (x0 - tx) / dx; t2 = (x1 - tx) / dx; if (t1 > t2) { tt = t1; t1 = t2; t2 = tt; } if (t1 > tmin) tmin = t1; if (t2 < tmax) tmax = t2; if (tmin > tmax) continue; }
+      if (Math.abs(dy) < 1e-8) { if (ty < y0 || ty > y1) continue; }
+      else { t1 = (y0 - ty) / dy; t2 = (y1 - ty) / dy; if (t1 > t2) { tt = t1; t1 = t2; t2 = tt; } if (t1 > tmin) tmin = t1; if (t2 < tmax) tmax = t2; if (tmin > tmax) continue; }
+      if (Math.abs(dz) < 1e-8) { if (tz < z0 || tz > z1) continue; }
+      else { t1 = (z0 - tz) / dz; t2 = (z1 - tz) / dz; if (t1 > t2) { tt = t1; t1 = t2; t2 = tt; } if (t1 > tmin) tmin = t1; if (t2 < tmax) tmax = t2; if (tmin > tmax) continue; }
+      if (tmin > 0.03 && tmin < best) best = tmin;
+    }
+    return best > 0.12 ? best : 0.12;
+  }
+
   function renderHub() {
     var t = HUB.time;
     if (!r.resize()) return;
@@ -2147,6 +2175,12 @@ window.RA = window.RA || {};
     var minY = (RA.Core && RA.Core.supportAt ? RA.Core.supportAt(HUB.map, ex, ez, ty + 2.5) : 0) + 0.42;
     if (ey < minY) ey = minY;
     if (ey > CEIL_APEX - 1.5) ey = CEIL_APEX - 1.5;
+    // v17.0 — camera obstacle avoidance: ray from the head toward the camera against every hub collision box
+    // (fixes the camera sinking into the south trophy showcase, booths, planters and balcony decks).
+    var camT = camClear(tx, ty, tz, ex, ey, ez);
+    if (camT < 1) { ex = tx + (ex - tx) * camT; ey = ty + (ey - ty) * camT; ez = tz + (ez - tz) * camT; HUB._camHit = camT; }
+    else HUB._camHit = 1;
+    HUB._cam = [ex, ey, ez];
     var fov = 74;
     try { r.beginFrame(ex, ey, ez, HUB.yaw, HUB.pitch, fov, t); } catch (e0) { return; }
 
@@ -2175,8 +2209,11 @@ window.RA = window.RA || {};
     } catch (e) {}
   }
 
+  var _dynScratch = [];
+  var _dynBuf = new Float32Array(0);
   function buildHubDyn(time) {
-    var arr = [];
+    var arr = _dynScratch;
+    arr.length = 0;
     var A3 = RA.Avatar3D;
     // own avatar (third person)
     var emOwn = (RA.Emotes && RA.Emotes.current) ? RA.Emotes.current() : '';
@@ -2209,7 +2246,10 @@ window.RA = window.RA || {};
     pushCeilLife(arr, time);
     pushFountain(arr, time);
     pushParkourFx(arr, time);
-    return new Float32Array(arr);
+    // v17.0 — reuse a grow-only typed buffer instead of allocating a fresh ~1 MB Float32Array every frame
+    if (_dynBuf.length < arr.length) _dynBuf = new Float32Array(Math.ceil(arr.length * 1.2));
+    _dynBuf.set(arr);
+    return _dynBuf.subarray(0, arr.length);
   }
 
   Hub.teleport = function (x, z, yaw, y) {
@@ -2235,7 +2275,8 @@ window.RA = window.RA || {};
       emote: (RA.Emotes && RA.Emotes.current) ? RA.Emotes.current() : '',
       pkStep: HUB.pkStep || 0, pkFx: HUB.pkFxT || 0,
       walk: +(HUB.walk || 0).toFixed(2), animMove: +(HUB.animMove || 0).toFixed(3), vy: +(HUB.vel.y || 0).toFixed(2),
-      portalCd: Math.max(0, HUB.portalCdUntil - Date.now())
+      portalCd: Math.max(0, HUB.portalCdUntil - Date.now()),
+      camHit: +(HUB._camHit == null ? 1 : HUB._camHit).toFixed(3), cam: HUB._cam || null
     };
   };
   Hub._players = function () {

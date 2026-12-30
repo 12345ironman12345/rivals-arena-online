@@ -1,4 +1,4 @@
-/* RIVALS ARENA v14.0 — static game data: 28 battle maps (+ 훈련장) incl. 해적선 · 우주 정거장 · 캔디 월드 · 고대 신전, 57 weapons (48 + 9 OP), skins, 9 modes, 7 rank tiers, difficulties, expanded avatar cosmetics */
+/* RIVALS ARENA v17.0 — static game data: 28 battle maps (+ 훈련장) incl. 해적선 · 우주 정거장 · 캔디 월드 · 고대 신전, 57 weapons (48 + 9 OP), skins, 9 modes, 7 rank tiers, difficulties, expanded avatar cosmetics */
 window.RA = window.RA || {};
 (function (RA) {
   'use strict';
@@ -1818,8 +1818,8 @@ window.RA = window.RA || {};
         { x: -16.5, z: 0, w: 9.8, d: 3.8 }, { x: 16.5, z: 0, w: 9.8, d: 3.8 },
         { x: 0, z: -16.0, w: 3.8, d: 9.0 }, { x: 0, z: 16.0, w: 3.8, d: 9.0 }
       ],
-      sky: { top: '#3fa9ff', horizon: '#f2fbff', stars: 0, clouds: 1.0, sun: [0.68, 0.85], sunCol: '#fffbe8', sunPow: 1.9 },
-      fog: { color: '#eef9ff', density: 0.0010 }, light: [0.5, 0.95, 0.25],
+      sky: { top: '#2e96ff', horizon: '#f6fdff', stars: 0, clouds: 1.0, sun: [0.68, 0.85], sunCol: '#fffbe8', sunPow: 2.05 },
+      fog: { color: '#f2fbff', density: 0.0009 }, light: [0.52, 0.96, 0.24],
       mini: { floor: '#f2f8ff', wall: '#ffd34d', pad: '#ffd34d', accent: '#7df6ff' }
     };
   }
@@ -1937,8 +1937,8 @@ window.RA = window.RA || {};
       id: 'sakura', name: '벚꽃 정원', sub: 'SAKURA GARDEN', tag: '도리이 · 연못 아치교 · 벚꽃 나무', biome: '벚꽃 정원',
       desc: '80m 봄날의 벚꽃 정원. 진홍빛 도리이 문과 잉어 연못 위 아치교, 분홍 벚꽃 수관과 따뜻한 석등이 가득하다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
-      sky: { top: '#7cc4ff', horizon: '#ffe6ef', stars: 0, clouds: 0.65, sun: [0.52, 0.84], sunCol: '#fff7ea', sunPow: 1.75 },
-      fog: { color: '#ffeef3', density: 0.0016 }, light: [0.46, 0.9, 0.3],
+      sky: { top: '#5cb4ff', horizon: '#ffe3ee', stars: 0, clouds: 0.65, sun: [0.52, 0.84], sunCol: '#fff7ea', sunPow: 1.95 },
+      fog: { color: '#ffeaf1', density: 0.0014 }, light: [0.48, 0.94, 0.26],
       mini: { floor: '#dce7d2', wall: '#d9382f', pad: '#ff8fb5', accent: '#ff9ec4' }
     };
   }
@@ -2058,8 +2058,8 @@ window.RA = window.RA || {};
       id: 'neoncity', name: '네온 시티', sub: 'NEON CITY', tag: '네온 빌딩 · 스카이브리지 · 점프패드', biome: '네온 시티',
       desc: '80m 사이버펑크 황혼의 옥상 도시. 시안·마젠타 빌보드와 12개 타워, 하늘을 잇는 스카이브리지와 점프패드가 번쩍인다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
-      sky: { top: '#150b3c', horizon: '#ff5fa8', stars: 0.7, clouds: 0.2, sun: [0.5, 0.74], sunCol: '#ffd1ee', sunPow: 1.5 },
-      fog: { color: '#2a1046', density: 0.0014 }, light: [0.44, 0.9, 0.3],
+      sky: { top: '#1a0e55', horizon: '#ff6fb6', stars: 0.8, clouds: 0.2, sun: [0.5, 0.74], sunCol: '#ffd1ee', sunPow: 1.62 },
+      fog: { color: '#2c124c', density: 0.0013 }, light: [0.46, 0.92, 0.32],
       mini: { floor: '#2a3358', wall: '#39e6ff', pad: '#ff3bd4', accent: '#ffe066' }
     };
   }
@@ -2185,8 +2185,8 @@ window.RA = window.RA || {};
       id: 'pirateship', name: '해적선', sub: 'PIRATE SHIP', tag: '돛대 · 나무 통 · 황금 나침반', biome: '해적선',
       desc: '바다 위 대형 범선의 갑판. 흰 돛을 단 세 돛대와 선장실 아치, 나무 통, 황금 나침반과 푸른 수평선이 펼쳐진다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
-      sky: { top: '#3aa2ef', horizon: '#d8f1ff', stars: 0, clouds: 0.72, sun: [0.68, 0.8], sunCol: '#fff3d0', sunPow: 1.75 },
-      fog: { color: '#d4ecff', density: 0.0014 }, light: [0.46, 0.9, 0.3],
+      sky: { top: '#2e9af0', horizon: '#dff5ff', stars: 0, clouds: 0.72, sun: [0.68, 0.8], sunCol: '#fff3d0', sunPow: 1.92 },
+      fog: { color: '#d8f0ff', density: 0.0013 }, light: [0.5, 0.94, 0.26],
       mini: { floor: '#c9975d', wall: '#7a4f30', pad: '#ffd34d', accent: '#ffd34d' }
     };
   }
@@ -2295,8 +2295,8 @@ window.RA = window.RA || {};
       id: 'candy', name: '캔디 월드', sub: 'CANDY WORLD', tag: '롤리팝 가로수 · 도넛 아치 · 컵케이크 포탑', biome: '캔디 월드',
       desc: '파스텔 핑크와 민트빛 광장. 거대한 둥근 막대사탕 가로수와 도넛 아치, 컵케이크 포탑, 달콤한 구름 하늘이 반긴다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
-      sky: { top: '#7fd6ff', horizon: '#fff0f8', stars: 0, clouds: 1.0, sun: [0.5, 0.86], sunCol: '#fff2c8', sunPow: 1.7 },
-      fog: { color: '#ffeef7', density: 0.0015 }, light: [0.48, 0.9, 0.28],
+      sky: { top: '#6ed0ff', horizon: '#fff2fa', stars: 0, clouds: 1.0, sun: [0.5, 0.86], sunCol: '#fff2c8', sunPow: 1.86 },
+      fog: { color: '#fff0f9', density: 0.0014 }, light: [0.5, 0.94, 0.26],
       mini: { floor: '#ffd9ea', wall: '#bff2e0', pad: '#ff5c8a', accent: '#ffe066' }
     };
   }
@@ -2352,8 +2352,8 @@ window.RA = window.RA || {};
       id: 'ancient', name: '고대 신전', sub: 'ANCIENT TEMPLE', tag: '이끼 기둥 · 무너진 아치 · 금빛 제단', biome: '고대 신전',
       desc: '이끼 낀 원통 신전 기둥과 무너진 아치문이 둘러싼 금빛 제단. 둥근 열대수와 폭포, 안개 낀 산맥이 신비롭게 펼쳐진다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
-      sky: { top: '#4aa8d8', horizon: '#d8f0e2', stars: 0, clouds: 0.5, sun: [0.42, 0.82], sunCol: '#fff2c4', sunPow: 1.8 },
-      fog: { color: '#d2e8d8', density: 0.0022 }, light: [0.46, 0.88, 0.28],
+      sky: { top: '#3fa3d6', horizon: '#dcf5e6', stars: 0, clouds: 0.5, sun: [0.42, 0.82], sunCol: '#fff2c4', sunPow: 1.95 },
+      fog: { color: '#d8f0e0', density: 0.0020 }, light: [0.48, 0.92, 0.26],
       mini: { floor: '#8f9b78', wall: '#6f7f5e', pad: '#ffe066', accent: '#ffe066' }
     };
   }
@@ -2436,7 +2436,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '16.0';
+  RA.VERSION = '17.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2622,7 +2622,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '16.0';
+  RA.VERSION = '17.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {

@@ -322,8 +322,18 @@ window.RA = window.RA || {};
     }
     render(); syncChrome();
   };
+  /* v16.0 — admin chat mute (set by RA.Mod over realtime + persisted server-side muted_until) */
+  Chat.muteState = function () {
+    try { if (RA.Mod && RA.Mod.muteState) return RA.Mod.muteState(); } catch (e) {}
+    return { muted: false, left: 0, until: 0, reason: '' };
+  };
   function send(text, forceScope) {
     var now = Date.now();
+    var mst = Chat.muteState();
+    if (mst && mst.muted) {
+      if (RA.Core && RA.Core.toast) RA.Core.toast('🔇 채팅 뮤트 중 · ' + ((RA.Mod && RA.Mod.leftText) ? RA.Mod.leftText(mst.left) : '') + (mst.reason ? ' · ' + mst.reason : ''));
+      return false;
+    }
     if (now - S.lastSend < COOLDOWN_MS) {
       if (RA.Core && RA.Core.toast) RA.Core.toast('너무 빨리 보내고 있어요 · 잠시 후 다시');
       return false;
@@ -360,19 +370,26 @@ window.RA = window.RA || {};
     }
     var nm = document.createElement('b'); nm.className = 'cd-name'; nm.textContent = m.name; top.appendChild(nm);
     var tm = document.createElement('span'); tm.className = 'cd-time'; tm.textContent = tsText(m.at); top.appendChild(tm);
+    function delThis() {
+      var ch = scope === 'room' ? S.roomCh : S.globalCh;
+      try { if (ch) ch.send('chat_del', { t: 'chat_del', id: m.id, role: myRole() }); } catch (e) {}
+      var arr = S[scope];
+      for (var i = 0; i < arr.length; i++) if (arr[i].id === m.id) { arr.splice(i, 1); break; }
+      if (RA.Core && RA.Core.toast) RA.Core.toast('🗑️ 메시지 삭제됨');
+      render();
+    }
+    if (Chat.canModerate()) {
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'cd-del'; del.title = '메시지 삭제'; del.setAttribute('aria-label', '메시지 삭제'); del.textContent = '🗑️';
+      del.addEventListener('click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); delThis(); });
+      top.appendChild(del);
+    }
     row.appendChild(top);
     var tx = document.createElement('div'); tx.className = 'cd-text'; tx.textContent = m.text; row.appendChild(tx);
     if (Chat.canModerate()) {
       row.classList.add('can-del');
       row.title = '탭하여 이 메시지 삭제';
-      row.addEventListener('click', function () {
-        var ch = scope === 'room' ? S.roomCh : S.globalCh;
-        try { if (ch) ch.send('chat_del', { t: 'chat_del', id: m.id, role: myRole() }); } catch (e) {}
-        var arr = S[scope];
-        for (var i = 0; i < arr.length; i++) if (arr[i].id === m.id) { arr.splice(i, 1); break; }
-        if (RA.Core && RA.Core.toast) RA.Core.toast('🗑️ 메시지 삭제됨');
-        render();
-      });
+      row.addEventListener('click', function () { delThis(); });
     }
     return row;
   }
@@ -410,7 +427,17 @@ window.RA = window.RA || {};
     var gt = document.querySelector('.cd-tab[data-chat-tab="global"]');
     if (gt) gt.classList.toggle('active', !(S.tab === 'room' && S.roomCode));
     var note = $('chatNote');
-    if (note) note.textContent = S.roomCode ? ('방 코드 ' + S.roomCode + ' · 방 채팅은 같은 방 친구에게만 보입니다 · 욕설은 xxxxx 처리') : '최대 120자 · 욕설은 자동으로 xxxxx 처리됩니다';
+    if (note) {
+      var baseNote = S.roomCode ? ('방 코드 ' + S.roomCode + ' · 방 채팅은 같은 방 친구에게만 보입니다 · 욕설은 xxxxx 처리') : '최대 120자 · 욕설은 자동으로 xxxxx 처리됩니다';
+      var ms = Chat.muteState();
+      if (ms && ms.muted) {
+        note.textContent = '🔇 채팅 뮤트 중 · ' + ((RA.Mod && RA.Mod.leftText) ? RA.Mod.leftText(ms.left) : '') + (ms.reason ? ' (' + ms.reason + ')' : '') + ' · ' + baseNote;
+        note.classList.add('muted');
+      } else {
+        note.textContent = baseNote;
+        note.classList.remove('muted');
+      }
+    }
     var fab = $('chatFab');
     if (fab) fab.classList.toggle('has-unread', S.unreadG > 0);
     var hb = $('chatHudBtn');
@@ -481,7 +508,8 @@ window.RA = window.RA || {};
       room: r.map(function (m) { return { id: m.id, name: m.name, text: m.text, role: m.role, at: m.at }; }),
       globalTopic: S.globalCh ? S.globalCh.topicName : null,
       roomTopic: S.roomCh ? S.roomCh.topicName : null,
-      globalJoined: !!(S.globalCh && S.globalCh.joined), roomJoined: !!(S.roomCh && S.roomCh.joined)
+      globalJoined: !!(S.globalCh && S.globalCh.joined), roomJoined: !!(S.roomCh && S.roomCh.joined),
+      muted: Chat.muteState()
     };
   };
 

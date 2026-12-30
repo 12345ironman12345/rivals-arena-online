@@ -32,7 +32,9 @@ window.RA = window.RA || {};
     view: 'player', adminTab: 'stats',
     msg: '', msgCls: '', busy: false,
     players: null, stats: null, settingsDraft: null,
-    playerQuery: '', editId: null, confirm: null, searchTimer: 0
+    playerQuery: '', editId: null, confirm: null, searchTimer: 0,
+    audit: null, auditFilter: 'all', auditQuery: '', auditErr: false,
+    dash: { q: '', filter: 'all', sort: 'rp', sel: null, draft: null, confirm: null }
   };
 
   /* Combat cheat state (OWNER console only; every flag defaults OFF on each page load). */
@@ -288,6 +290,7 @@ window.RA = window.RA || {};
       if (d && d.ok && d.me) {
         Supa.me = d.me;
         try { followUp = applySyncResult(d.me, s); } catch (eA) { followUp = false; }
+        try { if (RA.Mod && RA.Mod.applyServerState) RA.Mod.applyServerState(d.me); } catch (eM) {}
       } else if (d && d.error === 'BANNED') {
         if (!opts.silent && Date.now() - bannedToastAt > 15000) { bannedToastAt = Date.now(); toast('이 플레이어는 차단되어 랭킹 동기화가 중지되었습니다'); }
       } else if (d && d.error === 'TOKEN_MISMATCH') {
@@ -394,7 +397,11 @@ window.RA = window.RA || {};
   };
   Supa.adminResetPlayer = function (id) { return rpc('admin_reset_player', { p_auth: authArg(), p_id: id }); };
   Supa.adminDeletePlayer = function (id) { return rpc('admin_delete_player', { p_auth: authArg(), p_id: id }); };
-  Supa.adminBan = function (id, banned) { return rpc('admin_ban_player', { p_auth: authArg(), p_id: id, p_banned: !!banned }); };
+  Supa.adminBan = function (id, banned, reason, days) {
+    return rpc('admin_ban_player', { p_auth: authArg(), p_id: id, p_banned: !!banned,
+      p_reason: (reason && String(reason).trim()) ? String(reason).trim() : null,
+      p_days: (days && (days | 0) > 0) ? (days | 0) : null });
+  };
   Supa.adminSetSubadmin = function (id, sub) { return rpc('admin_set_subadmin', { p_auth: authArg(), p_id: id, p_sub: !!sub }); };
   Supa.adminSetSettings = function (o) {
     var owner = Supa.isOwner();
@@ -408,12 +415,185 @@ window.RA = window.RA || {};
     });
   };
 
+  /* ============================================================ v16.0 EXTRA ADMIN RPCs */
+  Supa.adminWarn = function (id, msg) { return rpc('admin_warn_player', { p_auth: authArg(), p_id: id, p_message: msg || '' }); };
+  Supa.adminMute = function (id, minutes, reason) {
+    return rpc('admin_mute_player', { p_auth: authArg(), p_id: id, p_minutes: minutes | 0, p_reason: (reason && String(reason).trim()) ? String(reason).trim() : null });
+  };
+  Supa.adminKick = function (id, reason) {
+    return rpc('admin_kick_player', { p_auth: authArg(), p_id: id, p_reason: (reason && String(reason).trim()) ? String(reason).trim() : null });
+  };
+  Supa.adminLog = function (id, action, detail) {
+    return rpc('admin_log_action', { p_auth: authArg(), p_target: id || null, p_action: action, p_detail: detail || '' });
+  };
+  Supa.adminAuditList = function (action, search) {
+    return rpc('admin_audit_list', { p_auth: authArg(), p_limit: 200, p_action: action || null, p_search: (search && String(search).trim()) ? String(search).trim() : null });
+  };
+  Supa.isBanned = function () { return !!(Supa.me && Supa.me.is_banned) || !!(RA.Mod && RA.Mod.banned); };
+
+  /* ============================================================ v16.0 MOD BUS (presence + ops)
+     Supabase Realtime channel `mod:online` (via RA.PVP.Channel — same socket as hub/PvP).
+     · presence : every open client announces { pid, name, where } → the admin dashboard shows
+                  who is online right now (3D 로비 / 대전방 / 메뉴) and the "현재 온라인" KPI.
+     · broadcast: `mod_evt` → warn · mute · unmute · kick · ban · announce · sync.
+     Every client listens; personal ops only act when `to === my player id`. */
+  var Mod = RA.Mod = {};
+  Mod.ready = false; Mod.ch = null; Mod.online = {}; Mod.listeners = [];
+  Mod.mutedUntil = 0; Mod.muteReason = ''; Mod.banned = false; Mod.lastKick = 0; Mod.key = ''; Mod.toastT = 0; Mod.timer = 0;
+
+  function modKey() { if (!Mod.key) Mod.key = 'mod-' + Math.random().toString(36).slice(2, 9); return Mod.key; }
+  function myWhere() {
+    try { if (RA.PVP && RA.PVP.roomCode && RA.PVP.roomCode()) return 'room'; } catch (e0) {}
+    try { if (RA.G && RA.G.screen === 'game') return 'match'; } catch (e1) {}
+    try { if (RA.Hub && RA.Hub._state && RA.Hub._state().active) return 'lobby'; } catch (e2) {}
+    return 'menu';
+  }
+  Mod.push = function () {
+    if (!Mod.ch) return;
+    try { Mod.ch.syncPresence({ kind: 'mod', pid: IDN.id, name: IDN.nickname || '플레이어', where: myWhere(), v: '16' }); } catch (e) {}
+  };
+  function rebuildOnlineNow() {
+    var map = {};
+    if (Mod.ch) {
+      var list = [];
+      try { list = Mod.ch.list() || []; } catch (e0) { list = []; }
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i]; if (!m || m.kind !== 'mod' || !m.pid) continue;
+        var prev = map[m.pid];
+        if (!prev || (m._seq || 0) >= (prev._seq || 0)) map[m.pid] = { pid: m.pid, name: m.name || '', where: m.where || 'menu', _seq: m._seq || 0 };
+      }
+    }
+    Mod.online = map;
+    for (var j = 0; j < Mod.listeners.length; j++) { try { Mod.listeners[j](); } catch (e) {} }
+  }
+  Mod.onChange = function (fn) { if (typeof fn === 'function' && Mod.listeners.indexOf(fn) < 0) Mod.listeners.push(fn); };
+  Mod.isOnline = function (pid) { return !!(pid && Mod.online[pid]); };
+  Mod.onlineCount = function () { return Object.keys(Mod.online).length; };
+  Mod.whereOf = function (pid) { var o = pid && Mod.online[pid]; return o ? o.where : ''; };
+  Mod.onlineList = function () { var o = Mod.online, out = []; for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) out.push(o[k]); return out; };
+
+  Mod.toast = function (text, cls, ms) {
+    var el = $('modToast');
+    if (!el) { el = document.createElement('div'); el.id = 'modToast'; el.setAttribute('role', 'alert'); (document.getElementById('app') || document.body).appendChild(el); }
+    el.textContent = text;
+    el.className = 'show ' + (cls || 'info');
+    clearTimeout(Mod.toastT);
+    Mod.toastT = setTimeout(function () { el.className = cls || 'info'; }, ms || 3800);
+  };
+  Mod.setMute = function (untilMs, reason) {
+    Mod.mutedUntil = Math.max(0, Number(untilMs) || 0);
+    Mod.muteReason = String(reason || '');
+    if (Mod.mutedUntil > Date.now()) { try { storeSet('ra_mod_mute_v1', JSON.stringify({ until: Mod.mutedUntil, reason: Mod.muteReason })); } catch (e) {} }
+    else Mod.clearMute();
+  };
+  Mod.clearMute = function () { Mod.mutedUntil = 0; Mod.muteReason = ''; try { storeRemove('ra_mod_mute_v1'); } catch (e) {} };
+  Mod.muteState = function () {
+    var left = Mod.mutedUntil - Date.now();
+    if (!(left > 0)) { if (Mod.mutedUntil) Mod.clearMute(); return { muted: false, left: 0, until: 0, reason: '' }; }
+    return { muted: true, left: left, until: Mod.mutedUntil, reason: Mod.muteReason };
+  };
+  Mod.isMuted = function () { return Mod.muteState().muted; };
+  Mod.leftText = function (ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    if (s >= 3600) { var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h + '시간' + (m ? ' ' + m + '분' : ''); }
+    if (s >= 60) { var mm = Math.floor(s / 60), ss = s % 60; return mm + '분' + (ss ? ' ' + ss + '초' : ''); }
+    return s + '초';
+  };
+  Mod.applyServerState = function (me) {
+    if (!me) return;
+    var mu = me.muted_until ? Date.parse(me.muted_until) : 0;
+    if (mu > Date.now() && mu > Mod.mutedUntil) Mod.setMute(mu, '');
+    var ks = parseInt(me.kick_seq, 10) || 0;
+    if (ks > (Mod.lastKick || 0)) {
+      try { storeSet('ra_mod_kick_v1', String(ks)); } catch (e) {}
+      Mod.lastKick = ks;
+      var w = myWhere();
+      if (w === 'room' || w === 'match') Mod.kickNow('');
+    }
+    Mod.banned = !!me.is_banned;
+  };
+  Mod.kickNow = function (reason) {
+    Mod.toast('👢 관리자에 의해 강제 퇴장되었습니다' + (reason ? '\n사유: ' + reason : ''), 'danger', 5200);
+    try { if (RA.Sfx && RA.Sfx.play) RA.Sfx.play('deny'); } catch (e0) {}
+    try { if (RA.PVP && RA.PVP.roomCode && RA.PVP.roomCode()) { RA.PVP.forfeitMatch(); return; } } catch (e1) {}
+    try { if (RA.G && RA.G.screen === 'game' && RA.Core && RA.Core.toLobby) RA.Core.toLobby('play'); } catch (e2) {}
+  };
+  Mod.bannedNow = function (reason, until) {
+    Mod.banned = true;
+    if (Supa.me) Supa.me.is_banned = true;
+    var when = until ? fmtWhen(until) : '영구';
+    Mod.toast('🚫 관리자에 의해 차단되었습니다\n' + (reason ? '사유: ' + reason + ' · ' : '') + '해제: ' + when, 'danger', 6500);
+    try { if (RA.Sfx && RA.Sfx.play) RA.Sfx.play('deny'); } catch (e0) {}
+    try { if (RA.PVP && RA.PVP.roomCode && RA.PVP.roomCode()) { RA.PVP.forfeitMatch(); return; } } catch (e1) {}
+    try { if (RA.G && RA.G.screen === 'game' && RA.Core && RA.Core.toLobby) RA.Core.toLobby('play'); } catch (e2) {}
+  };
+  function modEvt(e) {
+    if (!e || typeof e !== 'object' || !e.op) return;
+    var mine = !!e.to && e.to === IDN.id;
+    if (e.op === 'announce') {
+      try {
+        if (RA.Core && RA.Core.applyConfig) {
+          RA.Core.applyConfig({ ok: true, announcement: { enabled: true, text: String(e.text || ''), style: e.style || 'info', popup: false, updated_at: Math.floor((e.at || Date.now()) / 1000) }, price_multiplier: (RA.Core.priceMultiplier ? RA.Core.priceMultiplier() : 1) });
+        }
+      } catch (e0) {}
+      Mod.toast('📢 ' + (e.text || ''), 'info', 4200);
+      return;
+    }
+    if (!mine) return;
+    if (e.op === 'warn') {
+      Mod.toast('⚠️ 관리자 경고\n' + (e.msg || ''), 'warn', 6500);
+      try { if (RA.Sfx && RA.Sfx.play) RA.Sfx.play('deny'); } catch (e1) {}
+    } else if (e.op === 'mute') {
+      var u = Date.parse(e.until) || (Date.now() + (Number(e.minutes) || 10) * 60000);
+      Mod.setMute(u, e.reason || '');
+      Mod.toast('🔇 채팅 뮤트 (' + Mod.leftText(u - Date.now()) + ')' + (e.reason ? '\n사유: ' + e.reason : ''), 'warn', 4800);
+      try { if (RA.Chat && RA.Chat.render) RA.Chat.render(); } catch (e2) {}
+    } else if (e.op === 'unmute') {
+      Mod.clearMute();
+      Mod.toast('🔊 채팅 뮤트가 해제되었습니다', 'ok', 3200);
+      try { if (RA.Chat && RA.Chat.render) RA.Chat.render(); } catch (e3) {}
+    } else if (e.op === 'kick') {
+      Mod.kickNow(e.reason || '');
+    } else if (e.op === 'ban') {
+      Mod.bannedNow(e.reason || '', e.until || null);
+    } else if (e.op === 'sync') {
+      try { Supa.loadConfig(); } catch (e4) {}
+      try { Supa.syncFromSave(RA.G && RA.G.save, { silent: true }); } catch (e5) {}
+    }
+  }
+  Mod.emit = function (evt) {
+    if (!evt || typeof evt !== 'object' || !Mod.ch) return false;
+    try { if (!evt.at) evt.at = Date.now(); Mod.ch.broadcast('mod_evt', evt); return true; } catch (e) { return false; }
+  };
+  Mod.init = function () {
+    if (Mod.ready || !RA.PVP || !RA.PVP.Channel) return;
+    Mod.ready = true;
+    try {
+      var o = JSON.parse(storeGet('ra_mod_mute_v1') || 'null');
+      if (o && typeof o.until === 'number' && o.until > Date.now()) { Mod.mutedUntil = o.until; Mod.muteReason = String(o.reason || ''); }
+    } catch (e0) {}
+    try { Mod.lastKick = parseInt(storeGet('ra_mod_kick_v1'), 10) || 0; } catch (e0b) {}
+    try {
+      var ch = Mod.ch = new RA.PVP.Channel('mod:online', { presenceKey: modKey() });
+      ch.on('joined', function () { Mod.push(); rebuildOnlineNow(); });
+      ch.on('presence', rebuildOnlineNow);
+      ch.on('b:mod_evt', modEvt);
+      ch.on('closed', function () { Mod.online = {}; rebuildOnlineNow(); });
+      ch.subscribe();
+    } catch (e1) { Mod.ready = false; Mod.ch = null; return; }
+    Mod.timer = setInterval(function () { try { Mod.push(); } catch (e2) {} }, 3000);
+    window.addEventListener('ra:modpush', function () { try { Mod.push(); } catch (e3) {} });
+  };
+  if (document.readyState === 'complete') setTimeout(Mod.init, 0);
+  else window.addEventListener('load', function () { setTimeout(Mod.init, 0); });
+
   /* --------------------------------------------------------------- modal */
   Supa.closeModal = function () {
     var ov = $('authOverlay'); if (ov) ov.classList.add('hidden');
     Supa.ui.busy = false;
     Supa.ui.editId = null;
     Supa.ui.confirm = null;
+    try { stopDashTicker(); } catch (e0) {}
     if (RA.Core && RA.Core.syncCursor) { try { RA.Core.syncCursor(); } catch (e) {} }
   };
 
@@ -566,15 +746,17 @@ window.RA = window.RA || {};
       '<span>🔒 이 기기에 자동 저장됨</span></div>' +
       '<em class="auth-role-badge ' + (owner ? 'admin' : 'subadmin') + '">' + (owner ? 'OWNER' : 'SUB') + '</em></div>';
 
-    h += '<div class="sac-tabs' + (owner ? '' : ' two') + '" role="tablist">';
+    h += '<div class="sac-tabs' + (owner ? ' four' : ' three') + '" role="tablist">';
     h += tabBtn('stats', '📊 통계·공지', tab);
     h += tabBtn('players', '👥 유저 관리', tab);
+    h += tabBtn('audit', '📜 관리 기록', tab);
     if (owner) h += tabBtn('cheats', '🛡️ 치트·무기', tab);
     h += '</div>';
     h += msgHtml();
 
     if (tab === 'stats') h += sacStatsHtml(owner, st);
     else if (tab === 'players') h += sacPlayersHtml(owner);
+    else if (tab === 'audit') h += sacAuditHtml();
     else h += sacCheatsHtml();
 
     h += '<div class="sac-footbtns">' +
@@ -645,88 +827,364 @@ window.RA = window.RA || {};
     return h;
   }
 
-  function sacPlayersHtml(owner) {
-    var pl = Supa.ui.players;
-    var q = Supa.ui.playerQuery || '';
-    var h = '<div class="sac-panel" data-sac-panel="players">';
-    h += '<div class="sac-searchwrap"><span aria-hidden="true">🔍</span><input id="supaPlayerSearch" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="닉네임 검색" value="' + esc(q) + '"></div>';
-    if (!pl) h += '<div class="auth-note">불러오는 중...</div>';
-    else if (!pl.length) h += '<div class="auth-note">' + (q ? '검색 결과가 없습니다.' : '아직 등록된 플레이어가 없습니다.') + '</div>';
-    else {
-      h += '<div class="sac-count">' + pl.length + '명' + (q ? ' · "' + esc(q) + '" 검색 결과' : '') + '</div>';
-      h += '<div class="sac-plist">';
-      for (var i = 0; i < pl.length; i++) h += playerCardHtml(pl[i], owner);
-      h += '</div>';
+  /* ============================================================ v16.0 USER DASHBOARD */
+  function dashState() { return Supa.ui.dash; }
+  function p2s(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmtWhen(iso) {
+    if (!iso) return '';
+    var t = Date.parse(iso); if (!(t === t)) return '';
+    var d = new Date(t);
+    return p2s(d.getMonth() + 1) + '-' + p2s(d.getDate()) + ' ' + p2s(d.getHours()) + ':' + p2s(d.getMinutes());
+  }
+  function mutedNow(p) { return !!(p && p.muted_until && Date.parse(p.muted_until) > Date.now()); }
+  function playerById(id) {
+    var pl = Supa.ui.players || [];
+    for (var i = 0; i < pl.length; i++) if (pl[i].id === id) return pl[i];
+    return null;
+  }
+  function dashCounts() {
+    var pl = Supa.ui.players || [];
+    var c = { all: pl.length, online: 0, banned: 0, sub: 0, muted: 0 };
+    for (var i = 0; i < pl.length; i++) {
+      var p = pl[i];
+      if (Mod.isOnline(p.id)) c.online++;
+      if (p.is_banned) c.banned++;
+      if (p.is_subadmin) c.sub++;
+      if (mutedNow(p)) c.muted++;
     }
-    h += '<div class="sac-note dim">🔓 전체 무기 해금 — 내 계정은 이 기기에서 57종(일반 48 + 👑 OP 9) 즉시 해금, 다른 플레이어는 무기 해금이 기기 저장이라 전체 무기 값만큼 열쇠(🔑)로 대신 지급됩니다.</div>';
+    return c;
+  }
+  function dashFiltered() {
+    var D = dashState(), pl = (Supa.ui.players || []).slice();
+    var q = String(D.q || '').trim().toLowerCase();
+    if (q) pl = pl.filter(function (p) { return String(p.nickname || '').toLowerCase().indexOf(q) >= 0 || String(p.id || '').toLowerCase().indexOf(q) >= 0; });
+    if (D.filter === 'online') pl = pl.filter(function (p) { return Mod.isOnline(p.id); });
+    else if (D.filter === 'banned') pl = pl.filter(function (p) { return !!p.is_banned; });
+    else if (D.filter === 'sub') pl = pl.filter(function (p) { return !!p.is_subadmin; });
+    else if (D.filter === 'muted') pl = pl.filter(mutedNow);
+    var sort = D.sort || 'rp';
+    function ts(p) { var t = Date.parse(p.updated_at); return t === t ? t : 0; }
+    pl.sort(function (a, b) {
+      if (sort === 'name') return String(a.nickname).localeCompare(String(b.nickname), 'ko');
+      if (sort === 'recent') return ts(b) - ts(a) || (b.rp | 0) - (a.rp | 0);
+      if (sort === 'kills') return (b.kills | 0) - (a.kills | 0) || (b.rp | 0) - (a.rp | 0);
+      if (sort === 'keys') return (b.keys | 0) - (a.keys | 0) || (b.rp | 0) - (a.rp | 0);
+      return (b.rp | 0) - (a.rp | 0) || ts(a) - ts(b);
+    });
+    return pl;
+  }
+  function roleBadgeHtml(p) {
+    if (p.is_subadmin) return '<em class="sac-badge sub">🛡️ 부관</em>';
+    if (Supa.isOwner() && p.id === Supa.playerId()) return '<em class="sac-badge owner">👑 최고</em>';
+    return '<em class="sac-badge role">유저</em>';
+  }
+  function statusBadgesHtml(p) {
+    var h = '';
+    if (p.is_banned) h += '<em class="sac-badge ban">🚫 ' + (p.ban_until ? '기간' : '영구') + '</em>';
+    if (mutedNow(p)) h += '<em class="sac-badge mute">🔇 뮤트</em>';
+    if ((p.warn_count | 0) > 0) h += '<em class="sac-badge warn">⚠️ ' + (p.warn_count | 0) + '</em>';
+    return h;
+  }
+  function dashKpi(cls, ic, label, val, sub) {
+    return '<div class="dash-kpi ' + cls + '"><span class="dk-top"><i>' + ic + '</i>' + label + '</span><b>' + val + '</b><small>' + sub + '</small></div>';
+  }
+  function dashRowHtml(p) {
+    var on = Mod.isOnline(p.id);
+    var h = '<button type="button" class="dash-row' + (p.is_banned ? ' banned' : '') + (Supa.ui.dash.sel === p.id ? ' sel' : '') + '" data-pact="open" data-id="' + esc(p.id) + '">';
+    h += '<span class="dash-dot' + (on ? ' on' : '') + '" data-dot="' + esc(p.id) + '" title="' + (on ? '온라인' : '오프라인') + '"></span>';
+    h += '<span class="dash-rank">#' + (p.rank || '-') + '</span>';
+    h += '<span class="dash-rmain"><span class="dash-rtop"><b class="dash-rname">' + esc(p.nickname) + '</b>' + roleBadgeHtml(p) +
+      (p.id === Supa.playerId() ? '<em class="sac-badge me">나</em>' : '') + statusBadgesHtml(p) + '</span>';
+    h += '<span class="dash-rstats"><i>RP</i> <b>' + fmt(p.rp) + '</b> · <i>승</i> ' + fmt(p.wins) + ' <i>패</i> ' + fmt(p.losses) + ' · <i>킬</i> ' + fmt(p.kills) + ' · 🔑 ' + fmt(p.keys) + ' · 💠 ' + fmt(p.pickles) + '</span></span>';
+    h += '<span class="dash-chev" aria-hidden="true">›</span></button>';
+    return h;
+  }
+  function dashListHtml() {
+    var D = dashState();
+    if (Supa.ui.players === null) return '<div class="auth-note">불러오는 중...</div>';
+    var arr = dashFiltered();
+    var h = '<div class="dash-countline"><b>' + arr.length + '</b>명 표시' + (arr.length !== (Supa.ui.players || []).length ? ' <em>/ 전체 ' + (Supa.ui.players || []).length + '명</em>' : '') + (D.q ? ' · “' + esc(D.q) + '” 검색' : '') + '</div>';
+    if (!arr.length) return h + '<div class="auth-note">조건에 맞는 유저가 없습니다.</div>';
+    h += '<div class="dash-list">';
+    for (var i = 0; i < arr.length; i++) h += dashRowHtml(arr[i]);
+    h += '</div>';
+    return h;
+  }
+  function sacPlayersHtml(owner) {
+    var D = dashState();
+    var stt = Supa.ui.stats || {};
+    var c = dashCounts();
+    var ol = Mod.onlineList(), lobbyN = 0, roomN = 0;
+    for (var i = 0; i < ol.length; i++) { if (ol[i].where === 'lobby') lobbyN++; else if (ol[i].where === 'room' || ol[i].where === 'match') roomN++; }
+    var h = '<div class="sac-panel dash-panel" data-sac-panel="players">';
+    h += '<div class="dash-kpis">';
+    h += dashKpi('blue', '👥', '총 유저', fmt(stt.total_players != null ? stt.total_players : c.all), '최근 7일 +' + fmt(stt.new_7d || 0) + ' · 24시간 활성 ' + fmt(stt.active_24h || 0));
+    h += dashKpi('green', '🟢', '현재 온라인', '<span id="dashOnlineVal">' + fmt(ol.length) + '</span>', '<span id="dashOnlineSub">로비 ' + lobbyN + ' · 대전 ' + roomN + '</span>');
+    h += dashKpi('red', '🚫', '차단 중', '<span id="dashBanVal">' + fmt(c.banned) + '</span>', '영구 ' + fmt(stt.banned_perm || 0));
+    h += dashKpi('gold', '🛡️', '부관리자', '<span id="dashSubVal">' + fmt(c.sub) + '</span>', '임명은 최고관리자만');
+    h += dashKpi('mute', '🔇', '뮤트 중', '<span id="dashMuteVal">' + fmt(c.muted) + '</span>', '경고 누적 ' + fmt(stt.warned || 0) + '명');
+    h += '</div>';
+
+    h += '<div class="dash-tools">';
+    h += '<div class="sac-searchwrap dash-search"><span aria-hidden="true">🔍</span><input id="supaPlayerSearch" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="닉네임 / ID 검색" value="' + esc(D.q || '') + '"></div>';
+    var sorts = [['rp', 'RP 높은순'], ['recent', '최근 활동순'], ['kills', '킬 많은순'], ['keys', '열쇠 많은순'], ['name', '닉네임순']];
+    h += '<select id="dashSort" class="dash-sort" aria-label="정렬">';
+    for (var s = 0; s < sorts.length; s++) h += '<option value="' + sorts[s][0] + '"' + ((D.sort || 'rp') === sorts[s][0] ? ' selected' : '') + '>' + sorts[s][1] + '</option>';
+    h += '</select></div>';
+
+    var chips = [['all', '전체', c.all], ['online', '온라인', c.online], ['banned', '차단됨', c.banned], ['sub', '부관리자', c.sub], ['muted', '뮤트됨', c.muted]];
+    h += '<div class="dash-chips" role="tablist">';
+    for (var k = 0; k < chips.length; k++) {
+      var on = (D.filter || 'all') === chips[k][0];
+      h += '<button type="button" class="dash-chip' + (on ? ' on' : '') + ' f-' + chips[k][0] + '" data-dfilter="' + chips[k][0] + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '">' + chips[k][1] + ' <em' + (chips[k][0] === 'online' ? ' id="dashChipCount-online"' : '') + '>' + chips[k][2] + '</em></button>';
+    }
+    h += '</div>';
+
+    if (D.sel) {
+      var selP = playerById(D.sel);
+      if (selP) h += dashDetailHtml(selP, owner);
+      else { D.sel = null; h += '<div id="dashListWrap">' + dashListHtml() + '</div>'; }
+    } else {
+      h += '<div id="dashListWrap">' + dashListHtml() + '</div>';
+    }
     h += '<button type="button" class="sac-mini wide" id="supaRefreshPlayers">🔄 플레이어 새로고침</button>';
     h += '</div>';
     return h;
   }
 
-  function playerCardHtml(p, owner) {
-    var pid = esc(p.id);
-    var editing = Supa.ui.editId === p.id;
-    var confirmKind = (Supa.ui.confirm && Supa.ui.confirm.id === p.id) ? Supa.ui.confirm.kind : null;
-    var isMe = p.id === Supa.playerId();
-    var h = '<div class="sac-pcard' + (p.is_banned ? ' banned' : '') + (editing ? ' editing' : '') + '" data-pid="' + pid + '">';
-    h += '<div class="sac-phead"><span class="sac-rank">#' + (p.rank || '-') + '</span><b class="sac-pname">' + esc(p.nickname) + '</b>' +
-      (isMe ? '<em class="sac-badge me">나</em>' : '') +
-      (p.is_subadmin ? '<em class="sac-badge sub">🛡️ 부관리자</em>' : '') +
-      (p.is_banned ? '<em class="sac-badge ban">🚫 차단됨</em>' : '') + '</div>';
-    h += '<div class="sac-pstats"><span>RP <b>' + fmt(p.rp) + '</b></span><span>승 <b>' + fmt(p.wins) + '</b></span><span>패 <b>' + fmt(p.losses) + '</b></span><span>킬 <b>' + fmt(p.kills) + '</b></span></div>';
-    h += '<div class="sac-pcur"><span class="key">🔑 <b>' + fmt(p.keys) + '</b></span><span class="riva">💠 <b>' + fmt(p.pickles) + '</b></span></div>';
+  function statField(key, label, cur, d) {
+    var v = (d && d[key] != null && d[key] !== '') ? d[key] : (parseInt(cur, 10) || 0);
+    return '<label class="dash-sf"><span>' + label + '</span><input type="number" min="0" inputmode="numeric" data-dfield="' + key + '" value="' + esc(v) + '"></label>';
+  }
+  function dashInputVal(d, key) { return (d && d[key] != null) ? d[key] : ''; }
 
-    if (editing) {
-      h += '<div class="sac-edit">';
-      h += '<label class="sac-ef"><span>닉네임</span><input data-efield="nickname" maxlength="16" autocapitalize="off" spellcheck="false" value="' + esc(p.nickname) + '"></label>';
-      if (owner) {
-        h += '<div class="sac-ef-grid">' +
-          '<label class="sac-ef"><span>RP</span><input data-efield="rp" type="number" min="0" inputmode="numeric" value="' + (parseInt(p.rp, 10) || 0) + '"></label>' +
-          '<label class="sac-ef"><span>승리</span><input data-efield="wins" type="number" min="0" inputmode="numeric" value="' + (parseInt(p.wins, 10) || 0) + '"></label>' +
-          '<label class="sac-ef"><span>패배</span><input data-efield="losses" type="number" min="0" inputmode="numeric" value="' + (parseInt(p.losses, 10) || 0) + '"></label>' +
-          '<label class="sac-ef"><span>킬</span><input data-efield="kills" type="number" min="0" inputmode="numeric" value="' + (parseInt(p.kills, 10) || 0) + '"></label>' +
-          '</div>';
-      }
-      h += '<div class="sac-pbtns"><button type="button" class="sac-pbtn gold" data-pact="save-edit" data-id="' + pid + '">💾 저장</button>' +
-        '<button type="button" class="sac-pbtn" data-pact="cancel-edit" data-id="' + pid + '">취소</button></div></div>';
+  function dashDetailHtml(p, owner) {
+    var D = dashState(); var pid = esc(p.id);
+    var isMe = p.id === Supa.playerId();
+    var d = (D.draft && D.draft.id === p.id) ? D.draft : null;
+    var on = Mod.isOnline(p.id);
+    var h = '<div class="dash-detail' + (p.is_banned ? ' banned' : '') + '" data-pid="' + pid + '">';
+    h += '<div class="dash-dh"><button type="button" class="dash-back" data-pact="back">← 목록</button>' +
+      '<span class="dash-dot' + (on ? ' on' : '') + '" data-dot="' + pid + '"></span>' +
+      '<b class="dash-dh-name">' + esc(p.nickname) + '</b>' + roleBadgeHtml(p) + (isMe ? '<em class="sac-badge me">나</em>' : '') + statusBadgesHtml(p) +
+      '<span class="dash-dh-id">ID ' + pid + '</span></div>';
+    if (p.is_banned) h += '<div class="dash-bannote">🚫 차단됨' + (p.ban_reason ? ' · 사유: ' + esc(p.ban_reason) : '') + ' · ' + (p.ban_until ? ('해제 ' + fmtWhen(p.ban_until)) : '영구 차단') + '</div>';
+    if (p.last_warn) h += '<div class="dash-warnnote">⚠️ 마지막 경고' + (p.last_warn_at ? ' (' + fmtWhen(p.last_warn_at) + ')' : '') + ': ' + esc(p.last_warn) + '</div>';
+
+    h += '<div class="dash-grid">';
+
+    /* 1) 닉네임 변경 — 최고/부관 모두 */
+    h += '<section class="dash-card"><h4>🪪 닉네임 변경</h4>' +
+      '<div class="dash-inrow"><input class="dash-in" data-dfield="nickname" maxlength="16" autocapitalize="off" spellcheck="false" aria-label="새 닉네임" value="' + esc(d && d.nickname != null ? d.nickname : p.nickname) + '">' +
+      '<button type="button" class="dash-btn gold" data-pact="save-nick">💾 저장</button></div>' +
+      '<div class="dash-meta">ID ' + pid + ' · 가입 ' + (p.created_at ? fmtWhen(p.created_at) : '미상') + ' · 최근활동 ' + (p.updated_at ? fmtWhen(p.updated_at) : '-') + '</div></section>';
+
+    /* 2) 능력치 — 최고관리자 전용 */
+    if (owner) {
+      h += '<section class="dash-card"><h4>📊 능력치 조정 <em>최고관리자</em></h4>' +
+        '<div class="dash-statgrid">' + statField('rp', 'RP', p.rp, d) + statField('wins', '승', p.wins, d) + statField('losses', '패', p.losses, d) + statField('kills', '킬', p.kills, d) + '</div>' +
+        '<button type="button" class="dash-btn gold wide" data-pact="save-stats">💾 전적 저장 (RP · 승 · 패 · 킬)</button>' +
+        '<div class="dash-currow"><span class="dash-cur key">🔑 <b>' + fmt(p.keys) + '</b></span><span class="dash-cur riva">💠 <b>' + fmt(p.pickles) + '</b></span></div>' +
+        '<div class="dash-btnrow dash-btnrow3">' +
+        '<button type="button" class="dash-btn keybtn" data-pact="adj" data-kind="keys" data-d="10" data-id="' + pid + '">🔑 +10</button>' +
+        '<button type="button" class="dash-btn keybtn" data-pact="adj" data-kind="keys" data-d="50" data-id="' + pid + '">🔑 +50</button>' +
+        '<button type="button" class="dash-btn keybtn" data-pact="adj" data-kind="keys" data-d="-10" data-id="' + pid + '">🔑 -10</button>' +
+        '<button type="button" class="dash-btn rivabtn" data-pact="adj" data-kind="riva" data-d="100" data-id="' + pid + '">💠 +100</button>' +
+        '<button type="button" class="dash-btn rivabtn" data-pact="adj" data-kind="riva" data-d="500" data-id="' + pid + '">💠 +500</button>' +
+        '<button type="button" class="dash-btn rivabtn" data-pact="adj" data-kind="riva" data-d="-100" data-id="' + pid + '">💠 -100</button></div>' +
+        '<div class="dash-inrow"><label class="dash-lbl">🔑 직접 설정</label><input class="dash-in sm" type="number" min="0" inputmode="numeric" data-dfield="setkeys" placeholder="열쇠 수" value="' + esc(dashInputVal(d, 'setkeys')) + '"><button type="button" class="dash-btn" data-pact="set-keys">적용</button></div>' +
+        '<div class="dash-inrow"><label class="dash-lbl">💠 직접 설정</label><input class="dash-in sm" type="number" min="0" inputmode="numeric" data-dfield="setriva" placeholder="리바 수" value="' + esc(dashInputVal(d, 'setriva')) + '"><button type="button" class="dash-btn" data-pact="set-riva">적용</button></div>' +
+        '</section>';
+    }
+
+    /* 3) 제재 · 운영 — 최고/부관 모두 */
+    h += '<section class="dash-card"><h4>⚔️ 제재 · 운영</h4>';
+    h += '<div class="dash-sub">⚠️ 경고 발송 <em>누적 ' + (p.warn_count | 0) + '회</em></div>' +
+      '<div class="dash-inrow"><input class="dash-in" data-dfield="warn" maxlength="120" placeholder="경고 문구 (예: 욕설 금지)" value="' + esc(dashInputVal(d, 'warn')) + '">' +
+      '<button type="button" class="dash-btn warnbtn" data-pact="warn">⚠️ 발송</button></div>';
+    var mtxt = mutedNow(p) ? ('뮤트 중 · ' + Mod.leftText(Date.parse(p.muted_until) - Date.now()) + ' 남음') : '뮤트 아님';
+    h += '<div class="dash-sub">🔇 채팅 뮤트 <em>' + mtxt + '</em></div>' +
+      '<div class="dash-inrow"><input class="dash-in" data-dfield="muteReason" maxlength="100" placeholder="뮤트 사유 (선택)" value="' + esc(dashInputVal(d, 'muteReason')) + '"></div>' +
+      '<div class="dash-btnrow dash-btnrow4">' +
+      '<button type="button" class="dash-btn" data-pact="mute" data-min="10">10분</button>' +
+      '<button type="button" class="dash-btn" data-pact="mute" data-min="60">1시간</button>' +
+      '<button type="button" class="dash-btn" data-pact="mute" data-min="1440">24시간</button>' +
+      '<button type="button" class="dash-btn green" data-pact="mute" data-min="0">🔊 해제</button></div>';
+    h += '<div class="dash-sub">👢 강제 킥 <em>대전방 · 매치 즉시 퇴장</em></div>' +
+      '<div class="dash-inrow"><input class="dash-in" data-dfield="kickReason" maxlength="100" placeholder="킥 사유 (선택)" value="' + esc(dashInputVal(d, 'kickReason')) + '">' +
+      '<button type="button" class="dash-btn danger" data-pact="kick">👢 강제 퇴장</button></div>';
+    if (p.is_banned) {
+      h += '<div class="dash-sub">🚫 차단 <em>현재 차단 중</em></div><button type="button" class="dash-btn green wide" data-pact="ban" data-banned="0">✅ 차단 해제</button>';
     } else {
-      if (owner) {
-        h += '<div class="sac-pbtns sac-pbtns-6">' +
-          '<button type="button" class="sac-pbtn keybtn" data-pact="adj" data-kind="keys" data-d="10" data-id="' + pid + '">🔑 +10</button>' +
-          '<button type="button" class="sac-pbtn keybtn" data-pact="adj" data-kind="keys" data-d="50" data-id="' + pid + '">🔑 +50</button>' +
-          '<button type="button" class="sac-pbtn keybtn" data-pact="adj" data-kind="keys" data-d="-10" data-id="' + pid + '">🔑 -10</button>' +
-          '<button type="button" class="sac-pbtn rivabtn" data-pact="adj" data-kind="riva" data-d="100" data-id="' + pid + '">💠 +100</button>' +
-          '<button type="button" class="sac-pbtn rivabtn" data-pact="adj" data-kind="riva" data-d="500" data-id="' + pid + '">💠 +500</button>' +
-          '<button type="button" class="sac-pbtn rivabtn" data-pact="adj" data-kind="riva" data-d="-100" data-id="' + pid + '">💠 -100</button>' +
-          '</div>';
-        h += '<div class="sac-pbtns2">' +
-          '<button type="button" class="sac-pbtn2" data-pact="edit" data-id="' + pid + '">✏️ 수정</button>' +
-          '<button type="button" class="sac-pbtn2" data-pact="reset" data-id="' + pid + '">↺ 초기화</button>' +
-          '<button type="button" class="sac-pbtn2' + (p.is_banned ? ' green' : '') + '" data-pact="ban" data-id="' + pid + '" data-banned="' + (p.is_banned ? '1' : '0') + '">' + (p.is_banned ? '✅ 차단해제' : '🚫 차단') + '</button>' +
-          '<button type="button" class="sac-pbtn2 danger" data-pact="delete" data-id="' + pid + '">🗑️ 삭제</button>' +
-          '<button type="button" class="sac-pbtn2 subbtn' + (p.is_subadmin ? ' on' : '') + '" data-pact="sub" data-id="' + pid + '" data-sub="' + (p.is_subadmin ? '1' : '0') + '">' + (p.is_subadmin ? '🛡️ 부관리자 해제' : '🛡️ 부관리자 임명') + '</button>' +
-          '<button type="button" class="sac-pbtn2 unlockall" data-pact="unlockall" data-id="' + pid + '">🔓 전체 무기 해금</button>' +
-          '</div>';
-      } else {
-        h += '<div class="sac-pbtns2">' +
-          '<button type="button" class="sac-pbtn2" data-pact="edit" data-id="' + pid + '">✏️ 닉네임 수정</button>' +
-          '<button type="button" class="sac-pbtn2' + (p.is_banned ? ' green' : '') + '" data-pact="ban" data-id="' + pid + '" data-banned="' + (p.is_banned ? '1' : '0') + '">' + (p.is_banned ? '✅ 차단해제' : '🚫 차단') + '</button>' +
-          '</div>';
+      h += '<div class="dash-sub">🚫 차단 <em>기간 또는 영구 · 사유 기록</em></div>' +
+        '<div class="dash-inrow"><input class="dash-in" data-dfield="banReason" maxlength="160" placeholder="차단 사유 (선택)" value="' + esc(dashInputVal(d, 'banReason')) + '"></div>' +
+        '<div class="dash-btnrow dash-btnrow4">' +
+        '<button type="button" class="dash-btn danger" data-pact="ban" data-banned="1" data-days="1">1일</button>' +
+        '<button type="button" class="dash-btn danger" data-pact="ban" data-banned="1" data-days="7">7일</button>' +
+        '<button type="button" class="dash-btn danger" data-pact="ban" data-banned="1" data-days="30">30일</button>' +
+        '<button type="button" class="dash-btn danger hard" data-pact="ban" data-banned="1" data-days="0">영구</button></div>';
+    }
+    h += '</section>';
+
+    /* 4) 관리자 도구 — 최고관리자 전용 */
+    if (owner) {
+      h += '<section class="dash-card"><h4>👑 관리자 도구 <em>최고관리자 전용</em></h4>' +
+        '<div class="dash-btnrow">' +
+        '<button type="button" class="dash-btn subbtn' + (p.is_subadmin ? ' on' : '') + '" data-pact="sub">' + (p.is_subadmin ? '🛡️ 부관 해제' : '🛡️ 부관 임명') + '</button>' +
+        '<button type="button" class="dash-btn unlockall" data-pact="unlockall">🔓 전체 무기 해금</button></div>' +
+        '<div class="dash-sub">🎁 친구 선물 <em>확인 후 즉시 지급</em></div>' +
+        '<div class="dash-btnrow">' +
+        '<button type="button" class="dash-btn gift" data-pact="gift" data-kind="keys" data-d="50">🔑 +50 선물</button>' +
+        '<button type="button" class="dash-btn gift" data-pact="gift" data-kind="riva" data-d="500">💠 +500 선물</button></div>' +
+        '<div class="dash-sub">⚠️ 되돌릴 수 없는 작업 <em>확인 팝업 필수</em></div>' +
+        '<div class="dash-btnrow">' +
+        '<button type="button" class="dash-btn" data-pact="reset">↺ 기록 초기화</button>' +
+        '<button type="button" class="dash-btn" data-pact="sync">🔄 즉시 동기화</button>' +
+        '<button type="button" class="dash-btn danger" data-pact="delete">🗑️ 유저 삭제</button></div>' +
+        '</section>';
+    } else {
+      h += '<section class="dash-card dash-locked"><h4>👑 관리자 도구 <em>최고관리자 전용</em></h4>' +
+        '<div class="dash-meta">RP · 승 · 패 · 킬 · 🔑 · 💠 조정, 전체 무기 해금, 선물, 기록 초기화, 유저 삭제, 부관리자 임명은 최고관리자만 할 수 있습니다.</div></section>';
+    }
+    h += '</div>';
+
+    var cf = (D.confirm && D.confirm.id === p.id) ? D.confirm : null;
+    if (cf) h += dashConfirmHtml(p, cf);
+    h += '</div>';
+    return h;
+  }
+
+  function dashConfirmHtml(p, cf) {
+    var txt = '', yes = '확인', cls = 'danger';
+    if (cf.kind === 'reset') { txt = '<b>' + esc(p.nickname) + '</b>의 RP · 승 · 패 · 킬을 모두 0으로 초기화할까요? 되돌릴 수 없습니다.'; yes = '↺ 초기화'; }
+    else if (cf.kind === 'delete') { txt = '<b>' + esc(p.nickname) + '</b>를 영구 삭제할까요? 기록이 완전히 사라지며 되돌릴 수 없습니다.'; yes = '🗑️ 삭제'; }
+    else if (cf.kind === 'ban') { txt = '<b>' + esc(p.nickname) + '</b>을(를) ' + (cf.days > 0 ? cf.days + '일' : '영구') + ' 차단할까요?' + (cf.reason ? ' · 사유: ' + esc(cf.reason) : ''); yes = '🚫 차단'; }
+    else if (cf.kind === 'unban') { txt = '<b>' + esc(p.nickname) + '</b>의 차단을 해제할까요?'; yes = '✅ 해제'; cls = 'green'; }
+    else if (cf.kind === 'kick') { txt = '<b>' + esc(p.nickname) + '</b>을(를) 지금 강제 퇴장시킬까요?' + (cf.reason ? ' · 사유: ' + esc(cf.reason) : ''); yes = '👢 퇴장'; }
+    else if (cf.kind === 'gift') { txt = '<b>' + esc(p.nickname) + '</b>에게 ' + (cf.kind2 === 'keys' ? '🔑 열쇠 +' + cf.d : '💠 리바 +' + cf.d) + '을(를) 선물할까요?'; yes = '🎁 선물'; cls = 'gold'; }
+    else if (cf.kind === 'sub') { var onS = !!p.is_subadmin; txt = onS ? '<b>' + esc(p.nickname) + '</b>의 부관리자 권한을 해제할까요?' : '<b>' + esc(p.nickname) + '</b>을(를) 🛡️ 부관리자로 임명할까요?'; yes = onS ? '🛡️ 해제' : '🛡️ 임명'; }
+    else if (cf.kind === 'unlockall') { txt = '<b>' + esc(p.nickname) + '</b>에게 전체 무기 해금용 🔑 열쇠 <b>' + fmt(cf.keys || 0) + '</b>개를 지급할까요?'; yes = '🔓 지급'; }
+    else { txt = '진행할까요?'; }
+    return '<div class="dash-confirm" role="alertdialog" aria-live="assertive"><div class="dash-cf-tx">' + txt + '</div>' +
+      '<div class="dash-btnrow"><button type="button" class="dash-btn ' + cls + '" data-pact="cf-yes">' + yes + '</button>' +
+      '<button type="button" class="dash-btn" data-pact="cf-no">취소</button></div></div>';
+  }
+
+  /* live online dots / KPI ticker (no full re-render — safe while typing) */
+  function dashTicker() {
+    if (!(Supa.ui.view === 'admin' && Supa.ui.adminTab === 'players' && Supa.isAdminSession())) return;
+    var c = dashCounts();
+    var ol = Mod.onlineList(), lb = 0, rm = 0;
+    for (var i = 0; i < ol.length; i++) { if (ol[i].where === 'lobby') lb++; else if (ol[i].where === 'room' || ol[i].where === 'match') rm++; }
+    var el = $('dashOnlineVal'); if (el) el.textContent = fmt(ol.length);
+    var sub = $('dashOnlineSub'); if (sub) sub.textContent = '로비 ' + lb + ' · 대전 ' + rm;
+    var chip = $('dashChipCount-online'); if (chip) chip.textContent = c.online;
+    Array.prototype.forEach.call(document.querySelectorAll('#authCard [data-dot]'), function (dt) {
+      var on = Mod.isOnline(dt.getAttribute('data-dot'));
+      dt.classList.toggle('on', on);
+      if (dt.classList.contains('dash-dot')) dt.setAttribute('title', on ? '온라인' : '오프라인');
+    });
+  }
+  function dashPaintList() {
+    var el = $('dashListWrap'); if (!el) return;
+    el.innerHTML = dashListHtml();
+    bindPacts(el);
+    dashTicker();
+  }
+  function bindPacts(root) {
+    Array.prototype.forEach.call((root || document).querySelectorAll('#authCard [data-pact]'), function (b) {
+      if (b._pb) return; b._pb = 1;
+      b.addEventListener('click', function () { onPlayerAction(b); });
+    });
+  }
+
+  /* ============================================================ v16.0 ADMIN AUDIT LOG */
+  var AUDIT_META = {
+    ban: ['🚫', '차단', 'mod'], unban: ['✅', '차단 해제', 'mod'], mute: ['🔇', '뮤트', 'mod'], unmute: ['🔊', '뮤트 해제', 'mod'],
+    warn: ['⚠️', '경고', 'mod'], kick: ['👢', '강제 퇴장', 'mod'],
+    adjust: ['🔑', '열쇠·리바 지급', 'grant'], gift: ['🎁', '선물', 'grant'], unlockall: ['🔓', '전체 무기 해금', 'grant'],
+    sub: ['🛡️', '부관 임명', 'role'], unsub: ['🛡️', '부관 해제', 'role'],
+    update: ['📊', '능력치 수정', 'edit'], nick: ['🪪', '닉네임 변경', 'edit'], reset: ['↺', '기록 초기화', 'edit'],
+    delete: ['🗑️', '유저 삭제', 'danger'], notice: ['📢', '공지 변경', 'notice'], settings: ['⚙️', '설정 변경', 'notice']
+  };
+  var AUDIT_GROUPS = [['all', '전체'], ['mod', '제재'], ['grant', '지급'], ['role', '역할'], ['edit', '수정'], ['danger', '삭제'], ['notice', '공지']];
+  function auditMeta(a) { return AUDIT_META[a] || ['•', a || '기록', 'edit']; }
+  function readLocalAudit() {
+    try { var arr = JSON.parse(storeGet('ra_admin_audit_v1') || '[]'); return Array.isArray(arr) ? arr : []; } catch (e) { return []; }
+  }
+  function localAudit(id, action, detail, p) {
+    try {
+      var arr = readLocalAudit();
+      arr.unshift({ id: 'L' + Date.now(), at: new Date().toISOString(), actor_role: Supa.adminRole() || '', actor_label: (Supa.adminSession && Supa.adminSession.label) || '', target_id: id || null, target_nick: (p && p.nickname) || '', action: action, detail: detail || '' });
+      storeSet('ra_admin_audit_v1', JSON.stringify(arr.slice(0, 150)));
+    } catch (e) {}
+  }
+  function loadAudit() {
+    if (!Supa.isAdminSession()) return;
+    Supa.adminAuditList(null, null).then(function (r) {
+      if (r && r.ok) { Supa.ui.audit = r.entries || []; Supa.ui.auditErr = false; }
+      else if (!sessionLost(r)) { Supa.ui.audit = readLocalAudit(); Supa.ui.auditErr = true; }
+      if (Supa.ui.view === 'admin' && Supa.ui.adminTab === 'audit') Supa.rerender();
+    });
+  }
+  function auditFiltered() {
+    var list = Supa.ui.audit || [];
+    var g = Supa.ui.auditFilter || 'all';
+    var q = String(Supa.ui.auditQuery || '').trim().toLowerCase();
+    return list.filter(function (e) {
+      var m = auditMeta(e.action);
+      if (g !== 'all' && m[2] !== g) return false;
+      if (q) {
+        var hay = (String(e.target_nick || '') + ' ' + String(e.actor_label || '') + ' ' + String(e.detail || '') + ' ' + String(e.action || '')).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
       }
-      if (confirmKind === 'delete') {
-        h += '<div class="sac-confirm"><span>정말 <b>' + esc(p.nickname) + '</b> 플레이어를 삭제할까요? 기록이 영구 삭제되며 되돌릴 수 없습니다.</span>' +
-          '<div class="sac-pbtns"><button type="button" class="sac-pbtn danger" data-pact="confirm-delete" data-id="' + pid + '">🗑️ 정말 삭제</button>' +
-          '<button type="button" class="sac-pbtn" data-pact="cancel-confirm" data-id="' + pid + '">취소</button></div></div>';
-      } else if (confirmKind === 'reset') {
-        h += '<div class="sac-confirm"><span><b>' + esc(p.nickname) + '</b>의 RP · 승리 · 패배 · 킬을 모두 0으로 초기화할까요?</span>' +
-          '<div class="sac-pbtns"><button type="button" class="sac-pbtn danger" data-pact="confirm-reset" data-id="' + pid + '">↺ 정말 초기화</button>' +
-          '<button type="button" class="sac-pbtn" data-pact="cancel-confirm" data-id="' + pid + '">취소</button></div></div>';
-      }
+      return true;
+    });
+  }
+  function auditListHtml() {
+    var list = Supa.ui.audit;
+    if (list === null) return '<div class="auth-note">불러오는 중...</div>';
+    var h = Supa.ui.auditErr ? '<div class="sac-note">⚠️ 서버 감사 로그를 불러오지 못해 이 기기에 임시 저장된 기록을 보여줍니다.</div>' : '';
+    var arr = auditFiltered();
+    h += '<div class="dash-countline"><b>' + arr.length + '</b>건' + (arr.length !== (list || []).length ? ' <em>/ 전체 ' + (list || []).length + '건</em>' : '') + '</div>';
+    if (!arr.length) return h + '<div class="auth-note">' + ((list || []).length ? '조건에 맞는 기록이 없습니다.' : '아직 기록이 없습니다.') + '</div>';
+    h += '<div class="dash-loglist">';
+    for (var i = 0; i < arr.length; i++) {
+      var e = arr[i], m = auditMeta(e.action);
+      var owner = e.actor_role === 'owner';
+      h += '<div class="dash-log l-' + m[2] + '">' +
+        '<span class="dl-time">' + fmtWhen(e.at) + '</span>' +
+        '<em class="sac-badge ' + (owner ? 'owner' : 'sub') + '">' + (owner ? '👑 최고' : '🛡️ 부관') + '</em>' +
+        '<span class="dl-who">' + esc(e.actor_label || (owner ? '최고관리자' : '부관리자')) + '</span>' +
+        '<span class="dl-what"><b>' + m[0] + ' ' + m[1] + '</b>' + (e.target_nick ? ' → <b>' + esc(e.target_nick) + '</b>' : '') + (e.detail ? ' · ' + esc(e.detail) : '') + '</span>' +
+        '</div>';
     }
     h += '</div>';
     return h;
   }
+  function auditPaint() { var el = $('auditListWrap'); if (el) el.innerHTML = auditListHtml(); }
+  function sacAuditHtml() {
+    var h = '<div class="sac-panel" data-sac-panel="audit">';
+    h += '<div class="dash-tools"><div class="sac-searchwrap dash-search"><span aria-hidden="true">🔍</span><input id="dashAuditSearch" type="search" autocomplete="off" placeholder="관리자 · 대상 · 내용 검색" value="' + esc(Supa.ui.auditQuery || '') + '"></div>' +
+      '<button type="button" class="dash-btn" id="dashAuditRefresh">🔄</button></div>';
+    h += '<div class="dash-chips dash-chips-sm" role="tablist">';
+    for (var g = 0; g < AUDIT_GROUPS.length; g++) {
+      var on = (Supa.ui.auditFilter || 'all') === AUDIT_GROUPS[g][0];
+      h += '<button type="button" class="dash-chip' + (on ? ' on' : '') + '" data-afilter="' + AUDIT_GROUPS[g][0] + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '">' + AUDIT_GROUPS[g][1] + '</button>';
+    }
+    h += '</div>';
+    h += '<div id="auditListWrap">' + auditListHtml() + '</div>';
+    h += '</div>';
+    return h;
+  }
+
+  /* live online changes → refresh dashboard dots / online filter list */
+  try {
+    Mod.onChange(function () {
+      if (!(Supa.ui.view === 'admin' && Supa.ui.adminTab === 'players' && Supa.isAdminSession())) return;
+      if ((Supa.ui.dash.filter || 'all') === 'online') dashPaintList(); else dashTicker();
+    });
+  } catch (eModOn) {}
 
   function cheatSwitch(key, ic, title, sub) {
     var on = !!(RA.AdminCheats && RA.AdminCheats[key]);
@@ -771,9 +1229,18 @@ window.RA = window.RA || {};
     return Supa.adminRole() === 'owner' ? '최고관리자 콘솔' : '부관리자 콘솔';
   }
 
+  var dashTickerT = 0;
+  function startDashTicker() {
+    stopDashTicker();
+    if (!(Supa.ui.view === 'admin' && Supa.isAdminSession())) return;
+    dashTickerT = setInterval(function () { try { dashTicker(); } catch (e) {} }, 2000);
+  }
+  function stopDashTicker() { if (dashTickerT) { clearInterval(dashTickerT); dashTickerT = 0; } }
+
   Supa.renderModal = function (card) {
     if (!card) return;
     var isAdminView = Supa.ui.view === 'admin';
+    try { card.classList.toggle('admin-wide', !!(isAdminView && Supa.isAdminSession())); } catch (eCw) {}
     var head = '<div class="ra-modal-head"><div><div class="rm-kicker">RIVALS ARENA · ONLINE' + (isAdminView ? ' · ADMIN' : '') + '</div><h2>' + viewTitle() + '</h2></div>' +
       '<button type="button" class="ra-x" id="supaClose" aria-label="닫기">✕</button></div>';
     var bar = '<div class="auth-netbar ok" id="authNetBar" data-state="ok" role="status" aria-live="polite">' +
@@ -783,6 +1250,7 @@ window.RA = window.RA || {};
     else body = Supa.isAdminSession() ? adminConsoleHtml() : adminLoginHtml();
     card.innerHTML = head + bar + body;
     bindModal();
+    startDashTicker();
   };
 
   /* ------------------------------------------------------------ admin data */
@@ -801,40 +1269,35 @@ window.RA = window.RA || {};
 
   function loadAdminData() {
     if (!Supa.isAdminSession()) return;
-    var q = Supa.ui.playerQuery || '';
     Supa.adminStats().then(function (r) {
       if (r && r.ok) {
         Supa.ui.stats = r.stats;
-        if (Supa.ui.view === 'admin' && Supa.ui.adminTab === 'stats') Supa.rerender();
+        if (Supa.ui.view === 'admin' && (Supa.ui.adminTab === 'stats' || Supa.ui.adminTab === 'players')) Supa.rerender();
       } else sessionLost(r);
     });
-    Supa.adminListPlayers(q).then(function (r) {
+    Supa.adminListPlayers('').then(function (r) {
       if (r && r.ok) {
-        if ((Supa.ui.playerQuery || '') === q) {
-          Supa.ui.players = r.players || [];
-          if (Supa.ui.view === 'admin' && Supa.ui.adminTab === 'players') Supa.rerender();
-        }
+        Supa.ui.players = r.players || [];
+        if (Supa.ui.view === 'admin' && Supa.ui.adminTab === 'players') Supa.rerender();
       } else sessionLost(r);
     });
+    if (Supa.ui.adminTab === 'audit' || Supa.ui.audit === null) loadAudit();
   }
   Supa.loadAdminData = loadAdminData;
 
   function reloadPlayers() {
     if (!Supa.isAdminSession()) return;
-    var q = Supa.ui.playerQuery || '';
-    Supa.adminListPlayers(q).then(function (r) {
+    Supa.adminListPlayers('').then(function (r) {
       if (r && r.ok) {
-        if ((Supa.ui.playerQuery || '') === q) {
-          Supa.ui.players = r.players || [];
-          var active = document.activeElement ? document.activeElement.id : '';
-          var psEl = $('supaPlayerSearch');
-          var s0 = null, s1 = null;
-          if (psEl) { try { s0 = psEl.selectionStart; s1 = psEl.selectionEnd; } catch (e0) {} }
-          Supa.rerender();
-          if (active === 'supaPlayerSearch') {
-            var p2 = $('supaPlayerSearch');
-            if (p2) { try { p2.focus(); p2.setSelectionRange(s0, s1); } catch (e1) {} }
-          }
+        Supa.ui.players = r.players || [];
+        var active = document.activeElement ? document.activeElement.id : '';
+        var psEl = $('supaPlayerSearch');
+        var s0 = null, s1 = null;
+        if (psEl) { try { s0 = psEl.selectionStart; s1 = psEl.selectionEnd; } catch (e0) {} }
+        Supa.rerender();
+        if (active === 'supaPlayerSearch') {
+          var p2 = $('supaPlayerSearch');
+          if (p2) { try { p2.focus(); p2.setSelectionRange(s0, s1); } catch (e1) {} }
         }
       } else if (!sessionLost(r)) toast((r && r.error) || '플레이어 목록을 불러오지 못했습니다');
     });
@@ -844,7 +1307,8 @@ window.RA = window.RA || {};
     var pl = Supa.ui.players; if (!pl) return;
     for (var i = 0; i < pl.length; i++) {
       if (pl[i].id !== id) continue;
-      var f = ['nickname', 'rp', 'wins', 'losses', 'kills', 'keys', 'pickles', 'is_banned', 'is_subadmin'];
+      var f = ['nickname', 'rp', 'wins', 'losses', 'kills', 'keys', 'pickles', 'is_banned', 'is_subadmin',
+        'warn_count', 'last_warn', 'last_warn_at', 'muted_until', 'ban_reason', 'ban_until', 'kick_seq', 'created_at', 'last_seen', 'updated_at'];
       for (var j = 0; j < f.length; j++) if (r[f[j]] !== undefined) pl[i][f[j]] = r[f[j]];
       return;
     }
@@ -901,6 +1365,8 @@ window.RA = window.RA || {};
       clearAdminSession();
       Supa.ui.view = 'player'; Supa.ui.adminTab = 'stats';
       Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.editId = null; Supa.ui.confirm = null;
+      Supa.ui.audit = null; Supa.ui.auditFilter = 'all'; Supa.ui.auditQuery = '';
+      Supa.ui.dash.sel = null; Supa.ui.dash.confirm = null; Supa.ui.dash.draft = null; Supa.ui.dash.q = ''; Supa.ui.dash.filter = 'all';
       Supa.ui.msg = ''; Supa.ui.msgCls = '';
       Supa.rerender();
       sfx('ui');
@@ -908,29 +1374,201 @@ window.RA = window.RA || {};
     });
   }
 
+  /* --------------------------------------------------------- v16.0 admin actions */
+  function draftVal(key) {
+    var el = document.querySelector('#authCard [data-dfield="' + key + '"]');
+    if (el) return String(el.value == null ? '' : el.value);
+    var D = dashState();
+    return (D.draft && D.draft[key] != null) ? String(D.draft[key]) : '';
+  }
+
   function onPlayerAction(btn) {
     var act = btn.getAttribute('data-pact');
-    var id = btn.getAttribute('data-id');
-    if (!Supa.isAdminSession() || !id) return;
+    var D = dashState();
+    if (!Supa.isAdminSession()) return;
+
+    if (act === 'open') {
+      var oid = btn.getAttribute('data-id');
+      if (!oid) return;
+      sfx('ui'); D.sel = oid; D.confirm = null; D.draft = null;
+      Supa.rerender();
+      return;
+    }
+    if (act === 'back') { sfx('ui'); D.sel = null; D.confirm = null; D.draft = null; Supa.rerender(); return; }
+    if (act === 'cf-no') { sfx('ui'); D.confirm = null; Supa.rerender(); return; }
+
+    var id = D.sel || btn.getAttribute('data-id');
+    if (!id) return;
+    var p = playerById(id);
+    if (!p) { D.sel = null; Supa.rerender(); return; }
+
     function fail(r, fallback) { toast((r && r.error) || fallback); sfx('deny'); Supa.rerender(); }
     function selfSync() { if (id === Supa.playerId()) { try { Supa.syncFromSave(RA.G && RA.G.save, { silent: true }); } catch (e) {} } }
+    function emit(o) { try { if (RA.Mod && RA.Mod.emit) RA.Mod.emit(o); } catch (e) {} }
+    function audit(id2, action, detail) {
+      var pp = playerById(id2);
+      try {
+        Supa.adminLog(id2, action, detail).then(function (r) {
+          if (r && r.ok) { if (Supa.ui.adminTab === 'audit') loadAudit(); }
+          else localAudit(id2, action, detail, pp);
+        });
+      } catch (e) { localAudit(id2, action, detail, pp); }
+    }
+    function okPatch(r, extra) {
+      patchPlayerRow(id, r || {});
+      if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) { p[k] = extra[k]; if (Supa.ui.players) for (var i = 0; i < Supa.ui.players.length; i++) if (Supa.ui.players[i].id === id) Supa.ui.players[i][k] = extra[k]; }
+    }
+    function busyOn() { Supa.ui.busy = true; btn.disabled = true; }
+    function busyOff() { Supa.ui.busy = false; }
 
-    if (act === 'adj') {
-      var kind = btn.getAttribute('data-kind');
-      var d = parseInt(btn.getAttribute('data-d'), 10) || 0;
-      var dk = kind === 'keys' ? d : 0, dp = kind === 'riva' ? d : 0;
-      btn.disabled = true;
-      Supa.adminAdjust(id, dk, dp).then(function (r) {
+    /* ---------- 닉네임 변경 (최고/부관) ---------- */
+    if (act === 'save-nick') {
+      var nick = draftVal('nickname').trim();
+      if (!nick) { toast('닉네임을 1~16자로 입력해 주세요'); sfx('deny'); return; }
+      if (nick === p.nickname) { toast('닉네임이 그대로입니다'); return; }
+      if (Supa.ui.busy) return;
+      busyOn();
+      Supa.adminUpdatePlayer(id, { nickname: nick }).then(function (r) {
+        busyOff();
         if (r && r.ok) {
-          patchPlayerRow(id, r);
-          toast((dk ? '🔑 ' + (dk > 0 ? '+' : '') + dk + ' · ' : '💠 ' + (dp > 0 ? '+' : '') + dp + ' · ') + (r.nickname || '') +
-            ' (🔑 ' + fmt(r.keys) + ' · 💠 ' + fmt(r.pickles) + ')');
-          sfx('buy');
-          selfSync();
-          Supa.rerender();
+          okPatch(r);
+          D.draft = null;
+          toast('🪪 닉네임 변경 · ' + p.nickname + ' (ID ' + String(id).slice(0, 8) + '…)');
+          sfx('buy'); audit(id, 'nick', '닉네임 → ' + r.nickname); selfSync(); emit({ op: 'sync', to: id });
+        } else fail(r, '닉네임 변경에 실패했습니다');
+      });
+      return;
+    }
+
+    /* ---------- 능력치 저장 (최고관리자) ---------- */
+    if (act === 'save-stats') {
+      if (!Supa.isOwner()) { toast('최고관리자만 능력치를 수정할 수 있습니다'); sfx('deny'); return; }
+      if (Supa.ui.busy) return;
+      function num(k, cur) { var n = parseInt(draftVal(k), 10); if (!(n === n) || n < 0) n = parseInt(cur, 10) || 0; return Math.min(n, 9999999); }
+      var payload = { rp: num('rp', p.rp), wins: num('wins', p.wins), losses: num('losses', p.losses), kills: num('kills', p.kills) };
+      var diffs = [];
+      if (payload.rp !== (p.rp | 0)) diffs.push('RP ' + fmt(p.rp) + '→' + fmt(payload.rp));
+      if (payload.wins !== (p.wins | 0)) diffs.push('승 ' + fmt(p.wins) + '→' + fmt(payload.wins));
+      if (payload.losses !== (p.losses | 0)) diffs.push('패 ' + fmt(p.losses) + '→' + fmt(payload.losses));
+      if (payload.kills !== (p.kills | 0)) diffs.push('킬 ' + fmt(p.kills) + '→' + fmt(payload.kills));
+      if (!diffs.length) { toast('변경된 수치가 없습니다'); return; }
+      busyOn();
+      Supa.adminUpdatePlayer(id, payload).then(function (r) {
+        busyOff();
+        if (r && r.ok) {
+          okPatch(r); D.draft = null;
+          toast('📊 저장 완료 · ' + r.nickname + ' (' + diffs.join(' · ') + ')');
+          sfx('buy'); audit(id, 'update', diffs.join(' · ')); selfSync(); emit({ op: 'sync', to: id });
+        } else fail(r, '저장에 실패했습니다');
+      });
+      return;
+    }
+
+    /* ---------- 열쇠/리바 증감 (최고관리자) ---------- */
+    if (act === 'adj') {
+      if (!Supa.isOwner()) { toast('최고관리자만 지급/차감할 수 있습니다'); sfx('deny'); return; }
+      var kind = btn.getAttribute('data-kind');
+      var dd = parseInt(btn.getAttribute('data-d'), 10) || 0;
+      var dk = kind === 'keys' ? dd : 0, dp = kind === 'riva' ? dd : 0;
+      busyOn();
+      Supa.adminAdjust(id, dk, dp).then(function (r) {
+        busyOff();
+        if (r && r.ok) {
+          okPatch(r);
+          var txt = (dk ? '🔑 ' + (dk > 0 ? '+' : '') + dk : '💠 ' + (dp > 0 ? '+' : '') + dp) + ' · ' + (r.nickname || '');
+          toast(txt + ' (🔑 ' + fmt(r.keys) + ' · 💠 ' + fmt(r.pickles) + ')');
+          sfx('buy'); audit(id, 'adjust', (dk ? '🔑 ' + (dk > 0 ? '+' : '') + dk : '💠 ' + (dp > 0 ? '+' : '') + dp) + ' → 🔑 ' + fmt(r.keys) + ' · 💠 ' + fmt(r.pickles));
+          selfSync(); emit({ op: 'sync', to: id }); Supa.rerender();
         } else fail(r, '지급/차감에 실패했습니다');
       });
       return;
+    }
+    if (act === 'set-keys' || act === 'set-riva') {
+      if (!Supa.isOwner()) { toast('최고관리자만 설정할 수 있습니다'); sfx('deny'); return; }
+      var isKeys = act === 'set-keys';
+      var raw = draftVal(isKeys ? 'setkeys' : 'setriva').trim();
+      var want = parseInt(raw, 10);
+      if (raw === '' || !(want === want) || want < 0) { toast(isKeys ? '🔑 열쇠 수를 0 이상으로 입력해 주세요' : '💠 리바 수를 0 이상으로 입력해 주세요'); sfx('deny'); return; }
+      want = Math.min(want, 9999999);
+      var cur = isKeys ? (p.keys | 0) : (p.pickles | 0);
+      var delta = want - cur;
+      if (!delta) { toast('이미 ' + fmt(want) + ' 입니다'); return; }
+      busyOn();
+      Supa.adminAdjust(id, isKeys ? delta : 0, isKeys ? 0 : delta).then(function (r) {
+        busyOff();
+        if (r && r.ok) {
+          okPatch(r);
+          if (D.draft) { delete D.draft[isKeys ? 'setkeys' : 'setriva']; if (!Object.keys(D.draft).length) D.draft = null; }
+          toast((isKeys ? '🔑 ' : '💠 ') + fmt(cur) + ' → ' + fmt(want) + ' · ' + (r.nickname || ''));
+          sfx('buy'); audit(id, 'adjust', (isKeys ? '🔑 직접 설정 ' : '💠 직접 설정 ') + fmt(cur) + ' → ' + fmt(want));
+          selfSync(); emit({ op: 'sync', to: id }); Supa.rerender();
+        } else fail(r, '설정에 실패했습니다');
+      });
+      return;
+    }
+
+    /* ---------- 경고 (최고/부관) ---------- */
+    if (act === 'warn') {
+      var wmsg = draftVal('warn').trim();
+      if (!wmsg) { toast('경고 문구를 입력해 주세요'); sfx('deny'); return; }
+      busyOn();
+      Supa.adminWarn(id, wmsg).then(function (r) {
+        busyOff();
+        if (r && r.ok) {
+          okPatch(r);
+          if (D.draft) { delete D.draft.warn; if (!Object.keys(D.draft).length) D.draft = null; }
+          toast('⚠️ 경고 발송 · ' + (r.nickname || '') + ' (' + (r.warn_count | 0) + '회 누적)');
+          sfx('deny'); emit({ op: 'warn', to: id, msg: wmsg });
+          if (Supa.ui.adminTab === 'audit') loadAudit();
+          Supa.rerender();
+        } else fail(r, '경고 발송에 실패했습니다');
+      });
+      return;
+    }
+
+    /* ---------- 채팅 뮤트 (최고/부관) ---------- */
+    if (act === 'mute') {
+      var mins = parseInt(btn.getAttribute('data-min'), 10) || 0;
+      var mreason = draftVal('muteReason').trim();
+      busyOn();
+      Supa.adminMute(id, mins, mins > 0 ? mreason : '').then(function (r) {
+        busyOff();
+        if (r && r.ok) {
+          okPatch(r, { muted_until: r.muted_until });
+          if (D.draft) { delete D.draft.muteReason; if (!Object.keys(D.draft).length) D.draft = null; }
+          if (mins > 0) {
+            toast('🔇 채팅 뮤트 ' + (mins >= 1440 ? (mins / 1440) + '시간' : (mins >= 60 ? (mins / 60) + '시간' : mins + '분')) + ' · ' + (r.nickname || ''));
+            emit({ op: 'mute', to: id, minutes: mins, until: r.muted_until, reason: mreason });
+          } else {
+            toast('🔊 채팅 뮤트 해제 · ' + (r.nickname || ''));
+            emit({ op: 'unmute', to: id });
+          }
+          sfx('ui');
+          if (Supa.ui.adminTab === 'audit') loadAudit();
+          Supa.rerender();
+        } else fail(r, '뮤트 처리에 실패했습니다');
+      });
+      return;
+    }
+
+    /* ---------- 강제 킥 (최고/부관) ---------- */
+    if (act === 'kick') { D.confirm = { id: id, kind: 'kick', reason: draftVal('kickReason').trim() }; sfx('ui'); Supa.rerender(); return; }
+
+    /* ---------- 차단 / 해제 (최고/부관) ---------- */
+    if (act === 'ban') {
+      var wantBan = btn.getAttribute('data-banned') !== '0';
+      if (wantBan) {
+        D.confirm = { id: id, kind: 'ban', days: parseInt(btn.getAttribute('data-days'), 10) || 0, reason: draftVal('banReason').trim() };
+      } else {
+        D.confirm = { id: id, kind: 'unban' };
+      }
+      sfx('ui'); Supa.rerender(); return;
+    }
+
+    /* ---------- 최고관리자 전용 도구 ---------- */
+    if (act === 'sub') {
+      if (!Supa.isOwner()) { toast('최고관리자만 부관리자를 임명/해제할 수 있습니다'); sfx('deny'); return; }
+      D.confirm = { id: id, kind: 'sub' }; sfx('ui'); Supa.rerender(); return;
     }
     if (act === 'unlockall') {
       if (!Supa.isOwner()) { toast('최고관리자만 전체 무기를 해금해 줄 수 있습니다'); sfx('deny'); return; }
@@ -940,10 +1578,10 @@ window.RA = window.RA || {};
         try { if (RA.Core && RA.Core.restoreOwnerLoadout) RA.Core.restoreOwnerLoadout(); } catch (eU2) {}
         sfx('unlock');
         toast(nu > 0 ? '🔓 내 전체 무기 ' + nu + '종 해금 완료! (일반 48 + 👑 OP 9 = 57종)' : '🔓 모든 무기가 이미 해금되어 있습니다 (일반 48 + 👑 OP 9 = 57종)');
+        audit(id, 'unlockall', '내 전체 무기 해금');
         Supa.rerender();
         return;
       }
-      // other players: weapon unlocks are device-local, so grant the full catalog key value via the existing RPC
       var totalKeys = 0;
       (RA.WEAPON_ORDER || []).forEach(function (wid) {
         var w = RA.WEAPONS[wid]; if (!w) return;
@@ -951,85 +1589,146 @@ window.RA = window.RA || {};
         if ((w.keyCost || 0) > 0) totalKeys += (RA.Core && RA.Core.priceOf) ? RA.Core.priceOf(w.keyCost) : w.keyCost;
       });
       if (totalKeys <= 0) { toast('지급할 열쇠가 없습니다'); return; }
-      btn.disabled = true;
-      Supa.adminAdjust(id, totalKeys, 0).then(function (r) {
-        if (r && r.ok) {
-          patchPlayerRow(id, r);
-          toast('🔓 전체 무기 해금용 🔑 ' + totalKeys + '개를 ' + (r.nickname || '') + '에게 지급했습니다 (무기 해금은 기기 저장)');
-          sfx('unlock');
-          Supa.rerender();
-        } else fail(r, '지급에 실패했습니다');
-      });
+      D.confirm = { id: id, kind: 'unlockall', keys: totalKeys }; sfx('ui'); Supa.rerender(); return;
+    }
+    if (act === 'gift') {
+      if (!Supa.isOwner()) { toast('최고관리자만 선물할 수 있습니다'); sfx('deny'); return; }
+      D.confirm = { id: id, kind: 'gift', kind2: btn.getAttribute('data-kind'), d: parseInt(btn.getAttribute('data-d'), 10) || 0 }; sfx('ui'); Supa.rerender(); return;
+    }
+    if (act === 'reset') {
+      if (!Supa.isOwner()) { toast('최고관리자만 기록을 초기화할 수 있습니다'); sfx('deny'); return; }
+      D.confirm = { id: id, kind: 'reset' }; sfx('ui'); Supa.rerender(); return;
+    }
+    if (act === 'delete') {
+      if (!Supa.isOwner()) { toast('최고관리자만 유저를 삭제할 수 있습니다'); sfx('deny'); return; }
+      D.confirm = { id: id, kind: 'delete' }; sfx('ui'); Supa.rerender(); return;
+    }
+    if (act === 'sync') {
+      emit({ op: 'sync', to: id });
+      if (id === Supa.playerId()) selfSync();
+      toast('🔄 ' + (p.nickname || '') + '에게 즉시 동기화 요청을 보냈습니다');
+      sfx('ui');
       return;
     }
-    if (act === 'edit') { Supa.ui.editId = id; Supa.ui.confirm = null; sfx('ui'); Supa.rerender(); return; }
-    if (act === 'cancel-edit') { Supa.ui.editId = null; Supa.rerender(); return; }
-    if (act === 'save-edit') { saveEdit(id); return; }
-    if (act === 'reset') { Supa.ui.confirm = { id: id, kind: 'reset' }; Supa.ui.editId = null; sfx('ui'); Supa.rerender(); return; }
-    if (act === 'delete') { Supa.ui.confirm = { id: id, kind: 'delete' }; Supa.ui.editId = null; sfx('ui'); Supa.rerender(); return; }
-    if (act === 'cancel-confirm') { Supa.ui.confirm = null; Supa.rerender(); return; }
-    if (act === 'confirm-reset') {
-      Supa.ui.confirm = null;
-      Supa.adminResetPlayer(id).then(function (r) {
-        if (r && r.ok) { patchPlayerRow(id, r); toast('↺ 기록을 초기화했습니다 · ' + (r.nickname || '')); sfx('buy'); selfSync(); Supa.rerender(); }
-        else fail(r, '초기화에 실패했습니다');
-      });
-      return;
-    }
-    if (act === 'confirm-delete') {
-      Supa.ui.confirm = null;
-      Supa.adminDeletePlayer(id).then(function (r) {
-        if (r && r.ok) {
-          if (Supa.ui.players) Supa.ui.players = Supa.ui.players.filter(function (p) { return p.id !== id; });
-          toast('🗑️ 플레이어를 삭제했습니다 · ' + (r.nickname || '')); sfx('buy'); Supa.rerender();
-        } else fail(r, '삭제에 실패했습니다');
-      });
-      return;
-    }
-    if (act === 'ban') {
-      var was = btn.getAttribute('data-banned') === '1';
-      Supa.adminBan(id, !was).then(function (r) {
-        if (r && r.ok) { patchPlayerRow(id, r); toast(!was ? '🚫 차단했습니다 · ' + (r.nickname || '') : '✅ 차단을 해제했습니다 · ' + (r.nickname || '')); sfx(!was ? 'deny' : 'buy'); Supa.rerender(); }
-        else fail(r, '처리에 실패했습니다');
-      });
-      return;
-    }
-    if (act === 'sub') {
-      var isSub = btn.getAttribute('data-sub') === '1';
-      Supa.adminSetSubadmin(id, !isSub).then(function (r) {
-        if (r && r.ok) { patchPlayerRow(id, r); toast(!isSub ? '🛡️ 부관리자로 임명했습니다 · ' + (r.nickname || '') : '🛡️ 부관리자에서 해제했습니다 · ' + (r.nickname || '')); sfx('buy'); Supa.rerender(); }
-        else fail(r, '처리에 실패했습니다');
-      });
-      return;
-    }
-  }
 
-  function saveEdit(id) {
-    var box = document.querySelector('#authCard .sac-pcard[data-pid="' + id + '"]');
-    if (!box) return;
-    function val(f) { var el = box.querySelector('[data-efield="' + f + '"]'); return el ? el.value : ''; }
-    var nick = String(val('nickname') || '').trim();
-    if (!nick) { toast('닉네임을 1~16자로 입력해 주세요'); sfx('deny'); return; }
-    var payload = { nickname: nick };
-    if (Supa.isOwner()) {
-      ['rp', 'wins', 'losses', 'kills'].forEach(function (f) {
-        var n = parseInt(val(f), 10); if (!(n === n) || n < 0) n = 0;
-        payload[f] = n;
-      });
-    }
-    if (Supa.ui.busy) return;
-    Supa.ui.busy = true;
-    Supa.adminUpdatePlayer(id, payload).then(function (r) {
-      Supa.ui.busy = false;
-      if (r && r.ok) {
-        patchPlayerRow(id, r);
-        Supa.ui.editId = null;
-        toast('✏️ 저장 완료 · ' + r.nickname + ' (RP ' + fmt(r.rp) + ' · 승 ' + fmt(r.wins) + ' · 킬 ' + fmt(r.kills) + ')');
-        sfx('buy');
-        if (id === Supa.playerId()) { try { Supa.syncFromSave(RA.G && RA.G.save, { silent: true }); } catch (e) {} }
-      } else { toast((r && r.error) || '저장에 실패했습니다'); sfx('deny'); }
+    /* ---------- 확인 팝업 승인 ---------- */
+    if (act === 'cf-yes') {
+      var cf = D.confirm;
+      if (!cf || cf.id !== id) { D.confirm = null; Supa.rerender(); return; }
+      D.confirm = null;
+      if (cf.kind === 'kick') {
+        busyOn();
+        Supa.adminKick(id, cf.reason || '').then(function (r) {
+          busyOff();
+          if (r && r.ok) {
+            okPatch(r);
+            toast('👢 강제 퇴장 · ' + (r.nickname || '') + (cf.reason ? ' · ' + cf.reason : ''));
+            sfx('deny'); emit({ op: 'kick', to: id, reason: cf.reason || '' });
+            if (Supa.ui.adminTab === 'audit') loadAudit();
+          } else toast((r && r.error) || '강제 퇴장에 실패했습니다');
+          Supa.rerender();
+        });
+        return;
+      }
+      if (cf.kind === 'ban') {
+        busyOn();
+        Supa.adminBan(id, true, cf.reason || '', cf.days || 0).then(function (r) {
+          busyOff();
+          if (r && r.ok) {
+            okPatch(r, { is_banned: r.is_banned, ban_reason: r.ban_reason, ban_until: r.ban_until });
+            toast('🚫 ' + (cf.days > 0 ? cf.days + '일' : '영구') + ' 차단 · ' + (r.nickname || ''));
+            sfx('deny'); emit({ op: 'ban', to: id, reason: cf.reason || '', until: r.ban_until || null });
+            if (Supa.ui.adminTab === 'audit') loadAudit();
+          } else toast((r && r.error) || '차단에 실패했습니다');
+          Supa.rerender();
+        });
+        return;
+      }
+      if (cf.kind === 'unban') {
+        busyOn();
+        Supa.adminBan(id, false).then(function (r) {
+          busyOff();
+          if (r && r.ok) {
+            okPatch(r, { is_banned: false, ban_reason: null, ban_until: null });
+            toast('✅ 차단 해제 · ' + (r.nickname || ''));
+            sfx('buy'); emit({ op: 'sync', to: id });
+            if (Supa.ui.adminTab === 'audit') loadAudit();
+          } else toast((r && r.error) || '차단 해제에 실패했습니다');
+          Supa.rerender();
+        });
+        return;
+      }
+      if (cf.kind === 'sub') {
+        busyOn();
+        var wasSub = !!p.is_subadmin;
+        Supa.adminSetSubadmin(id, !wasSub).then(function (r) {
+          busyOff();
+          if (r && r.ok) {
+            okPatch(r);
+            toast(!wasSub ? '🛡️ 부관리자로 임명했습니다 · ' + (r.nickname || '') : '🛡️ 부관리자에서 해제했습니다 · ' + (r.nickname || ''));
+            sfx('buy'); audit(id, !wasSub ? 'sub' : 'unsub', !wasSub ? '부관리자 임명' : '부관리자 해제'); emit({ op: 'sync', to: id });
+          } else toast((r && r.error) || '처리에 실패했습니다');
+          Supa.rerender();
+        });
+        return;
+      }
+      if (cf.kind === 'unlockall') {
+        busyOn();
+        Supa.adminAdjust(id, cf.keys | 0, 0).then(function (r) {
+          busyOff();
+          if (r && r.ok) {
+            okPatch(r);
+            toast('🔓 전체 무기 해금용 🔑 ' + fmt(cf.keys) + '개를 ' + (r.nickname || '') + '에게 지급했습니다 (무기 해금은 기기 저장)');
+            sfx('unlock'); audit(id, 'unlockall', '🔓 전체 무기 해금 · 🔑 +' + fmt(cf.keys)); emit({ op: 'sync', to: id });
+          } else toast((r && r.error) || '지급에 실패했습니다');
+          Supa.rerender();
+        });
+        return;
+      }
+      if (cf.kind === 'gift') {
+        var dk2 = cf.kind2 === 'keys' ? (cf.d | 0) : 0, dp2 = cf.kind2 === 'riva' ? (cf.d | 0) : 0;
+        busyOn();
+        Supa.adminAdjust(id, dk2, dp2).then(function (r) {
+          busyOff();
+          if (r && r.ok) {
+            okPatch(r);
+            toast('🎁 선물 완료 · ' + (r.nickname || '') + ' (' + (dk2 ? '🔑 +' + dk2 : '💠 +' + dp2) + ')');
+            sfx('buy'); audit(id, 'gift', (dk2 ? '🔑 +' + dk2 : '💠 +' + dp2) + ' · 🔑 ' + fmt(r.keys) + ' · 💠 ' + fmt(r.pickles)); emit({ op: 'sync', to: id });
+          } else toast((r && r.error) || '선물에 실패했습니다');
+          Supa.rerender();
+        });
+        return;
+      }
+      if (cf.kind === 'reset') {
+        busyOn();
+        Supa.adminResetPlayer(id).then(function (r) {
+          busyOff();
+          if (r && r.ok) {
+            okPatch(r);
+            toast('↺ 기록을 초기화했습니다 · ' + (r.nickname || ''));
+            sfx('buy'); audit(id, 'reset', '기록 초기화 (RP·승·패·킬 → 0)'); selfSync(); emit({ op: 'sync', to: id });
+          } else toast((r && r.error) || '초기화에 실패했습니다');
+          Supa.rerender();
+        });
+        return;
+      }
+      if (cf.kind === 'delete') {
+        busyOn();
+        var delName = p.nickname;
+        Supa.adminDeletePlayer(id).then(function (r) {
+          busyOff();
+          if (r && r.ok) {
+            if (Supa.ui.players) Supa.ui.players = Supa.ui.players.filter(function (x) { return x.id !== id; });
+            D.sel = null; D.draft = null;
+            toast('🗑️ 플레이어를 삭제했습니다 · ' + (r.nickname || delName));
+            sfx('buy'); audit(null, 'delete', delName + ' 삭제');
+          } else toast((r && r.error) || '삭제에 실패했습니다');
+          Supa.rerender();
+        });
+        return;
+      }
       Supa.rerender();
-    });
+    }
   }
 
   function saveSettings(ev) {
@@ -1058,6 +1757,8 @@ window.RA = window.RA || {};
             });
           }
         } catch (e4) {}
+        try { if (RA.Mod && RA.Mod.emit && r.settings.notice_enabled && r.settings.notice_text) RA.Mod.emit({ op: 'announce', text: r.settings.notice_text, style: r.settings.notice_style || 'info' }); } catch (eAnn) {}
+        try { Supa.adminLog(null, 'notice', (r.settings.notice_enabled ? '공지 ON · ' : '공지 OFF · ') + String(r.settings.notice_text || '').slice(0, 80)).then(function () { if (Supa.ui.adminTab === 'audit') loadAudit(); }); } catch (eLg) {}
         sfx('buy');
         Supa.rerender();
         Supa.setMsg('설정이 저장되었습니다 · 공지/배율이 즉시 반영되었습니다', 'ok');
@@ -1176,11 +1877,41 @@ window.RA = window.RA || {};
     var rp = $('supaRefreshPlayers');
     if (rp) rp.addEventListener('click', function () { sfx('ui'); reloadPlayers(); });
 
+    /* --- v16.0 dashboard bindings (client-side search / filter / sort) --- */
     var ps = $('supaPlayerSearch');
     if (ps) ps.addEventListener('input', function () {
-      Supa.ui.playerQuery = ps.value || '';
-      if (Supa.ui.searchTimer) clearTimeout(Supa.ui.searchTimer);
-      Supa.ui.searchTimer = setTimeout(function () { Supa.ui.searchTimer = 0; reloadPlayers(); }, 300);
+      Supa.ui.dash.q = ps.value || '';
+      dashPaintList();
+    });
+    var ds = $('dashSort');
+    if (ds) ds.addEventListener('change', function () {
+      Supa.ui.dash.sort = ds.value || 'rp';
+      dashPaintList();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#authCard [data-dfilter]'), function (c) {
+      c.addEventListener('click', function () {
+        sfx('ui');
+        Supa.ui.dash.filter = c.getAttribute('data-dfilter') || 'all';
+        Supa.rerender();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#authCard [data-dfield]'), function (inp) {
+      inp.addEventListener('input', function () {
+        var D = Supa.ui.dash; var sel = D.sel; if (!sel) return;
+        if (!D.draft || D.draft.id !== sel) D.draft = { id: sel };
+        D.draft[inp.getAttribute('data-dfield')] = inp.value;
+      });
+    });
+    var as = $('dashAuditSearch');
+    if (as) as.addEventListener('input', function () { Supa.ui.auditQuery = as.value || ''; auditPaint(); });
+    var ar = $('dashAuditRefresh');
+    if (ar) ar.addEventListener('click', function () { sfx('ui'); Supa.ui.audit = null; auditPaint(); loadAudit(); });
+    Array.prototype.forEach.call(document.querySelectorAll('#authCard [data-afilter]'), function (c) {
+      c.addEventListener('click', function () {
+        sfx('ui');
+        Supa.ui.auditFilter = c.getAttribute('data-afilter') || 'all';
+        Supa.rerender();
+      });
     });
 
     Array.prototype.forEach.call(document.querySelectorAll('#authCard [data-sac-tab]'), function (t) {
@@ -1188,59 +1919,15 @@ window.RA = window.RA || {};
         sfx('ui');
         Supa.ui.adminTab = t.getAttribute('data-sac-tab') || 'stats';
         Supa.ui.msg = ''; Supa.ui.msgCls = '';
+        Supa.ui.dash.confirm = null;
         Supa.rerender();
         if (Supa.ui.adminTab === 'players' && Supa.ui.players === null) reloadPlayers();
         if (Supa.ui.adminTab === 'stats' && Supa.ui.stats === null) loadAdminData();
+        if (Supa.ui.adminTab === 'audit') loadAudit();
       });
     });
 
-    Array.prototype.forEach.call(document.querySelectorAll('#authCard [data-pact]'), function (b) {
-      b.addEventListener('click', function () { onPlayerAction(b); });
-    });
-
-    Array.prototype.forEach.call(document.querySelectorAll('#authCard .sac-sw[data-cheat]'), function (b) {
-      b.addEventListener('click', function () {
-        var k = b.getAttribute('data-cheat');
-        if (!Supa.isOwner()) return;
-        RA.AdminCheats[k] = !RA.AdminCheats[k];
-        var on = !!RA.AdminCheats[k];
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-checked', on ? 'true' : 'false');
-        var st = b.querySelector('.sac-sw-state');
-        if (st) st.textContent = on ? 'ON' : 'OFF';
-        RA.Sfx.play(on ? 'buy' : 'ui');
-      });
-    });
-
-    var spd = $('sacSpeed');
-    if (spd) spd.addEventListener('input', function () {
-      if (!Supa.isOwner()) return;
-      var v = parseFloat(spd.value); if (!(v === v)) return;
-      v = Math.max(1, Math.min(2.5, Math.round(v * 10) / 10));
-      RA.AdminCheats.speed = v;
-      var el = $('sacSpeedVal'); if (el) el.textContent = v.toFixed(1) + '×';
-    });
-    var jmp = $('sacJump');
-    if (jmp) jmp.addEventListener('input', function () {
-      if (!Supa.isOwner()) return;
-      var v = parseFloat(jmp.value); if (!(v === v)) return;
-      v = Math.max(1, Math.min(2.5, Math.round(v * 10) / 10));
-      RA.AdminCheats.jump = v;
-      var el = $('sacJumpVal'); if (el) el.textContent = v.toFixed(1) + '×';
-    });
-
-    var ua = $('supaUnlockAll');
-    if (ua) ua.addEventListener('click', function () {
-      if (!Supa.isOwner()) return;
-      var n = 0;
-      try { n = (RA.Core && RA.Core.unlockAllWeapons) ? RA.Core.unlockAllWeapons() : 0; } catch (e) { n = 0; }
-      RA.Sfx.play('unlock');
-      try { if (RA.Core && RA.Core.restoreOwnerLoadout) RA.Core.restoreOwnerLoadout(); } catch (eU3) {}
-      toast(n > 0 ? '🔓 전체 무기 ' + n + '종 즉시 해금 완료! (기본 48 + 👑 OP 9 = 57종 · 무기고에서 바로 장착)' : '🔓 모든 무기가 이미 해금되어 있습니다 (기본 48 + 👑 OP 9 = 57종)');
-    });
-
-    var sk = $('supaSelfKeys'); if (sk) sk.addEventListener('click', function () { sfx('ui'); selfGrant(100, 0); });
-    var sv = $('supaSelfRiva'); if (sv) sv.addEventListener('click', function () { sfx('ui'); selfGrant(0, 1000); });
+    bindPacts(document);
   }
 
   Supa.readDraft = function () {

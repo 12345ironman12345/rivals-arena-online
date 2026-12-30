@@ -1784,6 +1784,8 @@ window.RA = window.RA || {};
 
   Core.startMatch = function (opts) {
     opts = opts || {};
+    /* v16.0 — banned players (admin ban via realtime / server row) cannot start a match */
+    try { if (RA.Supa && RA.Supa.isBanned && RA.Supa.isBanned() && !opts.skipPicker) { toast('🚫 차단된 계정입니다 · 관리자에게 문의하세요'); return; } } catch (eBan0) {}
     try { Core.closeMatchSheet(); } catch (eMs0) {}
     try { Core.closeSheet(true); } catch (eSh0) {}
     if (RA.Hub && RA.Hub.hardStop) { try { RA.Hub.hardStop(); } catch (eH0) {} }
@@ -1843,6 +1845,7 @@ window.RA = window.RA || {};
     if (oc && oc.kind === 'pvp' && RA.PVP && RA.PVP.onMatchBuilt) { try { RA.PVP.onMatchBuilt(oc); } catch (ePvB) {} }
     Core.resetAdminCheats();
     G.screen = 'game';
+    try { if (RA.Mod && RA.Mod.push) RA.Mod.push(); } catch (eModP) {}   /* v16.0 — online where=match */
     document.body.classList.add('in-game');
     $('lobby').classList.add('hidden'); $('armory').classList.add('hidden');
     var qs0 = $('quests'); if (qs0) qs0.classList.add('hidden');
@@ -2071,6 +2074,7 @@ window.RA = window.RA || {};
     exitPointerLock();
     RA.FPS.clearInput(); RA.FPS.resetFX();
     if (RA.TD) RA.TD.resetFX();
+    try { if (RA.Mod && RA.Mod.push) RA.Mod.push(); } catch (eModP2) {}   /* v16.0 — online where update */
     renderLobby();
     // v9.0 — ALWAYS return to the walkable 3D lobby hub (no 2D menu screen in front)
     G.tab = 'play';

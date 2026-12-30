@@ -1736,6 +1736,7 @@ window.RA = window.RA || {};
     loadLeaderboard();
     var ch = ensureChannel();
     if (ch) { try { ch.syncPresence(hubPayload()); } catch (e2) {} }
+    try { if (RA.Mod && RA.Mod.push) RA.Mod.push(); } catch (eModP) {}   /* v16.0 — online where=3D 로비 */
     var pr = $('hubPrompt'); if (pr) pr.classList.add('hidden');
     if (RA.Chat && RA.Chat.syncChrome) { try { RA.Chat.syncChrome(); } catch (e3) {} }
     var tip = $('hubTip');
@@ -1744,6 +1745,7 @@ window.RA = window.RA || {};
   };
   Hub.hardStop = function () {
     if (HUB.active) { HUB.active = false; leaveChannel(); }
+    try { if (RA.Mod && RA.Mod.push) RA.Mod.push(); } catch (eModP2) {}   /* v16.0 — online where update */
     document.body.classList.remove('in-hub');
     var hub = $('hub'); if (hub) hub.classList.add('hidden');
     var pr = $('hubPrompt'); if (pr) pr.classList.add('hidden');

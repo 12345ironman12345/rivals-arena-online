@@ -420,7 +420,8 @@ window.RA = window.RA || {};
     '  float diff = max(dot(n, normalize(uLight)), 0.0);',
     '  float gm = step(uAlpha, 0.99);',            // v12.0 — translucent glass pass (vCol.a = glass opacity)
     // v13.0 — richer tonal range: lower ambient, stronger key light, ground-contact darkening, cool-shadow/warm-key split
-    '  float lit = 0.80 + 0.34 * diff + 0.10 * max(n.y, 0.0) - 0.10 * (1.0 - smoothstep(0.0, 1.9, vWP.y));',
+    '  float up = max(n.y, 0.0);',
+    '  float lit = 0.76 + 0.34 * diff * (1.0 - 0.30 * up) + 0.07 * up - 0.09 * (1.0 - smoothstep(0.0, 1.9, vWP.y));',
     '  float em = (1.0 - gm) * step(0.5, vCol.a);',
     '  float pulse = 1.0;',
     '  if (vCol.a > 1.5 && gm < 0.5) pulse = 0.93 + 0.09 * sin(uTime * 5.0 + vWP.y * 2.0 + vWP.x * 0.7);',

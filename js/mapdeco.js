@@ -655,7 +655,7 @@ window.RA = window.RA || {};
   var CONF = {
     arena: { floor: ['#33405a', 16, 0.30], wallCol: '#2b3546', capCol: '#141b28', step: 9,
       rotunda: { r: 2.4, h: 11.5, col: '#3c4a62', trim: '#7fb4ff', roof: '#3f7bd6', roofH: 4.5, glow: '#ffd34d', inset: 2.2 } },
-    crossroads: { floor: ['#cfd9e4', 12, 0.30], wallCol: '#6a7890', capCol: '#3a475e', step: 10, pilCol: '#8a9ab4' },
+    crossroads: { floor: ['#a9b8cb', 12, 0.30], wallCol: '#6a7890', capCol: '#3a475e', step: 10, pilCol: '#8a9ab4' },
     starship: { floor: ['#dbe7f8', 8, 0.42], wallCol: '#c9daee', capCol: '#39e6ff', step: 9.4, pilCol: '#e8f2fd' },
     warehouse: { floor: ['#d9c7a2', 1, 0.45], wallCol: '#c9b48c', capCol: '#8f7a55', step: 9, pilCol: '#a8946c' },
     rooftop: { floor: ['#8a98b8', 9, 0.42], wallCol: '#59688c', capCol: '#3f4c6b', step: 9.5, pilCol: '#7385ac' },

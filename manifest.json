@@ -1,7 +1,7 @@
 {
   "name": "RIVALS ARENA — 3D Online",
   "short_name": "RIVALS ARENA",
-  "description": "브라우저에서 바로 즐기는 무료 3D 아케이드 슈터 — 57종 무기 · 24개 아레나 · 실시간 PvP · 실시간 채팅 · 3D 로비 허브. Free browser 3D arcade shooter with 57 weapons, 24 arenas, live PvP, live chat and a walkable 3D lobby hub.",
+  "description": "브라우저에서 바로 즐기는 무료 3D 아케이드 슈터 — 57종 무기 · 28개 아레나 · 실시간 PvP · 실시간 채팅 · 3D 로비 허브. Free browser 3D arcade shooter with 57 weapons, 28 arenas, live PvP, live chat and a walkable 3D lobby hub.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

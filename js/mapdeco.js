@@ -653,8 +653,8 @@ window.RA = window.RA || {};
      MAP CONFIG (floor overlay + generic wall/backdrop params)
      ============================================================ */
   var CONF = {
-    arena: { floor: ['#dbe9fb', 16, 0.30], wallCol: '#e6eef8', capCol: '#b9cbe0', step: 9,
-      rotunda: { r: 2.4, h: 11.5, col: '#eef4fb', trim: '#7fb4ff', roof: '#3f7bd6', roofH: 4.5, glow: '#ffd34d', inset: 2.2 } },
+    arena: { floor: ['#33405a', 16, 0.30], wallCol: '#2b3546', capCol: '#141b28', step: 9,
+      rotunda: { r: 2.4, h: 11.5, col: '#3c4a62', trim: '#7fb4ff', roof: '#3f7bd6', roofH: 4.5, glow: '#ffd34d', inset: 2.2 } },
     crossroads: { floor: ['#cfd9e4', 12, 0.30], wallCol: '#6a7890', capCol: '#3a475e', step: 10, pilCol: '#8a9ab4' },
     starship: { floor: ['#dbe7f8', 8, 0.42], wallCol: '#c9daee', capCol: '#39e6ff', step: 9.4, pilCol: '#e8f2fd' },
     warehouse: { floor: ['#d9c7a2', 1, 0.45], wallCol: '#c9b48c', capCol: '#8f7a55', step: 9, pilCol: '#a8946c' },
@@ -699,11 +699,11 @@ function trArena(A, map, o) {
   var bt = hideBox(map, 0, 0, 3.2, 3.2, 5.2, 1.1)[0];
   if (bt) {
     bt.dv = 1;
-    mCyl(A, 0, 0, 1.1, 3.6, 1.7, 1.58, 14, cA('#eef4fb'), 0, 0.45, false, false);
-    mCyl(A, 0, 0, 3.6, 4.25, 1.58, 1.52, 14, cA('#dfe9f4'), 1, 0.45, false, false);
-    mCyl(A, 0, 0, 4.25, 4.62, 1.52, 1.86, 14, cA('#c7d6e6'), 1, 0.45, true, false);
-    mRing(A, 0, 0, 4.66, 1.30, 1.56, 16, cA('#2f8bff', 2), FLAT, 0);
-    mRing(A, 0, 0, 5.04, 1.30, 1.56, 16, cA('#ff4655', 2), FLAT, 0);
+    mCyl(A, 0, 0, 1.1, 3.6, 1.7, 1.58, 14, cA('#4d5b74'), 0, 0.45, false, false);
+    mCyl(A, 0, 0, 3.6, 4.25, 1.58, 1.52, 14, cA('#414e65'), 1, 0.45, false, false);
+    mCyl(A, 0, 0, 4.25, 4.62, 1.52, 1.86, 14, cA('#57657e'), 1, 0.45, true, false);
+    mRing(A, 0, 0, 4.66, 1.30, 1.56, 16, cA('#3d8bff', 2), FLAT, 0);
+    mRing(A, 0, 0, 5.04, 1.30, 1.56, 16, cA('#ff4d5c', 2), FLAT, 0);
     mCyl(A, 0, 0, 6.3, 6.9, 0.9, 0.78, 14, cA('#e9f9ff', 1), FLAT, 0.5, true, false);
     mSphere(A, 0, 7.35, 0, 0.55, 4, 10, cA('#ffffff', 1), FLAT, 1.0);
     mCyl(A, 0, 0, 7.85, 8.55, 0.4, 0.12, 8, cA('#ffd34d', 2), FLAT, 0.6, false, false);
@@ -714,18 +714,18 @@ function trArena(A, map, o) {
     var b = hideBox(map, c0[0], c0[1], 1.5, 1.5, 13, 0)[0];
     if (!b) return;
     b.dv = 1;
-    mCyl(A, c0[0], c0[1], 0, 0.6, 1.15, 0.9, 10, cA('#7c8ea6'), 1, 0.5, true, false);
-    mCyl(A, c0[0], c0[1], 0.6, 11.6, 0.9, 0.55, 10, cA('#8fa2ba'), 1, 0.5, false, false);
-    mCyl(A, c0[0], c0[1], 11.6, 12.7, 0.55, 1.05, 10, cA('#a9bccf'), 1, 0.5, true, false);
+    mCyl(A, c0[0], c0[1], 0, 0.6, 1.15, 0.9, 10, cA('#34404f'), 1, 0.5, true, false);
+    mCyl(A, c0[0], c0[1], 0.6, 11.6, 0.9, 0.55, 10, cA('#42506a'), 1, 0.5, false, false);
+    mCyl(A, c0[0], c0[1], 11.6, 12.7, 0.55, 1.05, 10, cA('#57678a'), 1, 0.5, true, false);
     mCylBetween(A, c0[0] - 1.7, 13.0, c0[1], c0[0] + 1.7, 13.0, c0[1], 0.36, 0.30, 8, cA('#fdf6d8', 1), FLAT, 0.5);
     mCylBetween(A, c0[0], 13.0, c0[1] - 1.7, c0[0], 13.0, c0[1] + 1.7, 0.36, 0.30, 8, cA('#fdf6d8', 1), FLAT, 0.5);
     mRing(A, c0[0], c0[1], 14.05, 1.5, 2.15, 18, cA('#7fb4ff', 1), FLAT, 0);
-    mCyl(A, c0[0], c0[1], 12.7, 13.75, 0.18, 0.14, 8, cA('#6b7d92'), 1, 0.5, false, false);
+    mCyl(A, c0[0], c0[1], 12.7, 13.75, 0.18, 0.14, 8, cA('#34404f'), 1, 0.5, false, false);
   });
   // corner stadium grandstand blocks → curved bowl sectors
   for (var side = 0; side < 2; side++) {
     var sx = side === 0 ? -1 : 1;
-    var base = side === 0 ? '#cfe4ff' : '#ffd3d8', seat = side === 0 ? '#2f8bff' : '#ff4655';
+    var base = side === 0 ? '#2b3f5e' : '#4a2b36', seat = side === 0 ? '#3d8bff' : '#ff4d5c';
     [-27.5, -13, 0, 13, 27.5].forEach(function (z) {
       var b0 = hideBox(map, sx * 31.2, z, 3.2, 11.6, 1.5, 0)[0];
       if (!b0) return;
@@ -733,8 +733,8 @@ function trArena(A, map, o) {
       var z1 = z - 5.8, z2 = z + 5.8;
       mQuad(A, [sx * 29.7, 0, z1], [sx * 29.7, 0, z2], [sx * 30.7, 1.5, z2], [sx * 30.7, 1.5, z1], cA(base), 11, null);
       mQuad(A, [sx * 30.7, 1.5, z1], [sx * 30.7, 1.5, z2], [sx * 31.4, 2.8, z2], [sx * 31.4, 2.8, z1], cA(seat, 1), FLAT, null);
-      mQuad(A, [sx * 31.4, 2.8, z1], [sx * 31.4, 2.8, z2], [sx * 33.0, 2.8, z2], [sx * 33.0, 2.8, z1], cA('#d6e2ee'), 11, null);
-      mCyl(A, sx * 32.2, z, 0, 2.2, 1.1, 0.8, 10, cA('#c9d6e6'), 11, 0.45, false, false);
+      mQuad(A, [sx * 31.4, 2.8, z1], [sx * 31.4, 2.8, z2], [sx * 33.0, 2.8, z2], [sx * 33.0, 2.8, z1], cA('#3a475c'), 11, null);
+      mCyl(A, sx * 32.2, z, 0, 2.2, 1.1, 0.8, 10, cA('#39465c'), 11, 0.45, false, false);
     });
   }
   // corner cover walls → rounded-top marble monoliths
@@ -743,9 +743,9 @@ function trArena(A, map, o) {
     if (!b) return;
     b.dv = 1;
     var x = s[0] * 24.5, z = s[1] * 20.0, w = 5.5;
-    mQuad(A, [x - w / 2, 0, z - 0.7], [x - w / 2, 0, z + 0.7], [x - w / 2, 2.9, z + 0.7], [x - w / 2, 2.9, z - 0.7], cA('#f4f8fb'), 0, null);
-    mQuad(A, [x + w / 2, 0, z + 0.7], [x + w / 2, 0, z - 0.7], [x + w / 2, 2.9, z - 0.7], [x + w / 2, 2.9, z + 0.7], cA('#e8eff6'), 0, null);
-    mQuad(A, [x - w / 2, 2.9, z - 0.7], [x + w / 2, 2.9, z - 0.7], [x + w / 2, 2.9, z + 0.7], [x - w / 2, 2.9, z + 0.7], cA('#d9e4ef'), 0, null);
+    mQuad(A, [x - w / 2, 0, z - 0.7], [x - w / 2, 0, z + 0.7], [x - w / 2, 2.9, z + 0.7], [x - w / 2, 2.9, z - 0.7], cA('#cfdae7'), 0, null);
+    mQuad(A, [x + w / 2, 0, z + 0.7], [x + w / 2, 0, z - 0.7], [x + w / 2, 2.9, z - 0.7], [x + w / 2, 2.9, z + 0.7], cA('#bccadb'), 0, null);
+    mQuad(A, [x - w / 2, 2.9, z - 0.7], [x + w / 2, 2.9, z - 0.7], [x + w / 2, 2.9, z + 0.7], [x - w / 2, 2.9, z + 0.7], cA('#a9b9cc'), 0, null);
     var lc = cA(s[0] < 0 ? '#2f8bff' : '#ff4655', 1);
     mTorusE(A, x, 2.95, z, 1, 0, 0, 1, w / 2, 0.45, 0.09, 0, PI, 10, 4, lc, FLAT, 0.4);
   });
@@ -753,8 +753,8 @@ function trArena(A, map, o) {
   var sb = hideBox(map, 0, 0, 13.4, 13.4, 0.25, 0);
   sb.forEach(function (b) { b.dv = 1; });
   if (sb.length) {
-    mRing(A, 0, 0, 1.14, 6.45, 6.8, 28, cA('#2f8bff', 1), FLAT, 0);
-    mRing(A, 0, 0, 1.15, 0, 6.45, 26, cA('#f7fbff'), 0, 0.28);
+    mRing(A, 0, 0, 1.14, 6.45, 6.8, 28, cA('#3d8bff', 1), FLAT, 0);
+    mRing(A, 0, 0, 1.15, 0, 6.45, 26, cA('#59677f'), 0, 0.28);
   }
   return true;
 }
@@ -795,16 +795,32 @@ function trCrossroads(A, map, o) {
   // 4 parked cars → rounded cabin + glass dome + glowing wheels
   var CARS = [[-26, 5.5, '#2f8bff'], [-34, -5.5, '#ffd34d'], [28, -5.5, '#ff4655'], [38, 5.5, '#ffffff'], [5.5, 28, '#2fbf71'], [-5.5, -34, '#9c5bff']];
   CARS.forEach(function (c) {
-    var bb = hideBox(map, c[0], c[1], 4.6, 2.4, 1.3, 0.3)[0];
+    var bb = hideBox(map, c[0], c[1], null, null, 1.3, 0.3)[0];
     if (!bb) return;
     bb.dv = 1;
-    hideBox(map, c[0], c[1], 2.4, 2.2, 0.75, 1.6).forEach(function (b2) { b2.dv = 1; });
-    var R = RA.Geo.rotY3(Math.abs(c[0]) > Math.abs(c[1]) ? 0 : PI / 2);
-    RA.Geo.pushBoxR(A, R, 0, 0, 0, c[0], 0.35, c[1], 0, 0, 0, 4.4, 0.9, 2.1, cA(c[2]), 4, 0.6);
-    RA.Geo.pushBoxR(A, R, 0, 0, 0, c[0], 0.9, c[1], 0, 0, 0, 2.6, 0.85, 1.9, cA(mixHex(c[2], '#ffffff', 0.18)), 4, 0.6);
-    RA.Geo.pushBoxR(A, R, 0, 0, 0, c[0], 1.15, c[1], 0, 0, 0, 1.9, 0.62, 1.55, cA('#8fc4ff', 1), 6, 0.6);
-    [-1.4, 1.4].forEach(function (wx) {
-      mCyl(A, c[0] + wx, c[1], 0.0, 0.85, 0.46, 0.46, 10, cA('#1e2836'), 10, 0.5, true, true);
+    hideBox(map, c[0], c[1], null, null, 0.75, 1.6).forEach(function (b2) { b2.dv = 1; });
+    hideBox(map, c[0], c[1], null, null, 0.5, 0.35).forEach(function (b2) { b2.dv = 1; });
+    var R = RA.Geo.rotY3(alongX ? 0 : PI / 2);
+    // v13.0 — pushBoxR argument order fixed (was shifted by 3 zeros → NaN verts → invisible collision-only cars).
+    // pushBoxR rotates (center + local corner) around the origin and then adds t, so the car center goes in t.
+    function carBox(cy, sx, sy, sz, col, tile, uv) { RA.Geo.pushBoxR(A, R, c[0], cy, c[1], 0, 0, 0, sx, sy, sz, col, tile, uv); }
+    // body 4.6 × 1.3 × 2.4 from y 0.3 to 1.6 — identical to the collider
+    carBox(0.95, 4.6, 1.3, 2.4, cA(c[2]), 4, 0.6);
+    // glass cabin 2.4 × 0.75 × 2.2 from y 1.6 to 2.35 — identical to the roof collider
+    carBox(1.975, 2.4, 0.75, 2.2, cA(mixHex(c[2], '#ffffff', 0.16)), 4, 0.6);
+    carBox(1.74, 2.44, 0.36, 2.24, cA('#9fd0ff', 1), 6, 0.6);
+    // dark sill band + headlight / tail-light strips so the car reads clearly in 1st person
+    carBox(1.14, 4.64, 0.26, 2.44, cA('#141b28'), 0, 0.5);
+    // headlights / tail-lights: translated copies of the same rotation (offset along the car's long axis)
+    var hlx = alongX ? 2.32 : 0, hlz = alongX ? 0 : 2.32;
+    RA.Geo.pushBoxR(A, R, c[0] + hlx, 0.62, c[1] + hlz, 0, 0, 0, 0.1, 0.16, 1.9, cA('#fff3c2', 2), FLAT, 0.4);
+    RA.Geo.pushBoxR(A, R, c[0] - hlx, 0.62, c[1] - hlz, 0, 0, 0, 0.1, 0.16, 1.9, cA('#ff5a4d', 2), FLAT, 0.4);
+    // wheels follow the car orientation (long axis x for R=0, z for R=PI/2)
+    var alongX = Math.abs(c[0]) > Math.abs(c[1]);
+    [[-1.42, -1.02], [1.42, -1.02], [-1.42, 1.02], [1.42, 1.02]].forEach(function (wl) {
+      var wx2 = c[0] + (alongX ? wl[0] : wl[1]), wz2 = c[1] + (alongX ? wl[1] : wl[0]);
+      mCyl(A, wx2, wz2, 0.02, 0.86, 0.44, 0.44, 12, cA('#161d2a'), 10, 0.5, true, true);
+      mCyl(A, wx2, wz2, 0.04, 0.84, 0.20, 0.20, 8, cA('#8fa3bd'), FLAT, 0.5, true, true);
     });
   });
   // traffic lights → rounded poles with globe signal heads
@@ -1489,7 +1505,7 @@ var TRANSFORMS = {
    BACKDROPS PER MAP (world identity from afar)
    ============================================================ */
 var BACKS = {
-  arena: function (A, m) { cityRing(A, m.half, { seed: 11, n: 22, cols: ['#a9ccf2', '#bcd6f4', '#98c2ee', '#cfe0f6'], win: '#ffffff', winEm: 1, hMin: 12, hMax: 26 }); },
+  arena: function (A, m) { cityRing(A, m.half, { seed: 11, n: 22, cols: ['#4f6a8f', '#5b789d', '#46608a', '#647fa5'], win: '#fff1c4', winEm: 1, hMin: 12, hMax: 26 }); },
   crossroads: function (A, m) { cityRing(A, m.half, { seed: 22, n: 30, cols: ['#4a586e', '#3a475e', '#55647c', '#2f3b4e'], win: '#ffd9a0', hMin: 18, hMax: 44, wMax: 8, spire: '#ffd34d' }); },
   starship: function (A, m) {
     cloudRing(A, m.half, { seed: 3, n: 10, col: '#5f7fd8', yMin: 16, yMax: 30, r: 6 });

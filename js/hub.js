@@ -22,7 +22,7 @@ window.RA = window.RA || {};
   var HALF = 42, WALL = 40, CEIL_EDGE = 14, CEIL_APEX = 22.5;
   var TP = Math.PI * 2, FLAT = 15;
   var SPAWN = { x: 0, z: 3.0, yaw: 0, pitch: -0.05 };
-  var FC = { x: 0, z: 16.0, s: 1.15 };           // central fountain plaza (trophy podium + water droplets)
+  var FC = { x: 0, z: 16.0, s: 1.5 };            // v13.0 — central fountain plaza enlarged 1.3× (trophy podium + water droplets)
   var PLAZA_R = 8.5;
   var BOARD = { x: 0, y: 10.0, z: -39.25, w: 34.0, h: 10.6 };
 
@@ -74,6 +74,15 @@ window.RA = window.RA || {};
   var BANNERS = [];
   [[-19, -23.4, '#2f8bff', '#7fd6ff'], [19, -23.4, '#ff4655', '#ff9aa7'], [-19, 0, '#ffd34d', '#fff2b0'], [19, 0, '#2f8bff', '#7fd6ff'], [-19, 23.4, '#ff4655', '#ff9aa7'], [19, 23.4, '#ffd34d', '#fff2b0']]
     .forEach(function (b) { BANNERS.push({ x: b[0], z: b[1], yTop: 19.4, h: 4.3, w: 1.9, color: b[2], glow: b[3] }); });
+
+  /* v13.0 — hologram weapon pedestals flanking the spawn → duel lane (3 per side, mirrored; blue left / red right) */
+  var HOLO = [];
+  [[8.6, -2.6, 'ar'], [13.8, -8.0, 'katana'], [19.4, -12.6, 'railgun']].forEach(function (l, i) {
+    HOLO.push({ x: -l[0], z: l[1], w: l[2], side: 0, col: '#43e2ff', i: i });
+    HOLO.push({ x: l[0], z: l[1], w: l[2], side: 1, col: '#ff6a7d', i: i });
+  });
+  /* v13.0 — e-sports lounge pods (mirrored pair beside the spawn, facing the hall centre) */
+  var PODS = [{ x: -17.8, z: 3.4, m: -1, seed: 21, col: '#43e2ff' }, { x: 17.8, z: 3.4, m: 1, seed: 27, col: '#ff6a7d' }];
 
   var HUB = {
     active: false, map: null, inited: false, bound: false,
@@ -364,9 +373,19 @@ window.RA = window.RA || {};
       // water basin rim
       mRing(W, x, z, 0.30, 2.42 * s, 2.66 * s, 36, cA('#2c3e5a'), 17, 0.3);
       mRing(W, x, z, 0.31, 2.62 * s, 2.70 * s, 36, cA('#4fd8ff', 1), FLAT, 0);
-      colBox(FC.x, FC.z, 2.4 * s, 2.4 * s, 0.18 * s, 0);
-      colBox(FC.x, FC.z, 1.6 * s, 1.6 * s, 0.34 * s, 0);
-      colBox(FC.x, FC.z, 0.6 * s, 0.6 * s, 0.95 * s, 0.34 * s);
+      // v13.0 — multi-tier light rings: water-level cyan halo, gold trophy collar rings and a floating halo
+      mRing(W, x, z, 0.335, 2.06 * s, 2.24 * s, 36, cA('#7fe4ff', 1), FLAT, 0);
+      mRing(W, x, z, 0.62 * s, 1.50 * s, 1.60 * s, 30, cA('#9fe9ff', 2), FLAT, 0);
+      mRing(W, x, z, 0.99 * s, 1.06 * s, 1.14 * s, 26, cA('#ffd34d', 1), FLAT, 0);
+      mRing(W, x, z, 1.36 * s, 0.78 * s, 0.85 * s, 22, cA('#ffe9a8', 2), FLAT, 0);
+      mRing(W, x, z, 0.36, 2.78 * s, 2.84 * s, 40, cA('#3fa8e0', 1), FLAT, 0);
+      [1.02, 1.42, 1.82].forEach(function (hh, hi) {
+        mTorus(W, x, hh * s, z, 1, 0, 0, 1, (0.74 - hi * 0.09) * s, 0.035 * s, 0, TP, 26, 5, cA(hi % 2 ? '#ffd34d' : '#7fe4ff', 2), FLAT, 0.4);
+      });
+      colBox(FC.x, FC.z, 3.1 * s, 3.1 * s, 0.18 * s, 0);
+      colBox(FC.x, FC.z, 2.4 * s, 2.4 * s, 0.34 * s, 0);
+      colBox(FC.x, FC.z, 1.1 * s, 1.1 * s, 0.6 * s, 0.34 * s);
+      colBox(FC.x, FC.z, 0.56 * s, 0.56 * s, 1.0 * s, 0.78 * s);
     })();
 
     /* ---------- 2. VS duel concourse (north) : floor lanes, neon borders, pads, VS pylons, holo emitters ---------- */
@@ -423,10 +442,8 @@ window.RA = window.RA || {};
     // ---- LED guide lines connecting spawn / plaza / duel concourse / showroom / parkour ----
     (function () {
       var cy = cA('#7fe8ff', 2), cy1 = cA('#4fd2ff', 1), gd = cA('#ffd34d', 2);
-      // centre guide: spawn → duel concourse front edge
-      fQuad(W, -0.26, Z0_d(), 0.26, SPAWN.z - 1.4, 0.028, cy, FLAT, 0);
-      fQuad(W, -1.4, Z0_d(), -1.28, SPAWN.z - 1.4, 0.028, gd, FLAT, 0);
-      fQuad(W, 1.28, Z0_d(), 1.4, SPAWN.z - 1.4, 0.028, gd, FLAT, 0);
+      // centre guide: spawn → arena emblem edge (v13.0: the emblem + race rails take over north of it)
+      fQuad(W, -0.22, -1.35, 0.22, SPAWN.z - 1.4, 0.028, cy, FLAT, 0);
       function Z0_d() { return DUEL_ZONE.z1; }
       // horizontal guide across the duel concourse front edge + side branches
       fQuad(W, DUEL_ZONE.x0, DUEL_ZONE.z1 + 0.35, DUEL_ZONE.x1, DUEL_ZONE.z1 + 0.57, 0.028, cy, FLAT, 0);
@@ -716,6 +733,159 @@ window.RA = window.RA || {};
       mRing(W, p.x, p.z, 0.03, p.r - 0.26, p.r, 24, cA(p.color, 1), FLAT, 0);
       mDisc(W, p.x, p.z, 0.034, 0.42, 14, cA(p.color, 2), FLAT, 0);
     });
+
+    /* ---------- 8b. v13.0 — centre arena emblem, holo weapon pedestals, e-sports lounge pods, suspended jumbo frames ---------- */
+    function frect(A, x0, z0, x1, z1, y, c) {
+      var ax = Math.min(x0, x1), bx2 = Math.max(x0, x1), az = Math.min(z0, z1), bz2 = Math.max(z0, z1);
+      fQuad(A, ax, az, bx2, bz2, y, c, FLAT, 0);
+    }
+    /* floor chevron pointing north (-z): apex at (cx, cz - w) */
+    function chevron(A, cx, cz, y, w, t, c) {
+      var x0 = cx - w, x1 = cx + w, za = cz - w, zb = cz, tz = cz - w + t * 1.9;
+      mQuad(A, [x0, y, zb], [cx - w, y, tz], [cx, y, tz], [cx, y, za], c, FLAT, null);
+      mQuad(A, [cx, y, za], [cx, y, tz], [x1, y, tz], [x1, y, zb], c, FLAT, null);
+    }
+
+    // ---- A) central arena emblem + race rails (spawn → duel concourse) ----
+    (function () {
+      var ex = 0, ez = -6.6;
+      mDisc(W, ex, ez, 0.016, 5.25, 52, cA('#1c2434'), 16, 1 / 6);
+      mRing(W, ex, ez, 0.020, 5.02, 5.24, 52, cA('#3b4a66'), 17, 0.4);
+      mRing(W, ex, ez, 0.024, 4.94, 5.07, 52, cA('#ffd34d', 2), FLAT, 0);
+      mRing(W, ex, ez, 0.028, 4.50, 4.60, 46, cA('#43b8e8', 1), FLAT, 0);
+      mStar(W, ex, ez, 0.034, 4.34, 1.52, 8, 0, cA('#28334c'), FLAT);
+      mStar(W, ex, ez, 0.038, 2.96, 1.10, 8, Math.PI / 8, cA('#212b42'), FLAT);
+      mRing(W, ex, ez, 0.042, 1.46, 1.56, 30, cA('#7fe4ff', 1), FLAT, 0);
+      mDisc(W, ex, ez, 0.046, 1.0, 24, cA('#151e2e'), 16, 1 / 6);
+      // north chevrons — launch-lane emblem
+      chevron(W, ex, ez + 1.42, 0.052, 0.80, 0.20, cA('#7fe4ff', 2));
+      chevron(W, ex, ez + 0.86, 0.052, 0.62, 0.16, cA('#ffd34d', 2));
+      chevron(W, ex, ez + 0.34, 0.052, 0.44, 0.12, cA('#7fe4ff', 1));
+      // race rails: emblem → duel concourse (two thin cyan rails + gold lane ticks)
+      [-1, 1].forEach(function (s) {
+        frect(W, s * 0.86 - 0.055, DUEL_ZONE.z1 + 0.4, s * 0.86 + 0.055, ez - 5.25, 0.03, cA('#6fdcff', 1));
+        for (var t = 0; t < 5; t++) {
+          var zz = ez - 6.0 - t * 1.05;
+          frect(W, s * 2.15 - 0.42, zz - 0.16, s * 2.15 + 0.42, zz + 0.02, 0.03, cA('#ffd34d', 1));
+        }
+        // diagonal gold spur toward the 1v1 / 3v3 pads
+        for (var k = 0; k < 9; k++) {
+          var f = k / 9, g = (k + 1) / 9;
+          var sx0 = ex + s * (5.3 + 17.4 * f), sz0 = ez - 9.4 * f, sx1 = ex + s * (5.3 + 17.4 * g), sz1 = ez - 9.4 * g;
+          mQuad(W, [sx0, 0.03, sz0], [sx1, 0.03, sz1], [sx1, 0.03, sz1 - 0.12], [sx0, 0.03, sz0 - 0.12], cA('#43c8f0', 1), FLAT, null);
+        }
+      });
+      // centre guide from the emblem back to the spawn pad (short cyan strip)
+      frect(W, -0.06, ez + 5.3, 0.06, SPAWN.z - 2.3, 0.03, cA('#6fdcff', 1));
+    })();
+
+    // ---- B) hologram weapon pedestals (6) ----
+    HOLO.forEach(function (h) {
+      mCyl(W, h.x, h.z, 0, 0.10, 1.0, 0.96, 26, cA('#1d2536'), 17, 0.4, true, false);
+      mCyl(W, h.x, h.z, 0.10, 0.20, 0.86, 0.80, 24, cA('#2a3448'), 17, 0.4, true, false);
+      mRing(W, h.x, h.z, 0.205, 0.58, 0.78, 24, cA(h.col, 2), FLAT, 0);
+      mRing(W, h.x, h.z, 0.21, 0.88, 0.96, 26, cA('#dcecff', 1), FLAT, 0);
+      mCyl(W, h.x, h.z, 0.20, 0.52, 0.32, 0.22, 16, cA('#222c40'), 17, 0.4, false, false);
+      mCyl(W, h.x, h.z, 0.52, 0.60, 0.36, 0.32, 18, cA('#2e3a52'), 17, 0.4, true, false);
+      mRing(W, h.x, h.z, 0.605, 0.14, 0.28, 16, cA(h.col, 2), FLAT, 0);
+      // translucent projection cone (glass pass)
+      mCyl(Ga, h.x, h.z, 0.60, 2.02, 0.30, 0.78, 18, cGl(h.col, 0.10), FLAT, 0.3, false, false);
+      mRing(W, h.x, h.z, 2.04, 0.66, 0.80, 22, cA(h.col, 1), FLAT, 0);
+      colBox(h.x, h.z, 1.5, 1.5, 0.6, 0);
+    });
+
+    // ---- C) e-sports lounge pods (mirrored pair) ----
+    PODS.forEach(function (pd) {
+      var px = pd.x, pz = pd.z, mx = pd.m, ac = pd.col;
+      var a0 = mx < 0 ? (Math.PI - 1.18) : (-1.18), a1 = mx < 0 ? (Math.PI + 1.18) : (1.18);
+      // circular slate dais
+      mDisc(W, px, pz, 0.018, 2.7, 40, cA('#20283a'), 16, 1 / 6);
+      mRing(W, px, pz, 0.022, 2.52, 2.72, 40, cA('#3a4763'), 17, 0.4);
+      mRing(W, px, pz, 0.026, 2.46, 2.54, 40, cA(ac, 1), FLAT, 0);
+      // curved bench (seat + base wall + backrest + light hem)
+      mCyl(W, px, pz, 0.02, 0.44, 2.30, 2.30, 22, cA('#252e42'), 17, 0.4, false, false, a0, a1);
+      mRing(W, px, pz, 0.46, 1.70, 2.34, 24, cA('#39465f'), 17, 0.4, a0, a1);
+      mRing(W, px, pz, 0.475, 1.76, 2.28, 24, cA('#46546f'), 17, 0.4, a0, a1);
+      mCyl(W, px, pz, 0.46, 1.04, 2.44, 2.36, 24, cA('#2e3a52'), 17, 0.4, false, false, a0, a1);
+      mCyl(W, px, pz, 1.04, 1.09, 2.38, 2.30, 24, cA(ac, 2), FLAT, 0.3, false, false, a0, a1);
+      mRing(W, px, pz, 0.05, 2.30, 2.44, 24, cA(ac, 1), FLAT, 0, a0, a1);
+      // glass coffee table at the centre
+      mCyl(W, px, pz, 0.02, 0.44, 0.22, 0.14, 14, cA('#222b3d'), 17, 0.4, false, false);
+      mDisc(Ga, px, pz, 0.50, 0.80, 26, cGl('#a8dcff', 0.26), FLAT, 0.3);
+      mCyl(Ga, px, pz, 0.46, 0.50, 0.80, 0.80, 26, cGl('#a8dcff', 0.16), FLAT, 0.3, false, false);
+      mRing(W, px, pz, 0.42, 0.30, 0.72, 22, cA(ac, 1), FLAT, 0);
+      // round planter + indoor tree at the open end
+      buildTree(W, px + mx * 1.02, pz, 0.66, pd.seed, 0.62);
+      // glowing bollard lights flanking the opening
+      [-1, 1].forEach(function (sg) {
+        var ang = sg > 0 ? a1 + 0.30 : a0 - 0.30;
+        var bx2 = px + Math.cos(ang) * 2.55, bz2 = pz + Math.sin(ang) * 2.55;
+        mCyl(W, bx2, bz2, 0.02, 0.72, 0.10, 0.08, 8, cA('#2a3448'), FLAT, 0.5, false, false);
+        mCyl(W, bx2, bz2, 0.72, 0.80, 0.13, 0.13, 10, cA(ac, 2), FLAT, 0.3, true, false);
+        mRing(W, bx2, bz2, 0.03, 0.22, 0.34, 12, cA(ac, 1), FLAT, 0);
+        colBox(bx2, bz2, 0.34, 0.34, 0.8, 0);
+      });
+      // colliders: table · bench blocks · planter
+      colBox(px, pz, 1.30, 1.30, 0.50, 0);
+      colBox(px - mx * 2.02, pz, 0.80, 2.90, 0.50, 0);
+      colBox(px - mx * 1.42, pz - 1.62, 0.80, 1.55, 0.50, 0);
+      colBox(px - mx * 1.42, pz + 1.62, 0.80, 1.55, 0.50, 0);
+      colBox(px + mx * 1.02, pz, 1.25, 1.25, 1.1, 0);
+    });
+
+    // ---- D) suspended jumbo frames + halo ring (upper space) ----
+    (function () {
+      // halo ring above the arena emblem (torus + inner gold ring + 4 cables)
+      mTorus(W, 0, 15.2, -6.6, 1, 0, 0, 1, 3.8, 0.22, 0, TP, 34, 6, cA('#2a3a56'), FLAT, 0.4);
+      mTorus(W, 0, 15.2, -6.6, 1, 0, 0, 1, 3.8, 0.09, 0, TP, 34, 5, cA('#7fe4ff', 2), FLAT, 0.4);
+      mTorus(W, 0, 15.2, -6.6, 1, 0, 0, 1, 2.65, 0.08, 0, TP, 30, 5, cA('#ffd34d', 2), FLAT, 0.4);
+      [[-2.7, 0], [2.7, 0], [0, -2.7], [0, 2.7]].forEach(function (c) {
+        var ty = vaultY(c[0]) - 0.5;
+        hb(W, c[0], (15.2 + ty) / 2, -6.6 + c[1], 0.06, ty - 15.2, 0.06, '#3a4a66', 0, FLAT, 0.3);
+      });
+      // two hanging jumbo screens under the z = -11.7 truss (facing the spawn)
+      [-13.6, 13.6].forEach(function (jx, ji) {
+        var jy = 14.4, jw = 5.4, jh = 2.5;
+        hb(W, jx, jy, -11.7, jw + 0.36, jh + 0.36, 0.34, '#0c111b', 0, FLAT, 0.4);
+        hb(W, jx, jy, -11.7 + 0.19, jw, jh, 0.08, '#0d1b33', 0, FLAT, 0.3);
+        // team split panels + gold VS seam + neon border
+        hb(W, jx - jw / 4, jy, -11.7 + 0.24, jw / 2 - 0.16, jh - 0.24, 0.04, '#1f5fd0', 1, FLAT, 0.3);
+        hb(W, jx + jw / 4, jy, -11.7 + 0.24, jw / 2 - 0.16, jh - 0.24, 0.04, '#b8323f', 1, FLAT, 0.3);
+        hb(W, jx, jy, -11.7 + 0.26, 0.16, jh - 0.18, 0.04, '#ffd34d', 2, FLAT, 0.3);
+        hb(W, jx, jy + jh / 2 + 0.14, -11.7 + 0.22, jw + 0.2, 0.10, 0.08, '#43e2ff', 2, FLAT, 0.3);
+        hb(W, jx, jy - jh / 2 - 0.14, -11.7 + 0.22, jw + 0.2, 0.10, 0.08, '#43e2ff', 2, FLAT, 0.3);
+        // hanger cables up to the arch chord
+        [-1, 1].forEach(function (sg) {
+          var ty = vaultY(jx + sg * 2.2) - 1.7;
+          hb(W, jx + sg * 2.2, (jy + jh / 2 + ty) / 2, -11.7, 0.06, Math.max(0.2, ty - (jy + jh / 2)), 0.06, '#3a4a66', 0, FLAT, 0.3);
+        });
+        // under-screen LED
+        hb(W, jx, jy - jh / 2 - 0.32, -11.7 + 0.05, jw * 0.8, 0.06, 0.25, '#dcebff', 2, FLAT, 0.3);
+      });
+    })();
+
+    // ---- E) richer side-wall trim: speaker columns + team flags on the glass curtain walls ----
+    (function () {
+      ['west', 'east'].forEach(function (side) {
+        var sxg = side === 'west' ? -1 : 1, flagA = side === 'west' ? '#1f5fd0' : '#b8323f', flagB = side === 'west' ? '#2f8bff' : '#ff4655';
+        [-30, -14, 14, 30].forEach(function (u) {
+          // speaker column on the mullion line
+          var px2 = sxg * (WALL - 0.42), uu = u;
+          hb(W, px2, 8.2, uu, 0.36, 4.6, 1.15, '#141b28', 0, FLAT, 0.4);
+          for (var sp = 0; sp < 4; sp++) {
+            hb(W, px2 - sxg * 0.20, 6.5 + sp * 1.12, uu, 0.06, 0.62, 0.86, '#2a3a58', 0, FLAT, 0.3);
+            hb(W, px2 - sxg * 0.22, 6.5 + sp * 1.12 + 0.25, uu, 0.04, 0.10, 0.7, '#43e2ff', 1, FLAT, 0.3);
+          }
+        });
+        [-38, -22, -6, 6, 22, 38].forEach(function (u, fi) {
+          // long team flag hanging on the glass wall
+          var fx2 = sxg * (WALL - 0.30), fw = 1.7, fh = 4.6, fy = 10.6;
+          hb(W, fx2, fy, u, 0.08, fh, fw, fi % 2 ? flagB : flagA, 1, FLAT, 0.3);
+          hb(W, fx2 - sxg * 0.03, fy - fh / 2 + 0.18, u, 0.05, 0.16, fw, '#ffd34d', 2, FLAT, 0.3);
+          hb(W, fx2 - sxg * 0.03, fy + fh / 2 - 0.14, u, 0.07, 0.14, fw + 0.12, '#0d1119', 0, FLAT, 0.3);
+        });
+      });
+    })();
 
     /* ---------- 9. indoor 8-step mini parkour (gold/cyan glowing pads) → east balcony chest ---------- */
     PARKOUR.forEach(function (p, i) {
@@ -1624,6 +1794,44 @@ window.RA = window.RA || {};
     });
   }
 
+  /* v13.0 — slowly rotating hologram weapons floating above the 6 pedestals (dynamic pass) */
+  function pushHoloWeapons(arr, time) {
+    HOLO.forEach(function (h, idx) {
+      var R = RA.Geo.rotY3(time * 0.55 + idx * 1.05);
+      var py = 1.66 + Math.sin(time * 1.1 + idx) * 0.06;
+      var body = cA(h.col, 2), body2 = cA(mix(h.col, '#ffffff', 0.5), 2), dark = cA('#0e1522', 0), dark2 = cA('#25324a', 0);
+      function B(lx, ly, lz, sx, sy, sz, col, tile) {
+        RA.Geo.pushBoxR(arr, R, h.x, py, h.z, lx, ly, lz, sx, sy, sz, col, tile == null ? FLAT : tile, 0.5);
+      }
+      if (h.w === 'ar') {
+        B(0, 0.02, 0, 0.86, 0.15, 0.10, body, 1);
+        B(0.58, 0.045, 0, 0.40, 0.055, 0.055, body2);
+        B(0.80, 0.045, 0, 0.10, 0.09, 0.09, body2);
+        B(-0.52, -0.02, 0, 0.30, 0.13, 0.075, dark2, 1);
+        B(-0.08, -0.21, 0, 0.11, 0.28, 0.075, dark2, 1);
+        B(-0.26, -0.12, 0, 0.09, 0.14, 0.07, dark, 1);
+        B(0.06, 0.13, 0, 0.34, 0.06, 0.05, body2);
+      } else if (h.w === 'katana') {
+        B(0.16, 0, 0, 1.15, 0.055, 0.028, body2);
+        B(0.76, 0, 0, 0.12, 0.045, 0.02, body);
+        B(-0.52, 0, 0, 0.30, 0.06, 0.06, dark2, 1);
+        B(-0.36, 0, 0, 0.045, 0.20, 0.20, body);
+        B(-0.68, 0, 0, 0.04, 0.075, 0.075, body2);
+      } else {
+        B(0, 0.02, 0, 1.05, 0.17, 0.13, dark2, 1);
+        B(0.62, 0.06, 0.055, 0.86, 0.05, 0.035, body);
+        B(0.62, 0.06, -0.055, 0.86, 0.05, 0.035, body);
+        B(0.66, -0.02, 0, 0.72, 0.055, 0.05, body2);
+        B(-0.56, -0.01, 0, 0.34, 0.14, 0.085, dark2, 1);
+        B(-0.24, -0.15, 0, 0.10, 0.20, 0.07, dark, 1);
+        B(0.10, 0.14, 0, 0.44, 0.06, 0.07, body);
+      }
+      mSphere(arr, h.x, py - 0.36, h.z, 0.09 + 0.02 * Math.sin(time * 2 + idx), 3, 6, cA(h.col, 2), FLAT, 1.0);
+      var pu = 0.5 + 0.5 * Math.sin(time * 2.2 + idx * 0.8);
+      mRing(arr, h.x, h.z, 0.215, 0.38 + pu * 0.05, 0.46 + pu * 0.05, 18, cA(h.col, 2), FLAT, 0);
+    });
+  }
+
   /* hanging banners (cloth sway) */
   function pushBanners(arr, time) {
     BANNERS.forEach(function (b, fi) {
@@ -1756,6 +1964,7 @@ window.RA = window.RA || {};
     pushDuelPadFx(arr, time);
     pushBanners(arr, time);
     pushBoardRows(arr, time);
+    pushHoloWeapons(arr, time);
     pushCeilLife(arr, time);
     pushFountain(arr, time);
     pushParkourFx(arr, time);

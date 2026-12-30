@@ -1,4 +1,4 @@
-/* RIVALS ARENA v12.0 — static game data: 28 battle maps (+ 훈련장) incl. 해적선 · 우주 정거장 · 캔디 월드 · 고대 신전, 57 weapons (48 + 9 OP), skins, 9 modes, 7 rank tiers, difficulties, expanded avatar cosmetics */
+/* RIVALS ARENA v13.0 — static game data: 28 battle maps (+ 훈련장) incl. 해적선 · 우주 정거장 · 캔디 월드 · 고대 신전, 57 weapons (48 + 9 OP), skins, 9 modes, 7 rank tiers, difficulties, expanded avatar cosmetics */
 window.RA = window.RA || {};
 (function (RA) {
   'use strict';
@@ -148,27 +148,28 @@ window.RA = window.RA || {};
   /* ============================== 1. ARENA (스타디움) ============================== */
   function buildArena() {
     var B = [], half = 36, H = 9;
-    var BLUE = '#2f8bff', RED = '#ff4655', WHT = '#f7fbff', MUTED = '#c7d6e6';
-    shell(B, half, H, { floor: '#eef4fa', floorTile: 7, floorUv: 0.3, wall: '#f8fbff', wallTile: 0, cap: '#b9cbe0', trim: BLUE, wallUv: 0.45 });
+    // v13.0 — floodlit night-stadium palette: slate court + dark steel stands + vivid team colour bands
+    var BLUE = '#3d8bff', RED = '#ff4d5c', WHT = '#c9d7e6', MUTED = '#3e4b60';
+    shell(B, half, H, { floor: '#2c3749', floorTile: 16, floorUv: 0.3, wall: '#242e40', wallTile: 0, cap: '#141b28', trim: BLUE, wallUv: 0.45 });
     // circular stadium seating tiers (blue side / red side)
     for (var i = 0; i < 2; i++) {
-      var sx = i === 0 ? -1 : 1, tc = i === 0 ? BLUE : RED, soft = i === 0 ? '#cfe4ff' : '#ffd3d8';
+      var sx = i === 0 ? -1 : 1, tc = i === 0 ? BLUE : RED, soft = i === 0 ? '#2b3f5e' : '#4a2b36';
       [-27.5, -13, 0, 13, 27.5].forEach(function (z) {
         bx(B, sx * 31.2, z, 3.2, 11.6, 1.5, soft, 11, 0, 0.5);
         bx(B, sx * 30.6, z, 1.6, 11.2, 1.3, tc, 0, 1.5, 0.5);
         bx(B, sx * 32.4, z, 3.0, 12.0, 1.8, MUTED, 11, 0, 0.5);
       });
       // team gateway wing
-      bx(B, sx * 33.6, 0, 1.2, 15, 4.4, i === 0 ? '#b9dcf5' : '#f6bcc4', 0, 0, 0.55);
+      bx(B, sx * 33.6, 0, 1.2, 15, 4.4, i === 0 ? '#22344a' : '#3d2531', 0, 0, 0.55);
       bx(B, sx * 33.9, 0, 0.3, 12.5, 0.4, tc, 6, 3.9, 0.5, 1);
       bx(B, sx * 32.9, 0, 0.6, 12.0, 0.22, tc, 6, 0.1, 0.5, 1);
     }
     // center championship stage + tower
-    bx(B, 0, 0, 13, 13, 1.1, '#d6e2ee', 12, 0, 0.45);
-    bx(B, 0, 0, 13.4, 13.4, 0.25, '#f7fbff', 0, 0, 0.5);
-    bx(B, 0, 0, 12.6, 12.6, 0.06, '#eef4fa', 7, 1.1, 0.32);
+    bx(B, 0, 0, 13, 13, 1.1, '#3a475c', 12, 0, 0.45);
+    bx(B, 0, 0, 13.4, 13.4, 0.25, '#59677f', 0, 0, 0.5);
+    bx(B, 0, 0, 12.6, 12.6, 0.06, '#2f3b50', 7, 1.1, 0.32);
     [[-5.6, 0], [5.6, 0], [0, -5.6], [0, 5.6]].forEach(function (p) {
-      bx(B, p[0], p[1], 2.2, 2.2, 0.6, '#e2ebf4', 12, 1.1, 0.5);
+      bx(B, p[0], p[1], 2.2, 2.2, 0.6, '#4a5870', 12, 1.1, 0.5);
     });
     bx(B, 0, 0, 3.2, 3.2, 5.2, '#8fa3ba', 1, 1.1, 0.5);
     bx(B, 0, 0, 3.42, 3.42, 0.34, BLUE, 6, 4.2, 0.5, 1);
@@ -177,7 +178,7 @@ window.RA = window.RA || {};
     bx(B, 0, 0, 0.8, 0.8, 1.1, '#ffd34d', 6, 7.3, 0.5, 1);
     // 4 corner floodlight towers
     [[-29, -29], [29, -29], [-29, 29], [29, 29]].forEach(function (c) {
-      bx(B, c[0], c[1], 1.5, 1.5, 13, '#7c8ea6', 1, 0, 0.5);
+      bx(B, c[0], c[1], 1.5, 1.5, 13, '#2c3749', 1, 0, 0.5);
       bx(B, c[0], c[1], 3.2, 1.0, 0.9, '#fdf6d8', 6, 13, 0.5, 1);
       bx(B, c[0], c[1], 1.0, 3.2, 0.9, '#fdf6d8', 6, 13, 0.5, 1);
     });
@@ -189,31 +190,31 @@ window.RA = window.RA || {};
         bx(B, sx * 13.5, sz * 11.5, 8.55, 1.4, 0.16, col, 6, 1.7, 0.5, 1);
         bx(B, sx * 21.5, sz * 5.5, 1.3, 9.0, 1.7, WHT, 0, 0, 0.5);
         bx(B, sx * 21.5, sz * 5.5, 1.4, 9.05, 0.16, col, 6, 1.7, 0.5, 1);
-        bx(B, sx * 8.5, sz * 22.0, 7.0, 1.4, 1.8, '#e6eef5', 0, 0, 0.65);
+        bx(B, sx * 8.5, sz * 22.0, 7.0, 1.4, 1.8, '#b7c6d8', 0, 0, 0.65);
         bx(B, sx * 8.5, sz * 22.0, 7.05, 1.5, 0.14, col, 6, 1.8, 0.5, 1);
-        bx(B, sx * 24.5, sz * 20.0, 5.5, 1.4, 3.6, '#f4f8fb', 0, 0, 0.5);
+        bx(B, sx * 24.5, sz * 20.0, 5.5, 1.4, 3.6, '#cfdae7', 0, 0, 0.5);
         bx(B, sx * 24.5, sz * 20.0, 5.6, 1.5, 0.22, col, 6, 3.6, 0.5, 1);
-        crate(B, sx * 6.2, sz * 7.8, 1.9, 0, '#d5e1ee');
-        crate(B, sx * 6.2, sz * 7.8, 1.6, 1.9, '#b7c9dc');
-        crate(B, sx * 18.2, sz * 16.4, 2.0, 0, '#d5e1ee');
+        crate(B, sx * 6.2, sz * 7.8, 1.9, 0, '#9db1c7');
+        crate(B, sx * 6.2, sz * 7.8, 1.6, 1.9, '#7e92a9');
+        crate(B, sx * 18.2, sz * 16.4, 2.0, 0, '#9db1c7');
       });
     });
-    bx(B, 0, -24.5, 10, 1.4, 1.4, '#e6eef5', 0, 0, 0.6);
-    bx(B, 0, 24.5, 10, 1.4, 1.4, '#e6eef5', 0, 0, 0.6);
+    bx(B, 0, -24.5, 10, 1.4, 1.4, '#b7c6d8', 0, 0, 0.6);
+    bx(B, 0, 24.5, 10, 1.4, 1.4, '#b7c6d8', 0, 0, 0.6);
     var pads = [
       { x: 15, z: 15, r: 1.3, power: 16.5, color: '#4fd8ff' },
       { x: -15, z: -15, r: 1.3, power: 16.5, color: '#4fd8ff' },
       { x: 15, z: -15, r: 1.3, power: 16.5, color: '#ffc857' },
       { x: -15, z: 15, r: 1.3, power: 16.5, color: '#ffc857' }
     ];
-    addPads(B, pads, '#8ea4bc');
+    addPads(B, pads, '#5d6d82');
     return {
       id: 'arena', name: '아레나', sub: 'ARENA', tag: '대칭형 · 중앙 고지 · 확장 72m', biome: '스타디움',
       desc: '72m 스타디움. 양쪽 블루·레드 관중석 사이로 13m 챔피언십 무대와 중앙 타워, 네 모퉁이 조명탑이 자리한다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half, 4.2, 9.5),
-      sky: { top: '#1e86ff', horizon: '#eaf6ff', stars: 0, clouds: 0.9, sun: [0.5, 0.86], sunCol: '#fffbe6', sunPow: 1.55 },
-      fog: { color: '#eaf6ff', density: 0.0015 }, light: [0.42, 0.92, 0.22],
-      mini: { floor: '#dcebf8', wall: '#2f8bff', pad: '#4fd8ff', accent: '#ff4655' }
+      sky: { top: '#2a6db5', horizon: '#cfe3f5', stars: 0, clouds: 0.9, sun: [0.5, 0.86], sunCol: '#fffbe6', sunPow: 1.4 },
+      fog: { color: '#c9dcee', density: 0.0010 }, light: [0.42, 0.92, 0.22],
+      mini: { floor: '#2c3749', wall: '#3d8bff', pad: '#4fd8ff', accent: '#ff4d5c' }
     };
   }
 
@@ -276,12 +277,14 @@ window.RA = window.RA || {};
         bx(B, sx * 10.4, sz * 10.4, 0.5, 0.5, 0.4, sz > 0 ? '#ff5a4d' : '#3ee07a', 6, 4.3, 0.5, 1);
       });
     });
-    // parked cars (simple boxes)
+    // parked cars (simple boxes) — v13.0: collision footprint follows the car orientation (z-cars were 90° off)
     [[-26, 5.5, BLUE], [-34, -5.5, YEL], [28, -5.5, RED], [38, 5.5, WHT], [5.5, 28, '#2fbf71'], [-5.5, -34, '#9c5bff']].forEach(function (c) {
-      bx(B, c[0], c[1], 4.6, 2.4, 1.3, c[2], 4, 0.3, 0.6);
-      bx(B, c[0], c[1], 2.4, 2.2, 0.75, '#1e2836', 4, 1.6, 0.6);
-      bx(B, c[0] - 0.9, c[1], 0.5, 2.4, 0.5, '#1e2836', 10, 0.35, 0.6);
-      bx(B, c[0] + 0.9, c[1], 0.5, 2.4, 0.5, '#1e2836', 10, 0.35, 0.6);
+      var alongX = Math.abs(c[0]) > Math.abs(c[1]);
+      var cw = alongX ? 4.6 : 2.4, cd = alongX ? 2.4 : 4.6;
+      bx(B, c[0], c[1], cw, cd, 1.3, c[2], 4, 0.3, 0.6);
+      bx(B, c[0], c[1], alongX ? 2.4 : 2.2, alongX ? 2.2 : 2.4, 0.75, '#1e2836', 4, 1.6, 0.6);
+      bx(B, c[0] - (alongX ? 0.9 : 0), c[1] - (alongX ? 0 : 0.9), alongX ? 0.5 : 2.4, alongX ? 2.4 : 0.5, 0.5, '#1e2836', 10, 0.35, 0.6);
+      bx(B, c[0] + (alongX ? 0.9 : 0), c[1] + (alongX ? 0 : 0.9), alongX ? 0.5 : 2.4, alongX ? 2.4 : 0.5, 0.5, '#1e2836', 10, 0.35, 0.6);
     });
     // ===== CENTRAL BLACK CASTLE TOWER (signature) =====
     // 4 corner black pillars + gold capitals + arch beams
@@ -418,14 +421,14 @@ window.RA = window.RA || {};
       bx(B, 0, z, 12, 0.3, 0.3, '#fff6d8', 6, 8.3, 0.5, 1);
     });
     [-22, 22].forEach(function (x) { bx(B, x, 0, 0.9, 66, 0.4, '#8f7a55', 1, 8.9, 0.5); });
-    // tall steel racking shelves along both sides (3 levels, long)
+    // tall steel racking shelves along both sides (3 levels, long) — v13.0 flush to the wall (no 1.2m dead-end gap behind the racks)
     [-1, 1].forEach(function (sx) {
       [-24, 24].forEach(function (rz) {
         for (var lvl = 0; lvl < 3; lvl++) {
-          bx(B, sx * 31.5, rz, 4.6, 30, 0.32, '#ff9b3d', 1, 0.3 + lvl * 2.3, 0.6);
+          bx(B, sx * 32.0, rz, 6.2, 30, 0.32, '#ff9b3d', 1, 0.3 + lvl * 2.3, 0.6);
         }
         [-15, -5, 5, 15].forEach(function (oz) {
-          bx(B, sx * 31.5, rz + oz, 4.8, 0.45, 6.9, STEEL, 1, 0, 0.6);
+          bx(B, sx * 32.0, rz + oz, 6.4, 0.45, 6.9, STEEL, 1, 0, 0.6);
         });
         // boxes on shelves
         for (var k = 0; k < 3; k++) {
@@ -640,8 +643,8 @@ window.RA = window.RA || {};
       bx(B, w[0], w[1], w[2] + 0.2, w[3] + 0.2, 0.22, SNOW, 11, 2.2, 0.5);
       bx(B, w[0], w[1], w[2] > w[3] ? w[2] * 0.8 : 0.3, w[2] > w[3] ? 0.3 : w[3] * 0.8, 0.16, '#d6f4ff', 6, 1.2, 0.5, 1);
     });
-    // igloo dome (corner, ring + cap)
-    ringOf(B, -26, 26, 4.2, 10, 1.6, 1.6, '#eaf6ff', 12, null, 0.2);
+    // igloo dome (corner, ring + cap) — v13.0 outer ring closed (16 pillars overlap → no stuck gaps)
+    ringOf(B, -26, 26, 4.2, 16, 1.95, 1.6, '#eaf6ff', 12, null, 0.2);
     ringOf(B, -26, 26, 2.3, 7, 1.5, 2.9, '#f7fcff', 12, null, 0.4);
     bx(B, -26, 26, 2.6, 2.6, 1.0, '#ffffff', 12, 3.0, 0.5);
     bx(B, -26, 26 + 3.9, 2.2, 0.4, 1.7, '#3a6a8a', 4, 0, 0.5);
@@ -1022,7 +1025,7 @@ window.RA = window.RA || {};
     bx(B, 26, -32, 12, 8, 3.6, '#d5dde6', 3, 0, 0.5);
     bx(B, 26, -32, 12.4, 8.4, 0.4, BLU, 1, 3.6, 0.5);
     var pads = [
-      { x: 14, z: 14, r: 1.3, power: 17.0, color: '#4fd8ff' }, { x: -14, z: -14, r: 1.3, power: 17.0, color: '#4fd8ff' },
+      { x: 14, z: 12.6, r: 1.3, power: 17.0, color: '#4fd8ff' }, { x: -14, z: -12.6, r: 1.3, power: 17.0, color: '#4fd8ff' },
       { x: 14, z: -14, r: 1.3, power: 17.0, color: '#ffc857' }, { x: -14, z: 14, r: 1.3, power: 17.0, color: '#ffc857' }
     ];
     addPads(B, pads, '#6b4f30');
@@ -1393,7 +1396,7 @@ window.RA = window.RA || {};
       bx(B, w[0], w[1], w[2] > w[3] ? w[2] : 0.24, w[2] > w[3] ? 0.24 : w[3], 0.14, CY, 6, 1.4, 0.5, 1);
     });
     var pads = [
-      { x: 16, z: 0, r: 1.3, power: 16.0, color: CY }, { x: -16, z: 0, r: 1.3, power: 16.0, color: MG },
+      { x: 17.5, z: 0, r: 1.3, power: 16.0, color: CY }, { x: -17.5, z: 0, r: 1.3, power: 16.0, color: MG },
       { x: 0, z: 16, r: 1.3, power: 16.0, color: MG }, { x: 0, z: -16, r: 1.3, power: 16.0, color: CY }
     ];
     addPads(B, pads, '#140c28');
@@ -1457,7 +1460,7 @@ window.RA = window.RA || {};
       bx(B, p[0], p[1], p[2], p[2] * 0.8, p[2] * 0.7, ROCK3, 12, 0, 0.55);
     });
     var pads = [
-      { x: 16, z: 16, r: 1.3, power: 18.0, color: '#ffb347' }, { x: -16, z: -16, r: 1.3, power: 18.0, color: '#ffb347' },
+      { x: 14.5, z: 14.5, r: 1.3, power: 18.0, color: '#ffb347' }, { x: -14.5, z: -14.5, r: 1.3, power: 18.0, color: '#ffb347' },
       { x: 16, z: -16, r: 1.3, power: 18.0, color: '#4fd8ff' }, { x: -16, z: 16, r: 1.3, power: 18.0, color: '#4fd8ff' }
     ];
     addPads(B, pads, '#7a3a24');
@@ -1899,7 +1902,7 @@ window.RA = window.RA || {};
       bx(B, x - 1.5 * s, z + 1.3 * s, 2.0 * s, 2.0 * s, 1.0 * s, PINK, 11, 3.0 * s, 0.5);
     }
     [[-14, 30, 1.15], [14, 30, 1.15], [-27, 12, 1.05], [27, 12, 1.05], [-27, -12, 1.05], [27, -12, 1.05],
-     [-15, -22, 1.1], [15, -22, 1.1], [-30, 27, 1.0], [30, 27, 1.0], [-30, -27, 1.0], [30, -27, 1.0], [0, -30, 1.1], [-11, 12, 0.85], [11, 12, 0.85]].forEach(function (t) { sakuraTree(t[0], t[1], t[2]); });
+     [-15, -22, 1.1], [15, -22, 1.1], [-30, 27, 1.0], [30, 27, 1.0], [-30, -27, 1.0], [30, -27, 1.0], [0, -30, 1.1], [-16.5, 12, 0.85], [16.5, 12, 0.85]].forEach(function (t) { sakuraTree(t[0], t[1], t[2]); });
     // ===== stone lanterns (glowing warm light) =====
     function lantern(x, z) {
       bx(B, x, z, 0.75, 0.75, 0.45, '#a9a291', 0, 0, 0.5);
@@ -1995,13 +1998,14 @@ window.RA = window.RA || {};
       if (d > w) {
         bx(B, cx - w / 2 + 0.12, cz, 0.14, d, 0.7, col, 6, 5.6, 0.5, 1);
         bx(B, cx + w / 2 - 0.12, cz, 0.14, d, 0.7, col, 6, 5.6, 0.5, 1);
-        bx(B, cx, cz - d * 0.26, 0.6, 0.6, 5.2, NAVY, 8, 0, 0.5);
-        bx(B, cx, cz + d * 0.26, 0.6, 0.6, 5.2, NAVY, 8, 0, 0.5);
+        // v13.0 — supports sit at the bridge ends (were at 26% → stood inside the jump pads at ±17.2)
+        bx(B, cx, cz - (d * 0.5 - 0.45), 0.6, 0.6, 5.2, NAVY, 8, 0, 0.5);
+        bx(B, cx, cz + (d * 0.5 - 0.45), 0.6, 0.6, 5.2, NAVY, 8, 0, 0.5);
       } else {
         bx(B, cx, cz - d / 2 + 0.12, w, 0.14, 0.7, col, 6, 5.6, 0.5, 1);
         bx(B, cx, cz + d / 2 - 0.12, w, 0.14, 0.7, col, 6, 5.6, 0.5, 1);
-        bx(B, cx - w * 0.26, cz, 0.6, 0.6, 5.2, NAVY, 8, 0, 0.5);
-        bx(B, cx + w * 0.26, cz, 0.6, 0.6, 5.2, NAVY, 8, 0, 0.5);
+        bx(B, cx - (w * 0.5 - 0.45), cz, 0.6, 0.6, 5.2, NAVY, 8, 0, 0.5);
+        bx(B, cx + (w * 0.5 - 0.45), cz, 0.6, 0.6, 5.2, NAVY, 8, 0, 0.5);
       }
     }
     skybridge(-13, -20.1, 2.6, 9.8, CY); skybridge(13, -20.1, 2.6, 9.8, MAG);
@@ -2387,6 +2391,29 @@ window.RA = window.RA || {};
   };
   RA.MAP_ORDER = ['arena', 'crossroads', 'starship', 'warehouse', 'rooftop', 'desert', 'snow', 'lava', 'playground', 'castle', 'station', 'dock', 'stadium', 'library', 'factory', 'temple', 'arcade', 'canyon', 'mall', 'dojo', 'orbital', 'skycastle', 'sakura', 'neoncity', 'pirateship', 'space', 'candy', 'ancient'];
 
+  /* v13.0 — atmosphere & palette pass applied once to every battle map (data-level, no gameplay change):
+     · aerial haze 0.62× lighter (gl.js fog cap also 0.30) so landmarks read clearly in 1st person instead of milk
+     · sky top / horizon pulled toward their own luminance (desaturated) so primary blues stop shouting
+     · sun disc glow slightly calmed (sunPow × 0.88) for a cleaner horizon */
+  (function () {
+    function p6(h) { h = String(h || '#ffffff').replace('#', ''); if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0]; }
+    function h2(n) { n = Math.round(Math.max(0, Math.min(255, n))); return (n < 16 ? '0' : '') + n.toString(16); }
+    function desat(hex, t) {
+      var c = p6(hex), l = c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114;
+      return '#' + h2(c[0] + (l - c[0]) * t) + h2(c[1] + (l - c[1]) * t) + h2(c[2] + (l - c[2]) * t);
+    }
+    Object.keys(RA.MAPS).forEach(function (id) {
+      var m = RA.MAPS[id];
+      if (!m) return;
+      if (m.fog && m.fog.density) m.fog.density = Math.round(m.fog.density * 0.62 * 1000000) / 1000000;
+      if (m.sky) {
+        m.sky.top = desat(m.sky.top, 0.22);
+        m.sky.horizon = desat(m.sky.horizon, 0.10);
+        if (m.sky.sunPow) m.sky.sunPow = Math.round(m.sky.sunPow * 0.88 * 100) / 100;
+      }
+    });
+  })();
+
   /* v6.0 — map party-size eligibility (1 = 1v1 · 2 = 2v2 · 3 = 3v3) */
   RA.MAP_SIZES = {
     arena: [1, 2, 3], crossroads: [2, 3], starship: [1, 2, 3], warehouse: [2, 3], rooftop: [1, 2],
@@ -2409,7 +2436,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '12.0';
+  RA.VERSION = '13.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2595,7 +2622,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '12.0';
+  RA.VERSION = '13.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {

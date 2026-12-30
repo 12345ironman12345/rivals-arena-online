@@ -414,17 +414,20 @@ window.RA = window.RA || {};
     '  vec2 cell = vec2(mod(vTile, 4.0), floor(vTile / 4.0));',
     '  vec2 f = fract(vUV) * 0.96 + 0.02;',
     '  vec3 t = texture2D(uTex, (cell + f) * vec2(0.25, 0.2)).rgb;',
-    '  t = clamp((t - 0.5) * 1.04 + 0.50, 0.0, 1.0);',
+    '  t = clamp((t - 0.5) * 1.16 + 0.50, 0.0, 1.0);',
     '  vec3 n = normalize(vN);',
+    '  if (n.y < -0.35) n = -n;',            // v13.0 — deco floor quads/discs/rings are emitted with -y normals; light them as top surfaces
     '  float diff = max(dot(n, normalize(uLight)), 0.0);',
     '  float gm = step(uAlpha, 0.99);',            // v12.0 — translucent glass pass (vCol.a = glass opacity)
-    '  float lit = 0.80 + 0.28 * diff + 0.07 * max(n.y, 0.0);',
+    // v13.0 — richer tonal range: lower ambient, stronger key light, ground-contact darkening, cool-shadow/warm-key split
+    '  float lit = 0.80 + 0.34 * diff + 0.10 * max(n.y, 0.0) - 0.10 * (1.0 - smoothstep(0.0, 1.9, vWP.y));',
     '  float em = (1.0 - gm) * step(0.5, vCol.a);',
     '  float pulse = 1.0;',
     '  if (vCol.a > 1.5 && gm < 0.5) pulse = 0.93 + 0.09 * sin(uTime * 5.0 + vWP.y * 2.0 + vWP.x * 0.7);',
-    '  float baseLit = mix(lit, 0.88 + 0.20 * diff + 0.08 * max(n.y, 0.0), gm);',
-    '  vec3 base = min(vec3(1.0), t * vCol.rgb * mix(vec3(baseLit), vec3(1.16 * pulse), em));',
-    '  float fogA = clamp(vFog, 0.0, 0.42) * (1.0 - em * 0.85) * (1.0 - 0.45 * gm);',
+    '  float baseLit = mix(lit, 0.88 + 0.22 * diff + 0.08 * max(n.y, 0.0), gm);',
+    '  vec3 shade = mix(vec3(0.90, 0.95, 1.06), vec3(1.05, 1.01, 0.96), diff);',
+    '  vec3 base = min(vec3(1.0), t * vCol.rgb * mix(vec3(baseLit), vec3(1.16 * pulse), em) * mix(shade, vec3(1.0), em));',
+    '  float fogA = clamp(vFog, 0.0, 0.30) * (1.0 - em * 0.85) * (1.0 - 0.45 * gm);',
     '  gl_FragColor = vec4(mix(base, uFog, fogA), mix(1.0, vCol.a, gm));',
     '}'
   ].join('\n');

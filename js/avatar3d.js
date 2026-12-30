@@ -6,7 +6,7 @@
      · classic R6 proportions: torso 0.60 × 0.70 × 0.30 · arms 0.28 × 0.72 (clean sleeve, no cuff bands) · legs 0.285 × 0.68 (leg gap ≈ 0.05)
      · shoulder/hip pivots swing with stride; no shoulder caps poking above the shoulder line
      · back gear anchored strictly behind the torso plane (z ≥ 0.165) — never pierces the arms
-     · aura = flat glowing ground ring + small orbiting motes (never crosses the body)
+     · aura (v13.1) = torso-tracking energy hoops + orbiting motes + a shrinking afterimage trail while moving (never on the floor alone, never crosses the face)
    Local frame: y up, feet at 0, front = -z, total height 1.92. Used by Hub, PvP/matches (fps.js pushBot)
    and the 3D avatar preview in the armory. Catalog IDs stay 100% compatible with v7/v8 data. */
 window.RA = window.RA || {};
@@ -66,6 +66,80 @@ window.RA = window.RA || {};
       b: backs[h(seed + 23, backs.length)], a: auras[h(seed + 31, auras.length)]
     };
   };
+
+  /* =====================================================================
+     v13.1 — AURA AFTERIMAGE TRAIL
+     A fixed 12-slot ring buffer per entity (o.trailId). While the character walks, runs or jumps a glowing
+     hoop is dropped at the body's previous world position every ~45 ms; each hoop shrinks and dims over
+     0.55 s. Zero per-frame allocation: positions/times live in small typed arrays created once per entity.
+     ===================================================================== */
+  var TRAILS = Object.create(null), TRAIL_KEYS = 0;
+  var TRAIL_N = 12, TRAIL_LIFE = 0.55, TRAIL_GAP = 0.045;
+  function trailGet(id) {
+    var tr = TRAILS[id];
+    if (!tr) {
+      var i;
+      tr = TRAILS[id] = {
+        h: -1, n: 0, lastT: -1, lx: 0, ly: 0, lz: 0, le: -1, seen: Date.now(),
+        x: new Float32Array(TRAIL_N), y: new Float32Array(TRAIL_N), z: new Float32Array(TRAIL_N), t0: new Float32Array(TRAIL_N)
+      };
+      for (i = 0; i < TRAIL_N; i++) tr.t0[i] = -1e9;
+      TRAIL_KEYS++;
+      if (TRAIL_KEYS > 96) { // prune trails that have not been touched for 8 s
+        var now = Date.now(), k;
+        for (k in TRAILS) { if (now - TRAILS[k].seen > 8000) { delete TRAILS[k]; TRAIL_KEYS--; } }
+      }
+    }
+    return tr;
+  }
+  function trailReset(tr, x, y, z, time) {
+    for (var i = 0; i < TRAIL_N; i++) tr.t0[i] = -1e9;
+    tr.h = -1; tr.n = 0; tr.lx = x; tr.ly = y; tr.lz = z; tr.le = time - 1; tr.lastT = time;
+  }
+  function pushW(arr, wx, wy, wz, nx, ny, nz, c, tile) {
+    arr.push(wx, wy, wz, nx, ny, nz, 0.02, 0.02, c[0], c[1], c[2], c[3], tile);
+  }
+  function drawAuraTrail(arr, id, x, y, z, time, S, ac, ag, fast) {
+    var tr = trailGet(id);
+    tr.seen = Date.now();
+    if (tr.lastT < 0 || time < tr.lastT || time - tr.lastT > 0.6) { trailReset(tr, x, y, z, time); return; }
+    var dt = time - tr.lastT; tr.lastT = time;
+    var dx = x - tr.lx, dy = y - tr.ly, dz = z - tr.lz;
+    var d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 > 16) { trailReset(tr, x, y, z, time); return; }              // teleport / respawn — never streak across the map
+    var spd = Math.sqrt(d2) / Math.max(dt, 0.001);
+    tr.lx = x; tr.ly = y; tr.lz = z;
+    if ((fast || spd > 0.9) && time - tr.le >= TRAIL_GAP) {
+      tr.le = time;
+      tr.h = (tr.h + 1) % TRAIL_N;
+      tr.x[tr.h] = x; tr.y[tr.h] = y; tr.z[tr.h] = z; tr.t0[tr.h] = time;
+      if (tr.n < TRAIL_N) tr.n++;
+    }
+    for (var i = 0; i < TRAIL_N; i++) {
+      var t0 = tr.t0[i];
+      if (t0 < -1e8) continue;
+      var age = time - t0;
+      if (age < 0 || age > TRAIL_LIFE) continue;
+      var k = age / TRAIL_LIFE;                                           // 0 = fresh … 1 = gone
+      var sc = (1 - 0.50 * k) * S;                                        // shrinks toward the torso
+      var rIn = 0.60 * sc, rOut = (0.74 - 0.11 * k) * sc;                 // …and thins to a hairline as it fades
+      var dk = Math.min(1, 0.08 + 0.60 * k);
+      var cA = col(mixHex(ac, '#000000', dk), 2), cB = col(mixHex(ag, '#000000', dk), 2);
+      var cx = tr.x[i], cy = tr.y[i] + (1.00 + 0.14 * k) * S, cz = tr.z[i];
+      var segs = 12;
+      for (var s = 0; s < segs; s++) {
+        var a0 = s / segs * 6.2831853, a1 = (s + 1) / segs * 6.2831853;
+        var x0 = Math.cos(a0), z0 = Math.sin(a0), x1 = Math.cos(a1), z1 = Math.sin(a1);
+        var cc = (s & 1) ? cB : cA;
+        pushW(arr, cx + rIn * x0, cy, cz + rIn * z0, x0, 0, z0, cc, FLAT);
+        pushW(arr, cx + rOut * x0, cy, cz + rOut * z0, x0, 0, z0, cc, FLAT);
+        pushW(arr, cx + rOut * x1, cy, cz + rOut * z1, x1, 0, z1, cc, FLAT);
+        pushW(arr, cx + rIn * x0, cy, cz + rIn * z0, x0, 0, z0, cc, FLAT);
+        pushW(arr, cx + rOut * x1, cy, cz + rOut * z1, x1, 0, z1, cc, FLAT);
+        pushW(arr, cx + rIn * x1, cy, cz + rIn * z1, x1, 0, z1, cc, FLAT);
+      }
+    }
+  }
 
   /* Face decal tiles added to the shared atlas in gl.js (v9.0) */
   var FACE_TILE = { classic: 16, smile: 17, serious: 18, neon: 19 };
@@ -350,28 +424,69 @@ window.RA = window.RA || {};
       Geo.pushBoxR(arr, R2, tx, ty, tz, c3[0] * S, (c3[1] + bob) * S, c3[2] * S, 0.25 * S, 0.08 * S, 0.27 * S, col(skin, 0), FLAT, 0.9);
     }
 
-    /* ---------------- AURA (flat glowing ground ring + small orbiting motes) ---------------- */
-    if (auraIt && auraIt.id !== 'none' && !flash) {
-      var ac = o.slow ? '#8fe8ff' : (auraIt.color || '#00e5ff'), ag = auraIt.glow || ac;
-      var spin = time * 1.5;
-      var auraY = 0.028;
-      if (auraIt.id === 'rainbow') {
-        emitGroundRing(0.50, 0.64, auraY, 30, '#ff5cf0', '#7df9ff');
-        emitGroundRing(0.40, 0.47, auraY + 0.004, 30, '#ffe066', '#6bff9e');
-      } else {
-        emitGroundRing(0.50, 0.63, auraY, 28, ac);
-        emitGroundRing(0.42, 0.47, auraY + 0.004, 28, ag);
+    /* ---------------- AURA (v13.1 — torso-tracking energy hoops + orbiting motes + afterimage trail) ----------------
+       The aura rides the BODY (waist → shoulder band, local y 0.82..1.46) instead of lying flat under the feet:
+         · waist hoop + shoulder hoop: emissive energy rings circling the torso, breathing in/out and counter-wobbling
+         · orbiting motes: glowing orbs circling the chest/shoulder band
+         · a faint secondary floor accent that still follows the character's y (rises on jumps)
+         · while walking / running / jumping: a 12-slot ring-buffer afterimage of shrinking, fading hoops behind the body */
+    var auraOn = (auraIt && auraIt.id !== 'none' && !flash);
+    var ac = o.slow ? '#8fe8ff' : (auraIt && auraIt.color ? auraIt.color : '#00e5ff');
+    var ag = o.slow ? '#c4f0ff' : ((auraIt && auraIt.glow) || ac);
+    if (auraOn) {
+      var aid = auraIt.id;
+      var RBC = ['#ff5cf0', '#7df9ff', '#ffe066', '#6bff9e', '#ff8a3d'];
+      var isRB = (aid === 'rainbow');
+      var spin = time * 1.55;
+      var TAU2 = Math.PI * 2;
+      var wid = aid === 'spark' ? 0.060 : (aid === 'inferno' ? 0.105 : 0.082);
+      var wob = aid === 'inferno' ? 0.075 : (aid === 'frost' ? 0.018 : 0.038);
+      var hseg = 26;
+      /* emissive hoop around the local body axis (pushV applies the boss S scale, yaw R and world t) */
+      function bodyHoop(yc, rIn, rOut, segs, hA, hB, waveA, wavePh, rot, rbMode) {
+        var cA = col(hA, 2), cB = col(hB, 2);
+        for (var s = 0; s < segs; s++) {
+          var a0 = rot + s / segs * TAU2, a1 = rot + (s + 1) / segs * TAU2;
+          var yA = yc + waveA * Math.sin(a0 * 2 + wavePh), yB = yc + waveA * Math.sin(a1 * 2 + wavePh);
+          var x0 = Math.cos(a0), z0 = Math.sin(a0), x1 = Math.cos(a1), z1 = Math.sin(a1);
+          var cc = (s & 1) ? cB : cA;
+          if (rbMode) { var ci = (s + Math.floor(time * 2.6)) % 5; if (ci < 0) ci += 5; cc = col(RBC[ci], 2); }
+          pushV(rIn * x0, yA, rIn * z0, x0, 0, z0, 0.02, 0.02, cc, FLAT);
+          pushV(rOut * x0, yA, rOut * z0, x0, 0, z0, 0.02, 0.02, cc, FLAT);
+          pushV(rOut * x1, yB, rOut * z1, x1, 0, z1, 0.02, 0.02, cc, FLAT);
+          pushV(rIn * x0, yA, rIn * z0, x0, 0, z0, 0.02, 0.02, cc, FLAT);
+          pushV(rOut * x1, yB, rOut * z1, x1, 0, z1, 0.02, 0.02, cc, FLAT);
+          pushV(rIn * x1, yB, rIn * z1, x1, 0, z1, 0.02, 0.02, cc, FLAT);
+        }
       }
-      var moteN = auraIt.id === 'rainbow' ? 5 : (auraIt.id === 'spark' ? 5 : 3);
+      var breath = 1 + 0.045 * Math.sin(time * 3.0);            // breathing radius pulse
+      var baseR = 0.70 * breath;                                 // clears the arms (arm outer edge ≈ 0.605)
+      /* waist hoop — main ring around the lower torso */
+      bodyHoop(0.92 + 0.02 * Math.sin(time * 2.3), baseR, baseR + wid, hseg, ac, ag, wob, time * 1.7, spin, isRB);
+      /* shoulder / chest hoop — tighter, counter-rotating and counter-wobbling */
+      var r2 = 0.63 * (2 - breath);
+      bodyHoop(1.30 + 0.025 * Math.sin(time * 2.3 + 1.9), r2, r2 + wid * 0.8, hseg, ag, ac, wob * 0.7, -time * 1.4 + 1.2, -spin * 0.8, isRB);
+      /* orbiting motes in the waist → shoulder band */
+      var moteN = isRB ? 6 : (aid === 'spark' ? 7 : (aid === 'inferno' ? 5 : (aid === 'frost' ? 4 : 4)));
       for (var mi = 0; mi < moteN; mi++) {
-        var ma = spin * (1.25 + mi * 0.28) + mi * 2.1;
-        var mr = 0.60 + 0.05 * Math.sin(time * 3 + mi);
-        var mh = 0.16 + 0.34 * (0.5 + 0.5 * Math.sin(time * 2.6 + mi * 1.7));
-        var mc = auraIt.id === 'rainbow' ? ['#ff5cf0', '#7df9ff', '#ffe066', '#6bff9e', '#ff8a3d'][mi % 5] : (mi % 2 ? ag : ac);
-        var ms = 0.055 + 0.02 * Math.sin(time * 4 + mi * 2.2);
-        pb(Math.cos(ma) * mr, mh, Math.sin(ma) * mr, ms, ms, ms, mc, 2, FLAT, 0.6);
+        var ma = spin * (1.05 + mi * 0.17) + mi * (TAU2 / moteN);
+        var mr = baseR + 0.075 + 0.05 * Math.sin(time * 2.4 + mi * 1.3);
+        var mh = 1.14 + 0.32 * Math.sin(time * 2.1 + mi * 1.9);   // 0.82 .. 1.46
+        if (aid === 'inferno') mh = 1.06 + 0.20 * Math.sin(time * 3.4 + mi * 1.9) + 0.09 * Math.sin(time * 7 + mi);
+        var ms2 = (aid === 'spark' ? 0.074 : 0.060) + 0.016 * Math.sin(time * 5 + mi * 2.2);
+        var mc = isRB ? RBC[mi % 5] : (mi % 2 ? ag : ac);
+        pb(Math.cos(ma) * mr, mh, Math.sin(ma) * mr, ms2, ms2, ms2, mc, 2, FLAT, 0.6);
+      }
+      /* faint secondary floor accent — still rides the character's y (goes up with jumps) */
+      var gR = 0.50 + 0.02 * Math.sin(time * 2.6);
+      if (isRB) {
+        emitGroundRing(gR, gR + 0.07, 0.03, 24, mixHex('#ff5cf0', '#0c1420', 0.45), mixHex('#7df9ff', '#0c1420', 0.45));
+      } else {
+        emitGroundRing(gR, gR + 0.07, 0.03, 24, mixHex(ac, '#0c1420', 0.45), mixHex(ag, '#0c1420', 0.45));
       }
     }
+    /* ---------------- AURA AFTERIMAGE TRAIL (v13.1) — per-entity 12-slot ring buffer ---------------- */
+    if (auraOn && o.trailId) drawAuraTrail(arr, o.trailId, tx, ty, tz, time, S, ac, ag, (moving > 0.18) || air);
 
     /* ---------------- BACK GEAR — anchored strictly behind the torso back plane (z = +0.15) ---------------- */
     if (backIt && backIt.id !== 'none' && !flash) {

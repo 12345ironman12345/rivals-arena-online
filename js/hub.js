@@ -1944,7 +1944,7 @@ window.RA = window.RA || {};
         x: HUB.pos.x, y: HUB.pos.y, z: HUB.pos.z, yaw: HUB.yaw,
         walk: HUB.walk, moving: emOwn ? 0 : (HUB.animMove || 0), air: !HUB.onGround, time: time,
         av: A3.myCompact(), owner: !!(RA.Core && RA.Core.isOwner && RA.Core.isOwner()),
-        team: null, weapon: null,
+        team: null, weapon: null, trailId: 'hub:self',
         emote: emOwn, emoteT: emOwn && RA.Emotes.elapsed ? RA.Emotes.elapsed() : 0
       });
     }
@@ -1955,7 +1955,7 @@ window.RA = window.RA || {};
       if (A3 && A3.pushFigure) {
         A3.pushFigure(arr, {
           x: p.x, y: p.y, z: p.z, yaw: p.yaw, walk: p.walk, moving: emR ? 0 : (p.moveB || 0), air: false, time: time,
-          av: p.av, owner: p.badge === 'owner', team: null, weapon: null,
+          av: p.av, owner: p.badge === 'owner', team: null, weapon: null, trailId: 'hub:' + id,
           emote: emR, emoteT: emR ? (Date.now() - p.emoteUntil + ((RA.Emotes && RA.Emotes.DUR) ? RA.Emotes.DUR * 1000 : 3000)) / 1000 : 0
         });
       }

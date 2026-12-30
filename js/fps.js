@@ -2165,7 +2165,7 @@ window.RA = window.RA || {};
     var spHide = (RA.Core && RA.Core.spectateTarget) ? RA.Core.spectateTarget() : null;
     for (var i = 1; i < G.ents.length; i++) {
       var e = G.ents[i]; if (!e.alive || e === spHide) continue;
-      pushBot(arr, e, time);
+      pushBot(arr, e, time, i);
     }
     if (G.targets) for (var t = 0; t < G.targets.length; t++) pushTarget(arr, G.targets[t]);
     // projectiles: grenades, rockets, arrows
@@ -2244,7 +2244,7 @@ window.RA = window.RA || {};
   }
 
   function nameSeed(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
-  function pushBot(arr, e, time) {
+  function pushBot(arr, e, time, idx) {
     // v7.0 — classic blocky R6 avatar + expanded cosmetics via the shared js/avatar3d.js renderer.
     // Team colour (BLUE ally / RED enemy) stays readable on trim, headband, shoulder caps & sneakers.
     var ally = (e.pvpTeam != null) ? e.pvpTeam === 0 : e.team === 0;
@@ -2266,6 +2266,7 @@ window.RA = window.RA || {};
         air: !e.onGround, time: time || 0, av: e.av, team: { c: team, lt: teamLt },
         flash: e.hitFlash > 0.35, slow: e.slowT > 0, burn: !!e.burn, owner: !!e.owner, boss: !!e.boss,
         weapon: e.weapon || e.botWeapon || 'ar', pitch: e.pitch || 0, gunDark: gunDark, gunLt: gunLt,
+        trailId: 'fps:' + (e.pvpSlotKey || e.name || 'bot') + ':' + (idx || 0),
         emote: (e.emoteId && Date.now() < (e.emoteUntil || 0)) ? e.emoteId : '',
         emoteT: (e.emoteId && Date.now() < (e.emoteUntil || 0)) ? (Date.now() - ((e.emoteUntil || 0) - 3000)) / 1000 : 0
       });

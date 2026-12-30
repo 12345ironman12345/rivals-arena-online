@@ -3077,6 +3077,19 @@ window.RA = window.RA || {};
       });
     }
     if (opts.weapon) drawHeldWeapon(ctx, X, Y, s, opts.weapon, opts.skinId);
+    // ===== v13.1 AURA TORSO HOOPS (2D thumbnails) — the aura rings the body, not just the floor =====
+    if (auraIt && auraIt.id !== 'none') {
+      var trc = auraIt.color || '#00e5ff', trg = auraIt.glow || trc;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.shadowColor = trg;
+      ctx.shadowBlur = big ? 16 : 8;
+      ctx.strokeStyle = trc; ctx.lineWidth = Math.max(2, s * 0.028);
+      ctx.beginPath(); ctx.ellipse(X(0), Y(1.04), 0.66 * s, 0.15 * s, 0, 0, 6.3); ctx.stroke();
+      ctx.strokeStyle = trg; ctx.lineWidth = Math.max(1.5, s * 0.016);
+      ctx.beginPath(); ctx.ellipse(X(0), Y(1.30), 0.58 * s, 0.12 * s, 0, 0, 6.3); ctx.stroke();
+      ctx.restore();
+    }
   }
 
   /* ---- v3: blocky held weapon + bright sunlit stadium showcase backdrop ---- */

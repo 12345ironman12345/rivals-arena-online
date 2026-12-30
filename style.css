@@ -3633,3 +3633,67 @@ body.sheet-open #chatFab { display: none !important; }
 .ms-btn.ms-turbo { background: linear-gradient(180deg, #fff0c8, #ffc24d); }
 .mode-card[data-mode="lowgrav"] .m-ic { color: #7c5cff; }
 .mode-card[data-mode="turbo"] .m-ic { color: #ff8a1e; }
+
+/* =====================================================================
+   RIVALS ARENA v20.0 — BRIGHT CURVED ARENA LOBBY UI
+   (wall-flush rounded LED ranking wall text · rounded sign plates · fixed zone signs)
+   ===================================================================== */
+.hub-lbpanel {
+  position: absolute; left: 0; top: 0; width: 600px; height: 220px; padding: 0; border: none; border-radius: 0;
+  background: transparent; box-shadow: none; color: #fff;
+  font-family: 'Barlow Condensed', 'Pretendard', sans-serif; pointer-events: none; will-change: transform;
+  transform-origin: 50% 50%; display: flex; flex-direction: column; text-align: left;
+}
+.hub-lbpanel .hlb-hd { display: flex; align-items: center; justify-content: center; gap: 10px; height: 38px; flex: none; }
+.hub-lbpanel .hlb-hd .hlb-ic { font-size: 22px; line-height: 1; }
+.hub-lbpanel .hlb-hd b { font-family: 'Barlow Condensed', 'Do Hyeon', sans-serif; font-weight: 800; font-size: 32px; letter-spacing: 5px; color: #ffd76a; line-height: 1; text-shadow: 0 0 14px rgba(255, 211, 77, .45); }
+.hub-lbpanel .hlb-hd em { font-style: normal; font-weight: 800; font-size: 13px; letter-spacing: 1.6px; color: #16233c; background: linear-gradient(180deg, #ffe58a, #ffc94a); padding: 3px 9px 2px; border-radius: 999px; }
+.hub-lbpanel .hlb-sub { height: 14px; flex: none; text-align: center; font-size: 11px; font-weight: 800; letter-spacing: 2px; color: #9fc4ef; line-height: 14px; }
+.hub-lbpanel .hlb-cols { display: grid; grid-template-columns: 46px 1fr 148px 58px; align-items: center; gap: 8px; height: 15px; flex: none; padding: 0 20px; margin-top: 3px; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; color: #86a9d4; }
+.hub-lbpanel .hlb-cols span:nth-child(3), .hub-lbpanel .hlb-cols span:nth-child(4) { text-align: right; }
+.hub-lbpanel .hlb-row { display: grid; grid-template-columns: 46px 1fr 148px 58px; align-items: center; gap: 8px; height: 13.6px; flex: none; padding: 0 20px; margin-top: 1.4px; font-size: 12px; font-weight: 800; line-height: 1; border-radius: 999px; border-left: 4px solid #3f6ea8; background: rgba(120, 170, 235, .12); color: #eaf3ff; text-align: left; }
+.hub-lbpanel .hlb-row .hlb-rk { text-align: center; font-size: 10.5px; }
+.hub-lbpanel .hlb-row .hlb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-lbpanel .hlb-row em { font-style: normal; text-align: right; color: #ffe08a; }
+.hub-lbpanel .hlb-row i { font-style: normal; text-align: right; color: #bfe0ff; font-weight: 800; }
+.hub-lbpanel .hlb-row.r0 { background: linear-gradient(90deg, rgba(255, 205, 70, .36), rgba(255, 205, 70, .12)); border-left-color: #ffd35a; color: #fff8e0; }
+.hub-lbpanel .hlb-row.r1 { background: linear-gradient(90deg, rgba(208, 222, 240, .28), rgba(208, 222, 240, .08)); border-left-color: #d5e2f2; }
+.hub-lbpanel .hlb-row.r2 { background: linear-gradient(90deg, rgba(232, 160, 100, .28), rgba(232, 160, 100, .08)); border-left-color: #e8a05a; }
+.hub-lbpanel .hlb-row.empty { opacity: .34; }
+
+/* v20.0 — 1v1 · 2v2 · 3v3 signs sit on the light rounded 3D sign plates (dark text, no hologram box) */
+.hub-dlabel { padding: 0; border: none; border-radius: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; gap: 0; transform-origin: 50% 50%; }
+.hub-dlabel b { font-size: 27px; color: #16233c; text-shadow: none; }
+.hub-dlabel small { font-size: 9.5px; color: #40587c; }
+.hub-dlabel small .bl { color: #1d7fd6; }
+.hub-dlabel small .rd { color: #e0435c; }
+.hub-dlabel.s3 { border-color: transparent; box-shadow: none; }
+.hub-dlabel.s3 b { color: #16233c; text-shadow: none; }
+
+/* v20.0 — fixed zone wayfinding sign boards (ARMORY · RANGE · DUEL COURT · RANKING · PARKOUR START) */
+.hub-zsign { position: absolute; left: 0; top: 0; width: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; text-align: center; white-space: nowrap; will-change: transform, opacity; pointer-events: none; transform-origin: 50% 50%; }
+.hub-zsign b { font-family: 'Barlow Condensed', 'Do Hyeon', sans-serif; font-weight: 800; font-size: 25px; line-height: 1.02; letter-spacing: 1.4px; color: #17294a; }
+.hub-zsign small { font-family: 'Barlow Condensed', 'Pretendard', sans-serif; font-weight: 800; font-size: 9.5px; letter-spacing: .5px; color: #3f5b84; }
+.hub-zsign.z-rank b { color: #7a5310; }
+.hub-zsign.z-duel b { color: #0d5c92; }
+.hub-zsign.z-parkour b { color: #146b3c; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .hub-lbpanel { width: 600px; height: 220px; padding: 0; }
+  .hub-lbpanel .hlb-hd { height: 38px; }
+  .hub-lbpanel .hlb-hd b { font-size: 32px; }
+  .hub-lbpanel .hlb-sub { height: 14px; font-size: 11px; line-height: 14px; }
+  .hub-lbpanel .hlb-cols { height: 15px; font-size: 10px; }
+  .hub-lbpanel .hlb-row { height: 13.6px; font-size: 12px; margin-top: 1.4px; padding: 0 20px; border-radius: 999px; }
+  .hub-dlabel { padding: 0; border-radius: 0; }
+  .hub-dlabel b { font-size: 27px; }
+  .hub-dlabel small { font-size: 9.5px; }
+  .hub-zsign { width: 160px; }
+  .hub-zsign b { font-size: 25px; }
+  .hub-zsign small { font-size: 9.5px; }
+}
+
+/* v20.0 RIVALS-match tuning: long wing names fit their rounded plates */
+.hub-zsign.z-range b { font-size: 19px; letter-spacing: .8px; }
+.hub-zsign.z-armory b { color: #6f5210; }
+.hub-lbpanel .hlb-hd b { letter-spacing: 4px; }

@@ -133,7 +133,7 @@ window.RA = window.RA || {};
   function makeAtlas() {
     var TS = 128;
     var cv = document.createElement('canvas');
-    cv.width = 512; cv.height = 640; // v9.0 — 4 cols × 5 rows (tiles 0..15 unchanged + 16..19 plaza env tiles)
+    cv.width = 512; cv.height = 1024; // v20.0 — 4 cols × 8 rows (POT): tiles 0..19 unchanged + v20.0 bright lobby floor tiles 20..23 (rows 5..7 spare)
     var g = cv.getContext('2d');
     var seed = 1337;
     function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
@@ -385,6 +385,59 @@ window.RA = window.RA || {};
       sg.addColorStop(0, 'rgba(255,255,255,.95)'); sg.addColorStop(0.5, 'rgba(255,255,255,.15)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = sg; g.fillRect(0, 0, TS, TS);
     });
+    /* ---- v20.0 BRIGHT LOBBY FLOOR TILES (20..23): terrazzo · maple court · matte concrete · sport tile ---- */
+    // 20 RIVALS-style clean glossy white floor tile (soft sheen + crisp seam, no speckle)
+    tile(20, function () {
+      g.fillStyle = '#f2f4f8'; g.fillRect(0, 0, TS, TS);
+      var gr = g.createLinearGradient(0, 0, TS, TS);
+      gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(0.45, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(160,185,220,.16)');
+      g.fillStyle = gr; g.fillRect(0, 0, TS, TS);
+      // faint diagonal sheen streak (polished tile reflection)
+      g.save(); g.translate(TS * 0.5, TS * 0.5); g.rotate(-0.6); g.fillStyle = 'rgba(255,255,255,.20)'; g.fillRect(-TS, -22, TS * 2, 16); g.restore();
+      g.strokeStyle = 'rgba(120,140,170,.42)'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, TS - 3, TS - 3);
+      g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.4; g.strokeRect(4.5, 4.5, TS - 9, TS - 9);
+      glossTop();
+    });
+    // 21 RIVALS-style light blue-grey polished court tile (fine grid sheen)
+    tile(21, function () {
+      g.fillStyle = '#e4ecf7'; g.fillRect(0, 0, TS, TS);
+      var gr2 = g.createLinearGradient(0, 0, TS, TS);
+      gr2.addColorStop(0, 'rgba(255,255,255,.50)'); gr2.addColorStop(0.5, 'rgba(255,255,255,.06)'); gr2.addColorStop(1, 'rgba(120,155,205,.18)');
+      g.fillStyle = gr2; g.fillRect(0, 0, TS, TS);
+      // soft quarter-circle corner motif so court panels read like a sleek e-sports floor
+      g.strokeStyle = 'rgba(120,155,205,.20)'; g.lineWidth = 2;
+      g.beginPath(); g.arc(0, 0, TS * 0.9, 0, Math.PI / 2); g.stroke();
+      g.strokeStyle = 'rgba(120,140,170,.40)'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, TS - 3, TS - 3);
+      g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.4; g.strokeRect(4.5, 4.5, TS - 9, TS - 9);
+      glossTop();
+    });
+    // 22 soft matte light concrete panel (airy mottling + expansion joints + corner bolts)
+    tile(22, function () {
+      g.fillStyle = '#e7ecf3'; g.fillRect(0, 0, TS, TS);
+      for (var i = 0; i < 18; i++) {
+        var rr = 10 + rnd() * 26, x = rnd() * TS, y = rnd() * TS;
+        var rg = g.createRadialGradient(x, y, 1, x, y, rr);
+        rg.addColorStop(0, rnd() > 0.5 ? 'rgba(255,255,255,.30)' : 'rgba(160,178,200,.16)');
+        rg.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = rg; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+      }
+      noise(280, 150, 235, 0.10);
+      g.strokeStyle = 'rgba(110,130,160,.38)'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, TS - 3, TS - 3);
+      g.fillStyle = 'rgba(110,130,160,.45)';
+      [[10, 10], [TS - 10, 10], [10, TS - 10], [TS - 10, TS - 10]].forEach(function (p2) { g.beginPath(); g.arc(p2[0], p2[1], 2.4, 0, 6.3); g.fill(); });
+      glossTop();
+    });
+    // 23 sport rubber / soft carpet tile (fine grain + flecks + seam)
+    tile(23, function () {
+      g.fillStyle = '#edf1f7'; g.fillRect(0, 0, TS, TS);
+      for (var i = 0; i < 900; i++) {
+        var x = rnd() * TS, y = rnd() * TS;
+        g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,.5)' : 'rgba(130,150,180,.22)';
+        g.fillRect(x, y, 1.5, 1.5);
+      }
+      g.strokeStyle = 'rgba(130,150,180,.26)'; g.lineWidth = 2; g.strokeRect(1, 1, TS - 2, TS - 2);
+      glossTop();
+    });
     return cv;
   }
   RA.makeAtlas = makeAtlas;
@@ -413,7 +466,7 @@ window.RA = window.RA || {};
     'void main(){',
     '  vec2 cell = vec2(mod(vTile, 4.0), floor(vTile / 4.0));',
     '  vec2 f = fract(vUV) * 0.96 + 0.02;',
-    '  vec3 t = texture2D(uTex, (cell + f) * vec2(0.25, 0.2)).rgb;',
+    '  vec3 t = texture2D(uTex, (cell + f) * vec2(0.25, 0.125)).rgb;',
     '  t = clamp((t - 0.5) * 1.16 + 0.50, 0.0, 1.0);',
     '  vec3 n = normalize(vN);',
     '  if (n.y < -0.35) n = -n;',            // v13.0 — deco floor quads/discs/rings are emitted with -y normals; light them as top surfaces

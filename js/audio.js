@@ -499,9 +499,19 @@ window.RA = window.RA || {};
           break;
         /* ---- v8.0 combat juice & audio polish ---- */
         case 'hitTick':
-          // crisp hitmarker tick
-          tone({ freq: 1750, to: 1350, dur: 0.022, type: 'square', gain: 0.11 * v });
-          noise({ dur: 0.016, gain: 0.1 * v, freq: 5600, to: 3000, q: 1.6, type: 'bandpass' });
+          // crisp hitmarker tick — v18.0: ±6% pitch jitter so rapid hits never sound identical
+          (function () { var pv = 0.94 + Math.random() * 0.12;
+            tone({ freq: 1750 * pv, to: 1350 * pv, dur: 0.022, type: 'square', gain: 0.11 * v });
+            noise({ dur: 0.016, gain: 0.1 * v, freq: 5600 * pv, to: 3000 * pv, q: 1.6, type: 'bandpass' });
+            tone({ freq: 3200 * pv, dur: 0.012, type: 'triangle', gain: 0.035 * v, delay: 0.006 });
+          })();
+          break;
+        case 'inspectGlint':
+          // v18.0 — weapon inspect: soft metallic glint (show-off shimmer)
+          tone({ freq: 1320, to: 1480, dur: 0.09, type: 'triangle', gain: 0.06 * v });
+          tone({ freq: 1980, dur: 0.12, type: 'sine', gain: 0.055 * v, delay: 0.07 });
+          tone({ freq: 2640, dur: 0.16, type: 'sine', gain: 0.03 * v, delay: 0.13 });
+          noise({ dur: 0.06, gain: 0.03 * v, freq: 6200, to: 4200, q: 2.4, type: 'bandpass', delay: 0.05 });
           break;
         case 'hsDing':
           // headshot — bright double chime

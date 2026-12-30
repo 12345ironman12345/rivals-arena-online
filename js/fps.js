@@ -620,7 +620,7 @@ window.RA = window.RA || {};
     var p = G.ents && G.ents[0]; if (!p || !p.alive) return false;
     if ((p.vmInspect || 0) > 0) return false;
     p.vmInspect = FPS.INSPECT_DUR;
-    try { RA.Sfx.play('swapClick', 0.55); } catch (e) {}
+    try { RA.Sfx.play('swapClick', 0.55); RA.Sfx.play('inspectGlint', 0.5); } catch (e) {}
     var btn = document.getElementById('btnInspect');
     if (btn) { btn.classList.add('on'); setTimeout(function () { btn.classList.remove('on'); }, 400); }
     return true;
@@ -3231,13 +3231,13 @@ window.RA = window.RA || {};
     }
     // v8.0 — smooth equip dip-up draw animation (extra bounce on weapon switch)
     if (eq > 0) { oy -= eq * 0.15; rx += eq * 0.32; rz += eq * 0.18; }
-    // v8.0 — weapon inspect (I / 🔍): a quick show-off twirl, zero input lock
+    // v8.0 — weapon inspect (I / 🔍): a quick show-off twirl, zero input lock · v18.0: added shimmer micro-tilt
     if (p.vmInspect > 0) {
       var iq = 1 - clamp(p.vmInspect / FPS.INSPECT_DUR, 0, 1);
       var ienv = Math.sin(iq * Math.PI);
       ox += -0.08 * ienv; oy += 0.11 * ienv; oz += -0.05 * ienv;
       rz += 0.85 * ienv + Math.sin(iq * Math.PI * 2) * 0.22 * ienv;
-      ry += -0.85 * ienv; rx += 0.38 * ienv;
+      ry += -0.85 * ienv; rx += 0.38 * ienv + Math.sin(iq * Math.PI * 3) * 0.055 * ienv;
     }
     // v8.0 — own emote: little first-person viewmodel groove while emoting
     var emCur = (RA.Emotes && RA.Emotes.current) ? RA.Emotes.current() : '';

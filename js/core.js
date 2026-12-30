@@ -151,6 +151,19 @@ window.RA = window.RA || {};
       var cur = get('av_' + k);
       s['av_' + k] = (cur && byId[cur] && s['av_own_' + k + '_' + cur]) ? cur : list[0].id;
     });
+    /* v15.0 — modular avatar studio: free HEX colour overrides (ra_avc_*), body sliders (ra_avb_*), 3 presets (ra_avpre_*) */
+    ['skin', 'hair', 'eye', 'head', 'glass', 'shirt', 'sleeve', 'pants', 'shoe', 'back', 'aura'].forEach(function (k) {
+      var cv = get('avc_' + k);
+      s['avc_' + k] = (cv && /^#[0-9a-fA-F]{6}$/.test(cv)) ? cv.toLowerCase() : '';
+    });
+    ['head', 'sh', 'ht'].forEach(function (k) {
+      var bv = parseFloat(get('avb_' + k));
+      s['avb_' + k] = isFinite(bv) ? clamp(bv, 0, 1) : 0.5;
+    });
+    [1, 2, 3].forEach(function (pi) {
+      var pv = get('avpre_' + pi);
+      s['avpre_' + pi] = (pv && pv.length < 2000) ? pv : '';
+    });
     return s;
   }
   Core.saveSet = function (key, val) {
@@ -2587,7 +2600,15 @@ window.RA = window.RA || {};
      AVATAR CUSTOMIZATION (chunky blocky R6/R15 preview + shop)
      ============================================================ */
   function avatarCfg() {
-    return { head: Core.avatar('head'), face: Core.avatar('face'), outfit: Core.avatar('outfit'), back: Core.avatar('back'), aura: Core.avatar('aura') };
+    var cfg = {
+      head: Core.avatar('head'), face: Core.avatar('face'), outfit: Core.avatar('outfit'), back: Core.avatar('back'), aura: Core.avatar('aura'),
+      hair: Core.avatar('hair'), eye: Core.avatar('eye'), mouth: Core.avatar('mouth'), pattern: Core.avatar('pattern'), shoe: Core.avatar('shoe'), skin: Core.avatar('skin')
+    };
+    var cols = {}, body = {};
+    AV_COLOR_KEYS.forEach(function (k) { cols[k] = (G && G.save && G.save['avc_' + k]) || ''; });
+    AV_BODY_KEYS.forEach(function (k) { body[k] = (G && G.save && G.save['avb_' + k] != null) ? G.save['avb_' + k] : 0.5; });
+    cfg.cols = cols; cfg.body = body;
+    return cfg;
   }
   Core.avatarCfg = avatarCfg;
   /* notify live listeners (3D Lobby presence + PvP room presence) after an avatar change */
@@ -2691,30 +2712,283 @@ window.RA = window.RA || {};
     avPrev.lastDrag = Date.now();
   };
 
+  /* ============================================================
+     v15.0 — MODULAR AVATAR STUDIO (armory · avatar tab)
+     11 part slots + 11 free HEX colour pickers + 3 body sliders + 🎲 random + 3 preset slots.
+     Existing v7/v8 saves & 🔑/💠 unlock economy stay 100% compatible (same av_{kind} / av_own_{kind}_{id} keys).
+     ============================================================ */
+  var AV_COLOR_KEYS = ['skin', 'hair', 'eye', 'head', 'glass', 'shirt', 'sleeve', 'pants', 'shoe', 'back', 'aura'];
+  var AV_BODY_KEYS = ['head', 'sh', 'ht'];
+  var AV_COLOR_LABELS = { skin: '피부', hair: '헤어', eye: '눈동자', head: '헤드기어', glass: '아이웨어', shirt: '상의', sleeve: '소매', pants: '바지', shoe: '신발', back: '백기어', aura: '오라' };
+  var AV_COLOR_FALLBACK = { skin: '#f5c9a0', hair: '#1d222d', eye: '#1b202b', head: '#e6283f', glass: '#11151c', shirt: '#3b4453', sleeve: '#5b6678', pants: '#262c38', shoe: '#00e5ff', back: '#3b4a63', aura: '#00e5ff' };
+  var AV_STUDIO_CATS = [
+    { kind: 'skin', label: '피부톤', en: 'SKIN TONE', cols: ['skin'], note: '18 프리셋 + 자유 HEX' },
+    { kind: 'hair', label: '헤어스타일', en: 'HAIR STYLE', cols: ['hair'], note: '18 스타일 + 자유 HEX' },
+    { kind: 'eye', label: '눈 / 눈썹 표정', en: 'EYES · BROWS', cols: ['eye'], note: '13 표정 + 눈동자 HEX' },
+    { kind: 'mouth', label: '입 표정', en: 'MOUTH EXPRESSION', cols: [] },
+    { kind: 'head', label: '헤드기어 / 모자', en: 'HEADGEAR', cols: ['head'] },
+    { kind: 'face', label: '아이웨어 / 마스크', en: 'EYEWEAR · MASK', cols: ['glass'] },
+    { kind: 'outfit', label: '상의 / 재킷', en: 'OUTFIT', cols: ['shirt', 'sleeve'] },
+    { kind: 'pattern', label: '패턴 / 데칼', en: 'PATTERN · DECAL', cols: [] },
+    { kind: 'shoe', label: '하의 / 신발', en: 'PANTS · SHOES', cols: ['pants', 'shoe'] },
+    { kind: 'back', label: '백기어 / 윙', en: 'BACK GEAR', cols: ['back'] },
+    { kind: 'aura', label: '오라 / 잔상', en: 'AURA · TRAIL', cols: ['aura'] },
+    { kind: 'body', label: '체형 미세 조절', en: 'BODY RATIO', cols: [], note: '머리 · 어깨 · 키 ±10% (시각 전용)' }
+  ];
+  var AV_LEGACY_THUMB = { head: 1, face: 1, outfit: 1, back: 1, aura: 1 };
+  var AV_RAND_COLORS = {
+    skin: ['#fff1e6', '#ffe4cf', '#f7dfc4', '#f2d3ae', '#f5c9a0', '#f0b592', '#e8b47a', '#e6a56f', '#d9a273', '#c98f66', '#b9784f', '#a8673f', '#96593a', '#7d4a2f', '#6b3d26', '#4e2c1c', '#3a2117', '#2a1811'],
+    hair: ['#1d222d', '#2b1c14', '#5a3a22', '#7a4a22', '#ff7aa2', '#3a3f4c', '#6b4423', '#ff3b5c', '#00e5ff', '#c9a2ff', '#ffe066', '#6bff5e', '#f4f7fb', '#ff8a3d'],
+    eye: ['#1b202b', '#0bb3a8', '#2f8bff', '#2ee68a', '#ffd34d', '#c77dff', '#ff3b5c', '#00e5ff'],
+    cloth: ['#e6283f', '#2f8bff', '#ffd34d', '#2ee68a', '#ff7aa2', '#7b5cff', '#ff8a3d', '#00e5ff', '#f4f7fb', '#1b202b', '#6bff5c', '#ff2bd6', '#8a5a2b', '#3b4453'],
+    accent: ['#ffd34d', '#00e5ff', '#ff3b5c', '#7df6ff', '#ff7aa2', '#6bff5c', '#ff8a3d', '#c9a2ff', '#ffffff', '#ff2bd6']
+  };
+  function avRandOf(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function avComboBadgeHtml() {
+    try {
+      var c = RA.Avatar3D && RA.Avatar3D.combo ? RA.Avatar3D.combo() : null;
+      if (!c) return '';
+      var lg = (RA.I18n && RA.I18n.getLang) ? RA.I18n.getLang() : 'ko';
+      var partsT = lg === 'ko' ? c.partsText : c.parts.toExponential(2).replace('e+', '×10^');
+      if (lg === 'en') {
+        return '<div class="av-combo" id="avComboBadge"><b>🎨 Possible avatars: ' + c.totalText + '!</b>' +
+          '<span>parts ' + partsT + ' × free HEX colours ×' + c.colorSlots + ' (16,777,216 each) × body ' + c.bodySteps + '³</span>' +
+          '<em>Earth only has 8 billion people — no two avatars need ever look alike</em></div>';
+      }
+      if (lg === 'ja') {
+        return '<div class="av-combo" id="avComboBadge"><b>🎨 組み合わせ可能: ' + c.totalText + ' 通り!</b>' +
+          '<span>パーツ ' + partsT + ' × 自由HEXカラー' + c.colorSlots + '種(各16,777,216色) × 体型 ' + c.bodySteps + '段階³</span>' +
+          '<em>地球の人口80億の数兆倍 — 同じ姿は二つとありません</em></div>';
+      }
+      if (lg === 'zh') {
+        return '<div class="av-combo" id="avComboBadge"><b>🎨 可组合数: ' + c.totalText + ' 种!</b>' +
+          '<span>部件 ' + partsT + ' × 自由HEX颜色' + c.colorSlots + '处(各16,777,216色) × 体型 ' + c.bodySteps + '级³</span>' +
+          '<em>远超地球80亿人口万亿倍 — 不会有相同的模样</em></div>';
+      }
+      return '<div class="av-combo" id="avComboBadge"><b>🎨 조합 가능: ' + c.totalText + ' 가지!</b>' +
+        '<span>파츠 ' + c.partsText + ' × 자유 HEX 컬러 ' + c.colorSlots + '곳(각 ' + c.hexPerSlot.toLocaleString('en-US') + '색) × 체형 ' + c.bodySteps + '단계³</span>' +
+        '<em>지구 인구 80억의 수조 배 — 같은 모습은 단 하나도 없어요</em></div>';
+    } catch (e) { return '<div class="av-combo" id="avComboBadge">🎨 조합 가능: 계산 중…</div>'; }
+  }
+
+  /* ---- 🎲 random combination: every owned/free part rolls at once + random HEX colours + body ---- */
+  function avRandomize() {
+    var A = RA.AVATAR, s = G.save, i;
+    var adm = Core.canCheat();
+    var kinds = ['head', 'face', 'outfit', 'back', 'aura', 'skin', 'hair', 'eye', 'mouth', 'pattern', 'shoe'];
+    kinds.forEach(function (k) {
+      var list = A[k + 's'] || [];
+      var pool = list.filter(function (it) { return adm || s['av_own_' + k + '_' + it.id] || RA.AVATAR_FREE(it); });
+      if (!pool.length) pool = [list[0]];
+      Core.saveSet('av_' + k, pool[Math.floor(Math.random() * pool.length)].id);
+    });
+    var picks = {
+      skin: Math.random() < 0.4 ? '' : avRandOf(AV_RAND_COLORS.skin),
+      hair: avRandOf(AV_RAND_COLORS.hair), eye: avRandOf(AV_RAND_COLORS.eye),
+      head: Math.random() < 0.35 ? '' : avRandOf(AV_RAND_COLORS.accent), glass: Math.random() < 0.35 ? '' : avRandOf(AV_RAND_COLORS.accent),
+      shirt: avRandOf(AV_RAND_COLORS.cloth), sleeve: avRandOf(AV_RAND_COLORS.cloth), pants: avRandOf(AV_RAND_COLORS.cloth),
+      shoe: Math.random() < 0.3 ? '' : avRandOf(AV_RAND_COLORS.cloth), back: Math.random() < 0.4 ? '' : avRandOf(AV_RAND_COLORS.accent),
+      aura: Math.random() < 0.4 ? '' : avRandOf(AV_RAND_COLORS.cloth)
+    };
+    AV_COLOR_KEYS.forEach(function (k) { Core.saveSet('avc_' + k, picks[k] || ''); });
+    AV_BODY_KEYS.forEach(function (k) { Core.saveSet('avb_' + k, Math.round(Math.random() * 10) / 10); });
+    try { avPrev.yaw = Math.random() * 6.28; avPrev.lastDrag = Date.now(); avPrev.auto = true; } catch (e) {}
+  }
+  Core.avatarRandomize = function () {
+    avRandomize(); avatarChanged();
+    try { RA.Sfx && RA.Sfx.play && RA.Sfx.play('equip'); } catch (e) {}
+    try { toast('🎲 랜덤 조합! 완전 새로운 아바타 탄생'); } catch (e2) {}
+    if (G.tab === 'armory' && G.armoryTab === 'avatar') renderAvatarShop();
+  };
+
+  /* ---- preset slots (3) saved in localStorage via ra_avpre_{1..3} ---- */
+  function avSlotSnapshot() {
+    var s = G.save, ids = {}, cols = {}, body = {};
+    ['head', 'face', 'outfit', 'back', 'aura', 'skin', 'hair', 'eye', 'mouth', 'pattern', 'shoe'].forEach(function (k) { ids[k] = s['av_' + k]; });
+    AV_COLOR_KEYS.forEach(function (k) { cols[k] = s['avc_' + k] || ''; });
+    AV_BODY_KEYS.forEach(function (k) { body[k] = s['avb_' + k]; });
+    return JSON.stringify({ v: 15, ids: ids, cols: cols, body: body });
+  }
+  function avSavePreset(i) {
+    var snap = avSlotSnapshot();
+    Core.saveSet('avpre_' + i, snap);
+    try { RA.Sfx && RA.Sfx.play && RA.Sfx.play('buy'); } catch (e) {}
+    try { toast('💾 코디 ' + i + ' 저장 완료!'); } catch (e2) {}
+    if (G.tab === 'armory' && G.armoryTab === 'avatar') renderAvatarShop();
+  }
+  function avLoadPreset(i) {
+    var raw = G.save['avpre_' + i];
+    if (!raw) { try { toast('코디 ' + i + '은 아직 비어 있어요'); } catch (e0) {} return; }
+    var p = null;
+    try { p = JSON.parse(raw); } catch (e) {}
+    if (!p || !p.ids) { try { toast('코디 ' + i + '을 읽을 수 없어요'); } catch (e1) {} return; }
+    var A = RA.AVATAR;
+    ['head', 'face', 'outfit', 'back', 'aura', 'skin', 'hair', 'eye', 'mouth', 'pattern', 'shoe'].forEach(function (k) {
+      var id = p.ids[k];
+      if (id && A[k + 's_BY_ID'] && A[k + 's_BY_ID'][id]) Core.saveSet('av_' + k, id);
+    });
+    AV_COLOR_KEYS.forEach(function (k) { Core.saveSet('avc_' + k, (p.cols && /^#[0-9a-fA-F]{6}$/.test(p.cols[k] || '')) ? p.cols[k] : ''); });
+    AV_BODY_KEYS.forEach(function (k) { Core.saveSet('avb_' + k, (p.body && p.body[k] != null) ? Math.max(0, Math.min(1, +p.body[k])) : 0.5); });
+    try { avPrev.yaw += 1.9; avPrev.lastDrag = Date.now(); } catch (e2) {}
+    avatarChanged();
+    try { RA.Sfx && RA.Sfx.play && RA.Sfx.play('equip'); } catch (e3) {}
+    try { toast('📂 코디 ' + i + ' 불러오기 완료!'); } catch (e4) {}
+    if (G.tab === 'armory' && G.armoryTab === 'avatar') renderAvatarShop();
+  }
+
+  function avResetAll() {
+    var s = G.save, A = RA.AVATAR;
+    var first = { head: 'none', face: 'classic', outfit: 'classic', back: 'none', aura: 'none', hair: 'short', eye: 'auto', mouth: 'auto', pattern: 'none', shoe: 'auto', skin: 'auto' };
+    Object.keys(first).forEach(function (k) { Core.saveSet('av_' + k, first[k]); });
+    AV_COLOR_KEYS.forEach(function (k) { Core.saveSet('avc_' + k, ''); });
+    AV_BODY_KEYS.forEach(function (k) { Core.saveSet('avb_' + k, 0.5); });
+    avatarChanged();
+    try { toast('↺ 아바타를 기본값으로 되돌렸어요'); } catch (e) {}
+    if (G.tab === 'armory' && G.armoryTab === 'avatar') renderAvatarShop();
+  }
+
+  /* ---- equip / unlock one studio part (same 🔑/💠 economy as v7) ---- */
+  function avPickItem(kind, it) {
+    var s = G.save;
+    var prev = s['av_' + kind];
+    if (prev === it.id) return;
+    var owned = !!s['av_own_' + kind + '_' + it.id] || RA.AVATAR_FREE(it);
+    function equip() {
+      Core.saveSet('av_' + kind, it.id); try { RA.Sfx.play('equip'); } catch (e0) {} toast(it.name + ' 장착 완료'); avatarChanged(); renderAvatarShop();
+    }
+    if (owned) { equip(); return; }
+    var kp = it.keyPrice || 0;
+    if (Core.canCheat()) {
+      Core.saveSet('av_own_' + kind + '_' + it.id, 1); Core.saveSet('av_' + kind, it.id);
+      Core.questEvent('purchase', 1); avatarChanged();
+      try { RA.Sfx.play('buy'); } catch (e1) {}
+      toast(it.name + ' 해금 · 장착 완료! (관리자 ∞ 해금)'); renderAvatarShop(); return;
+    }
+    if (kp > 0) {
+      if (s.keys >= kp) {
+        Core.addKeys(-kp);
+        Core.saveSet('av_own_' + kind + '_' + it.id, 1); Core.saveSet('av_' + kind, it.id);
+        Core.questEvent('purchase', 1); avatarChanged();
+        try { RA.Sfx.play('buy'); } catch (e2) {}
+        toast(it.name + ' 해금 · 장착 완료! · 🔑 ' + kp + ' 사용'); renderAvatarShop();
+      } else {
+        try { RA.Sfx.play('deny'); } catch (e3) {}
+        toast('열쇠가 부족합니다 · 🔑 ' + (kp - s.keys) + '개 더 필요');
+      }
+      return;
+    }
+    var itPrice = Core.priceOf(it.price);
+    if (s.coins >= itPrice) {
+      s.coins -= itPrice; Core.saveSet('coins', s.coins);
+      Core.saveSet('av_own_' + kind + '_' + it.id, 1); Core.saveSet('av_' + kind, it.id);
+      Core.questEvent('purchase', 1); avatarChanged();
+      try { RA.Sfx.play('buy'); } catch (e4) {}
+      toast(it.name + ' 해금 · 장착 완료!'); renderAvatarShop();
+    } else {
+      try { RA.Sfx.play('deny'); } catch (e5) {}
+      toast('리바가 부족합니다 · ' + (itPrice - s.coins) + ' 리바 더 필요');
+    }
+  }
+
   function renderAvatarShop() {
     var s = G.save;
     paintWallets();
     var curAv = avatarCfg();
     startAvatar3DPreview();
     var tag = $('avStageTag');
-    if (tag) tag.textContent = 'MY AVATAR · ' + curAv.outfit.sub;
+    if (tag) tag.textContent = 'MY AVATAR · ' + curAv.outfit.sub + (curAv.hair ? ' · ' + curAv.hair.sub : '');
     var wrap = $('avCats');
     var prevScroll = {};
-    Array.prototype.forEach.call(wrap.children, function (sec) { var rr = sec.querySelector('.av-row'); if (rr) prevScroll[sec.dataset.cat] = rr.scrollLeft; });
+    Array.prototype.forEach.call(wrap.children, function (sec) { var rr = sec.querySelector('.av-row'); if (rr && sec.dataset && sec.dataset.cat) prevScroll[sec.dataset.cat] = rr.scrollLeft; });
     wrap.innerHTML = '';
-    var CATS = [
-      { kind: 'head', label: '헤드기어', en: 'HEADGEAR' },
-      { kind: 'face', label: '아이웨어 / 페이스', en: 'EYEWEAR · FACE' },
-      { kind: 'outfit', label: '복장', en: 'OUTFIT' },
-      { kind: 'back', label: '백기어 / 윙', en: 'BACK GEAR' },
-      { kind: 'aura', label: '오라 / 트레일', en: 'AURA · TRAIL' }
-    ];
-    CATS.forEach(function (c) {
-      var list = RA.AVATAR[c.kind + 's'], cur = s['av_' + c.kind];
+
+    /* ---- top bar: combination counter + 🎲 random + presets + reset ---- */
+    var bar = document.createElement('div');
+    bar.className = 'av-studio-bar';
+    bar.innerHTML = avComboBadgeHtml() +
+      '<div class="av-tools">' +
+      '<button type="button" class="av-tool-btn rand" id="avRandom">🎲 랜덤 조합</button>' +
+      '<button type="button" class="av-tool-btn" id="avReset">↺ 기본값</button>' +
+      '</div>' +
+      '<div class="av-presets">' +
+      [1, 2, 3].map(function (i) {
+        var has = !!(s['avpre_' + i]);
+        return '<span class="av-pre' + (has ? ' on' : '') + '" data-pre="' + i + '"><b>코디 ' + i + '</b>' +
+          '<button type="button" data-pre-save="' + i + '">저장</button>' +
+          '<button type="button" data-pre-load="' + i + '"' + (has ? '' : ' disabled') + '>불러오기</button></span>';
+      }).join('') +
+      '</div>';
+    wrap.appendChild(bar);
+    bar.querySelector('#avRandom').addEventListener('click', function () { Core.avatarRandomize(); });
+    bar.querySelector('#avReset').addEventListener('click', function () { avResetAll(); });
+    Array.prototype.forEach.call(bar.querySelectorAll('[data-pre-save]'), function (b) { b.addEventListener('click', function () { avSavePreset(+b.getAttribute('data-pre-save')); }); });
+    Array.prototype.forEach.call(bar.querySelectorAll('[data-pre-load]'), function (b) { b.addEventListener('click', function () { avLoadPreset(+b.getAttribute('data-pre-load')); }); });
+
+    /* ---- 12 studio sections ---- */
+    AV_STUDIO_CATS.forEach(function (c) {
       var sec = document.createElement('section'); sec.className = 'av-cat'; sec.dataset.cat = c.kind;
       var head = document.createElement('div'); head.className = 'av-cat-head';
-      head.innerHTML = '<b>' + c.label + '</b><em>' + c.en + '</em>';
+      head.innerHTML = '<b>' + c.label + '</b><em>' + c.en + (c.note ? ' · ' + c.note : '') + '</em>';
       sec.appendChild(head);
+
+      if (c.kind === 'body') {
+        var bwrap = document.createElement('div'); bwrap.className = 'av-body';
+        var bl = [['head', '머리 크기', 0.92, 1.08], ['sh', '어깨 너비', 0.93, 1.07], ['ht', '키', 0.94, 1.06]];
+        bl.forEach(function (b) {
+          var v = s['avb_' + b[0]] != null ? s['avb_' + b[0]] : 0.5;
+          var row = document.createElement('label'); row.className = 'av-body-row';
+          row.innerHTML = '<span>' + b[1] + '</span><input type="range" min="0" max="10" step="1" value="' + Math.round(v * 10) + '" data-avb="' + b[0] + '"><output data-avb-out="' + b[0] + '">' + Math.round((b[2] + (b[3] - b[2]) * v) * 100) + '%</output>';
+          bwrap.appendChild(row);
+        });
+        sec.appendChild(bwrap);
+        Array.prototype.forEach.call(sec.querySelectorAll('input[data-avb]'), function (inp) {
+          inp.addEventListener('input', function () {
+            var k = inp.getAttribute('data-avb'), val = (+inp.value) / 10;
+            Core.saveSet('avb_' + k, val);
+            var bb = bl.filter(function (x) { return x[0] === k; })[0];
+            var out = sec.querySelector('[data-avb-out="' + k + '"]');
+            if (out && bb) out.textContent = Math.round((bb[2] + (bb[3] - bb[2]) * val) * 100) + '%';
+          });
+          inp.addEventListener('change', function () { avatarChanged(); });
+        });
+        wrap.appendChild(sec); return;
+      }
+
+      /* colour pickers for this slot (free HEX) */
+      if (c.cols && c.cols.length) {
+        var cw = document.createElement('div'); cw.className = 'av-colors';
+        c.cols.forEach(function (ck) {
+          var curItem = curAv[ck === 'shirt' || ck === 'sleeve' || ck === 'pants' ? 'outfit' : (ck === 'glass' ? 'face' : (ck === 'eye' ? 'face' : ck))];
+          var defHex = AV_COLOR_FALLBACK[ck] || '#ffffff';
+          if (ck === 'shirt' && curAv.outfit) defHex = curAv.outfit.body || defHex;
+          if (ck === 'sleeve' && curAv.outfit) defHex = curAv.outfit.sleeve || defHex;
+          if (ck === 'pants' && curAv.outfit) defHex = curAv.outfit.pants || defHex;
+          if (ck === 'hair' && curAv.hair) defHex = curAv.hair.color || defHex;
+          if (ck === 'eye' && curAv.face) defHex = curAv.face.eyes || defHex;
+          if (ck === 'head' && curAv.head && curAv.head.color) defHex = curAv.head.color;
+          if (ck === 'glass' && curAv.face && curAv.face.color) defHex = curAv.face.color;
+          if (ck === 'back' && curAv.back && curAv.back.color) defHex = curAv.back.color;
+          if (ck === 'aura' && curAv.aura && curAv.aura.color) defHex = curAv.aura.color;
+          if (ck === 'skin' && curAv.outfit && curAv.outfit.skin) defHex = curAv.outfit.skin;
+          var ov = s['avc_' + ck] || '';
+          var lab = document.createElement('label'); lab.className = 'av-color' + (ov ? ' on' : '');
+          lab.innerHTML = '<span>' + AV_COLOR_LABELS[ck] + '</span><input type="color" value="' + (ov || defHex) + '" data-avc="' + ck + '">' +
+            '<button type="button" class="av-cauto" data-avc-auto="' + ck + '"' + (ov ? '' : ' disabled') + '>자유 HEX</button>';
+          cw.appendChild(lab);
+          lab.querySelector('input').addEventListener('input', function () {
+            Core.saveSet('avc_' + ck, this.value); lab.classList.add('on');
+            var ab = lab.querySelector('.av-cauto'); if (ab) ab.disabled = false;
+          });
+          lab.querySelector('input').addEventListener('change', function () { avatarChanged(); });
+          lab.querySelector('.av-cauto').addEventListener('click', function () {
+            Core.saveSet('avc_' + ck, ''); avatarChanged(); renderAvatarShop();
+          });
+        });
+        sec.appendChild(cw);
+      }
+
+      var list = RA.AVATAR[c.kind + 's'] || [], cur = s['av_' + c.kind];
       var row = document.createElement('div'); row.className = 'av-row';
       list.forEach(function (it) {
         var owned = !!s['av_own_' + c.kind + '_' + it.id] || RA.AVATAR_FREE(it);
@@ -2730,43 +3004,20 @@ window.RA = window.RA || {};
         var admA = Core.canCheat();
         var kp = it.keyPrice || 0;
         var btnTxt = equipped ? '<svg class="ic"><use href="#i-check"></use></svg> 장착 중' : (owned ? '장착' : (kp > 0 ? '<svg class="ic"><use href="#i-key"></use></svg>' + (admA ? '∞' : kp) : '<svg class="ic"><use href="#i-pickles"></use></svg>' + Core.priceLabelHtml(it.price, admA)));
-        card.innerHTML = '<div class="av-thumb"><canvas width="232" height="208"></canvas><span class="rar-badge">' + rar.name + '</span></div><b>' + it.name + '</b><em>' + it.sub + ' · ' + rar.en + '</em><button class="skin-btn ' + btnCls + '">' + btnTxt + '</button>';
-        var thAv = avatarCfg();
-        thAv[c.kind] = it;
-        drawAvatarPreview(card.querySelector('canvas'), thAv.head.id, thAv.outfit.id, thAv.face.id, 0, { av: thAv });
-        card.querySelector('.skin-btn').addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          if (equipped) return;
-          function equip() {
-            Core.saveSet('av_' + c.kind, it.id); RA.Sfx.play('equip'); toast(it.name + ' 장착 완료'); avatarChanged(); renderAvatarShop();
-          }
-          if (owned) { equip(); return; }
-          if (Core.canCheat()) {
-            Core.saveSet('av_own_' + c.kind + '_' + it.id, 1); Core.saveSet('av_' + c.kind, it.id);
-            Core.questEvent('purchase', 1); avatarChanged();
-            RA.Sfx.play('buy'); toast(it.name + ' 해금 · 장착 완료! (관리자 ∞ 해금)'); renderAvatarShop(); return;
-          }
-          if (kp > 0) {
-            if (s.keys >= kp) {
-              Core.addKeys(-kp);
-              Core.saveSet('av_own_' + c.kind + '_' + it.id, 1); Core.saveSet('av_' + c.kind, it.id);
-              Core.questEvent('purchase', 1); avatarChanged();
-              RA.Sfx.play('buy'); toast(it.name + ' 해금 · 장착 완료! · 🔑 ' + kp + ' 사용'); renderAvatarShop();
-            } else {
-              RA.Sfx.play('deny'); toast('열쇠가 부족합니다 · 🔑 ' + (kp - s.keys) + '개 더 필요');
-            }
-            return;
-          }
-          var itPrice = Core.priceOf(it.price);
-          if (s.coins >= itPrice) {
-            s.coins -= itPrice; Core.saveSet('coins', s.coins);
-            Core.saveSet('av_own_' + c.kind + '_' + it.id, 1); Core.saveSet('av_' + c.kind, it.id);
-            Core.questEvent('purchase', 1); avatarChanged();
-            RA.Sfx.play('buy'); toast(it.name + ' 해금 · 장착 완료!'); renderAvatarShop();
-          } else {
-            RA.Sfx.play('deny'); toast('리바가 부족합니다 · ' + (itPrice - s.coins) + ' 리바 더 필요');
-          }
-        });
+        var thumb;
+        if (AV_LEGACY_THUMB[c.kind]) {
+          thumb = '<div class="av-thumb"><canvas width="232" height="208"></canvas><span class="rar-badge">' + rar.name + '</span></div>';
+        } else {
+          var glyph = it.hex ? '<i class="av-swatch" style="background:' + it.hex + '"></i>' : '<i class="av-glyph">' + (it.ic || '✦') + '</i>';
+          thumb = '<div class="av-thumb glyph"><span class="av-glyph-wrap">' + glyph + '</span><span class="rar-badge">' + rar.name + '</span></div>';
+        }
+        card.innerHTML = thumb + '<b>' + it.name + '</b><em>' + it.sub + ' · ' + rar.en + '</em><button class="skin-btn ' + btnCls + '">' + btnTxt + '</button>';
+        if (AV_LEGACY_THUMB[c.kind]) {
+          var thAv = avatarCfg();
+          thAv[c.kind] = it;
+          try { drawAvatarPreview(card.querySelector('canvas'), thAv.head.id, thAv.outfit.id, thAv.face.id, 0, { av: thAv }); } catch (eT) {}
+        }
+        card.querySelector('.skin-btn').addEventListener('click', function (ev) { ev.stopPropagation(); avPickItem(c.kind, it); });
         row.appendChild(card);
       });
       sec.appendChild(row);

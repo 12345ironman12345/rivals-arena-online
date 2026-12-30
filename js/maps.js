@@ -2436,7 +2436,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '14.0';
+  RA.VERSION = '15.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2622,7 +2622,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '14.0';
+  RA.VERSION = '15.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {
@@ -2847,6 +2847,184 @@ window.RA = window.RA || {};
   ['heads', 'outfits', 'faces', 'backs', 'auras'].forEach(function (cat) { RA.AVATAR[cat + '_BY_ID'] = {}; RA.AVATAR[cat].forEach(function (it) { RA.AVATAR[cat + '_BY_ID'][it.id] = it; }); });
   RA.AVATAR_KINDS = ['head', 'outfit', 'face', 'back', 'aura'];
   RA.AVATAR_FREE = function (it) { return !!it && ((!it.price && !it.keyPrice) || it.price === 0); }; 
+
+  /* ============================== v15.0 AVATAR STUDIO CATALOG ==============================
+     Modular avatar studio: 11 part slots + free HEX colour pickers + body sliders.
+     Legacy v7/v8 ids (head/face/outfit/back/aura) keep their exact ids, prices and unlock state.
+     price: 리바(💠 · 관리자 지급 전용) · keyPrice: 열쇠(🔑 · 플레이로 획득) · neither → free starter. */
+  (function () {
+    var A = RA.AVATAR;
+
+    /* ---- extended legacy slots ---- */
+    A.heads.push(
+      { id: 'tophat', name: '탑햇', sub: 'TOP HAT', keyPrice: 3, rarity: 'rare', desc: '신사적인 톱햇', color: '#1b202b', band: '#e6283f', ic: '🎩' },
+      { id: 'wizard', name: '마법사 모자', sub: 'WIZARD HAT', keyPrice: 3, rarity: 'rare', desc: '별이 반짝이는 뾰족 모자', color: '#5b2fb8', glow: '#c9a2ff', ic: '🧙' },
+      { id: 'cowboy', name: '카우보이 모자', sub: 'COWBOY HAT', keyPrice: 2, rarity: 'common', desc: '넓은 챙의 카우보이 햇', color: '#8a5a2b', ic: '🤠' },
+      { id: 'samurai', name: '사무라이 투구', sub: 'SAMURAI KABUTO', keyPrice: 5, rarity: 'epic', desc: '초승달 장식이 빛나는 투구', color: '#2b3444', glow: '#ffd34d', ic: '⚔️' },
+      { id: 'beret', name: '베레모', sub: 'BERET', price: 0, rarity: 'common', desc: '살짝 기울인 베레모', color: '#c4203a', ic: '🎨' },
+      { id: 'pirate', name: '해적 두건', sub: 'PIRATE BANDANA', keyPrice: 2, rarity: 'common', desc: '바람에 날리는 해적 두건', color: '#1b202b', trim: '#e6283f', ic: '🏴‍☠️' },
+      { id: 'viking', name: '바이킹 투구', sub: 'VIKING HELM', keyPrice: 4, rarity: 'epic', desc: '거대한 뿔이 달린 철투구', color: '#8e9bb0', glow: '#ffe066', ic: '🪖' },
+      { id: 'flowers', name: '꽃 화환', sub: 'FLOWER CROWN', price: 0, rarity: 'common', desc: '머리에 쓴 봄꽃 화환', color: '#ff7aa2', glow: '#fff3b0', ic: '🌸' },
+      { id: 'bucket', name: '벼킷햇', sub: 'BUCKET HAT', price: 0, rarity: 'common', desc: '캐주얼 벼킷햇', color: '#3d8f6a', ic: '👒' },
+      { id: 'dragon', name: '드래곤 뿔', sub: 'DRAGON HORNS', keyPrice: 5, rarity: 'epic', desc: '뒤로 뻗은 용의 뿔', color: '#2e7d4f', glow: '#ffd34d', ic: '🐉' },
+      { id: 'tiara', name: '티아라', sub: 'CRYSTAL TIARA', price: 300, rarity: 'legendary', desc: '보석이 빛나는 티아라', color: '#9be7ff', gem: '#ff5cf0', ic: '👑' },
+      { id: 'cyborg', name: '사이보그 헬름', sub: 'CYBORG HELM', price: 260, rarity: 'epic', desc: '안테나와 발광 센서가 달린 하프 헬름', color: '#2a3140', glow: '#00e5ff', ic: '🤖' }
+    );
+
+    A.faces.push(
+      { id: 'neon_goggles', name: '네온 고글', sub: 'NEON GOGGLES', keyPrice: 3, rarity: 'rare', desc: '네온으로 빛나는 왕고글', color: '#101820', glow: '#00e5ff', ic: '🥽' },
+      { id: 'cyber_mask', name: '사이버 마스크', sub: 'CYBER MASK', keyPrice: 4, rarity: 'epic', desc: '마젠타 회로가 흐르는 마스크', color: '#141a22', glow: '#ff2bd6', ic: '😷' },
+      { id: 'sunglasses', name: '선글라스', sub: 'SUNGLASSES', price: 0, rarity: 'common', desc: '시크한 블랙 선글라스', color: '#11151c', glow: '#7df6ff', ic: '🕶️' },
+      { id: 'eyepatch', name: '안대', sub: 'EYE PATCH', price: 0, rarity: 'common', desc: '한쪽 눈을 가린 해적 안대', color: '#15181f', trim: '#e6283f', ic: '🏴' },
+      { id: 'vr_visor', name: 'VR 바이저', sub: 'VR VISOR', keyPrice: 4, rarity: 'epic', desc: '스캔라인이 흐르는 VR 헤드셋', color: '#232a35', glow: '#7df6ff', ic: '🕹️' },
+      { id: 'fox_mask', name: '여우 가면', sub: 'FOX MASK', keyPrice: 3, rarity: 'rare', desc: '붉은 문양의 여우 가면', color: '#f4f7fb', trim: '#e6283f', ic: '🦊' },
+      { id: 'pixel', name: '픽셀 글래스', sub: 'PIXEL SHADES', keyPrice: 2, rarity: 'common', desc: '8비트 픽셀 안경', color: '#11151c', glow: '#ffe066', ic: '👾' },
+      { id: 'monocle', name: '단안경', sub: 'GOLD MONOCLE', price: 0, rarity: 'common', desc: '우아한 황금 단안경', color: '#ffd34d', glow: '#9be7ff', ic: '🧐' },
+      { id: 'skull_mask', name: '해골 마스크', sub: 'SKULL MASK', price: 240, rarity: 'epic', desc: '하반신을 덮는 해골 턱', color: '#e8eef5', glow: '#11151c', ic: '💀' }
+    );
+
+    A.outfits.push(
+      { id: 'ninja', name: '섀도 닌자', sub: 'SHADOW NINJA', keyPrice: 3, rarity: 'rare', desc: '밤을 걷는 닌자 복장', body: '#1b2230', dark: '#0c1018', sleeve: '#232c3d', trim: '#e6283f', pants: '#12161f', shoe: '#e6283f', skin: '#e0b58c' },
+      { id: 'knight', name: '스틸 나이트', sub: 'STEEL KNIGHT', keyPrice: 4, rarity: 'epic', desc: '금장이 들어간 강철 갑옷', body: '#9aa8bd', dark: '#5b687c', sleeve: '#8593a8', trim: '#ffd34d', pants: '#4a5568', shoe: '#ffd34d', skin: '#f2c69d' },
+      { id: 'royal', name: '로열 가운', sub: 'ROYAL ROBE', price: 320, rarity: 'legendary', desc: '보랏빛 왕실 예복', body: '#6b2fb8', dark: '#2e1457', sleeve: '#4b1f85', trim: '#ffd34d', pants: '#2e1457', shoe: '#ffd34d', skin: '#f2c69d' },
+      { id: 'hazard', name: '해저드 슈트', sub: 'HAZMAT SUIT', keyPrice: 2, rarity: 'common', desc: '노란 방호복', body: '#f2d024', dark: '#2b2f36', sleeve: '#e0c020', trim: '#2b2f36', pants: '#2b2f36', shoe: '#2b2f36', skin: '#f2c69d' },
+      { id: 'punk', name: '펑크 재킷', sub: 'PUNK JACKET', keyPrice: 3, rarity: 'rare', desc: '네온 스터드 가죽 재킷', body: '#1e1e24', dark: '#0d0d10', sleeve: '#2b2b33', trim: '#ff2bd6', pants: '#2b2b33', shoe: '#ff2bd6', skin: '#e8b48f' },
+      { id: 'astro', name: '어스트로 슈트', sub: 'ASTRO SUIT', price: 380, rarity: 'legendary', desc: '주황 트림의 우주복', body: '#e8eef5', dark: '#9aa8bd', sleeve: '#cfd9e6', trim: '#ff8a3d', pants: '#cfd9e6', shoe: '#ff8a3d', skin: '#f2c69d' }
+    );
+
+    A.backs.push(
+      { id: 'angel', name: '천사 날개', sub: 'ANGEL WINGS', keyPrice: 6, rarity: 'epic', desc: '눈처럼 하얀 천사 날개', color: '#f4f7fb', trim: '#ffffff', glow: '#ffe9a0', ic: '👼' },
+      { id: 'devil', name: '악마 날개', sub: 'DEMON WINGS', keyPrice: 6, rarity: 'epic', desc: '검붉은 박쥐 날개', color: '#7a1220', trim: '#2a0c12', glow: '#ff3b5c', ic: '😈' },
+      { id: 'drone', name: '호버 드론', sub: 'HOVER DRONE', keyPrice: 4, rarity: 'rare', desc: '어깨 뒤를 따라다니는 드론', color: '#2b3444', trim: '#00e5ff', glow: '#7df6ff', ic: '🛸' },
+      { id: 'guitar', name: '일렉 기타', sub: 'ELECTRIC GUITAR', keyPrice: 3, rarity: 'common', desc: '등에 멘 록 기타', color: '#e6283f', trim: '#ffd34d', glow: '#7df6ff', ic: '🎸' },
+      { id: 'banner', name: '영웅 깃발', sub: 'HERO BANNER', keyPrice: 3, rarity: 'rare', desc: '바람에 펄럭이는 깃발', color: '#2f8bff', trim: '#ffd34d', glow: '#ffffff', ic: '🚩' },
+      { id: 'lantern', name: '등불', sub: 'SPIRIT LANTERN', keyPrice: 2, rarity: 'common', desc: '따뜻하게 빛나는 등불', color: '#2b2416', trim: '#8a5a2b', glow: '#ffd35a', ic: '🏮' },
+      { id: 'scythe', name: '사신의 낫', sub: 'REAPER SCYTHE', keyPrice: 5, rarity: 'epic', desc: '등에 멘 거대한 낫', color: '#2b2f3a', trim: '#c4f0ff', glow: '#7df6ff', ic: '⚰️' },
+      { id: 'rocket', name: '로켓 부스터', sub: 'ROCKET THRUSTER', price: 320, rarity: 'legendary', desc: '불꽃을 뿜는 초대형 로켓', color: '#dfe8f2', trim: '#e6283f', glow: '#ffb347', ic: '🚀' }
+    );
+
+    A.auras.push(
+      { id: 'volt', name: '볼트 오라', sub: 'VOLT AURA', keyPrice: 4, rarity: 'rare', desc: '지지직 번쩍이는 전격 오라', color: '#ffe066', glow: '#7df6ff', ic: '⚡' },
+      { id: 'toxic', name: '톡식 오라', sub: 'TOXIC AURA', keyPrice: 4, rarity: 'rare', desc: '독성 초록 연기 오라', color: '#6bff5c', glow: '#d8ff7a', ic: '☠️' },
+      { id: 'sakura', name: '사쿠라 오라', sub: 'SAKURA AURA', keyPrice: 4, rarity: 'rare', desc: '벚꽃잎이 흩날리는 오라', color: '#ff9ecb', glow: '#ffe3f1', ic: '🌺' },
+      { id: 'galaxy', name: '갤럭시 오라', sub: 'GALAXY AURA', price: 420, rarity: 'legendary', desc: '별자리가 도는 은하 오라', color: '#7b5cff', glow: '#ff5cf0', ic: '🌌' },
+      { id: 'golden', name: '골든 오라', sub: 'GOLDEN AURA', price: 380, rarity: 'legendary', desc: '황금빛 챔피언 오라', color: '#ffc93c', glow: '#fff3b0', ic: '🏆' },
+      { id: 'void', name: '보이드 오라', sub: 'VOID AURA', keyPrice: 8, rarity: 'legendary', desc: '심연이 소용돌이치는 오라', color: '#6a2bff', glow: '#1b0a3a', ic: '🕳️' }
+    );
+
+    /* ---- v15.0 new slots ---- */
+    A.skins = [
+      { id: 'auto', name: '자동', sub: 'OUTFIT DEFAULT', price: 0, rarity: 'common', desc: '복장에 저장된 기본 피부톤', hex: '', ic: '🎯' },
+      { id: 'snow', name: '스노우', sub: 'SNOW', price: 0, rarity: 'common', desc: '눈처럼 하얀 피부톤', hex: '#fff1e6' },
+      { id: 'porcelain', name: '포슬린', sub: 'PORCELAIN', price: 0, rarity: 'common', desc: '도자기처럼 맑은 피부톤', hex: '#ffe4cf' },
+      { id: 'ivory', name: '아이보리', sub: 'IVORY', price: 0, rarity: 'common', desc: '상아빛 피부톤', hex: '#f7dfc4' },
+      { id: 'cream', name: '크림', sub: 'CREAM', price: 0, rarity: 'common', desc: '크림빛 피부톤', hex: '#f2d3ae' },
+      { id: 'peach', name: '피치', sub: 'PEACH', price: 0, rarity: 'common', desc: '복숭아빛 피부톤', hex: '#f5c9a0' },
+      { id: 'rose', name: '로즈', sub: 'ROSE', price: 0, rarity: 'common', desc: '장밋빛 피부톤', hex: '#f0b592' },
+      { id: 'honey', name: '허니', sub: 'HONEY', price: 0, rarity: 'common', desc: '꿀빛 피부톤', hex: '#e8b47a' },
+      { id: 'apricot', name: '애프리콧', sub: 'APRICOT', price: 0, rarity: 'common', desc: '살구빛 피부톤', hex: '#e6a56f' },
+      { id: 'sand', name: '샌드', sub: 'SAND', price: 0, rarity: 'common', desc: '모래빛 피부톤', hex: '#d9a273' },
+      { id: 'tan', name: '탠', sub: 'TAN', price: 0, rarity: 'common', desc: '햇볕에 그을린 피부톤', hex: '#c98f66' },
+      { id: 'bronze', name: '브론즈', sub: 'BRONZE', price: 0, rarity: 'common', desc: '청동빛 피부톤', hex: '#b9784f' },
+      { id: 'caramel', name: '캐러멜', sub: 'CARAMEL', price: 0, rarity: 'common', desc: '캐러멜빛 피부톤', hex: '#a8673f' },
+      { id: 'amber', name: '앰버', sub: 'AMBER', price: 0, rarity: 'common', desc: '호박빛 피부톤', hex: '#96593a' },
+      { id: 'cocoa', name: '코코아', sub: 'COCOA', price: 0, rarity: 'common', desc: '코코아빛 피부톤', hex: '#7d4a2f' },
+      { id: 'chestnut', name: '체스트넛', sub: 'CHESTNUT', price: 0, rarity: 'common', desc: '밤꽃빛 피부톤', hex: '#6b3d26' },
+      { id: 'espresso', name: '에스프레소', sub: 'ESPRESSO', price: 0, rarity: 'common', desc: '진한 커피빛 피부톤', hex: '#4e2c1c' },
+      { id: 'ebony', name: '에보니', sub: 'EBONY', price: 0, rarity: 'common', desc: '흑단빛 피부톤', hex: '#3a2117' },
+      { id: 'obsidian', name: '옵시디언', sub: 'OBSIDIAN', price: 0, rarity: 'common', desc: '흑요석빛 피부톤', hex: '#2a1811' }
+    ];
+
+    A.hairs = [
+      { id: 'short', name: '짧은 스포츠', sub: 'SPORT CROP', price: 0, rarity: 'common', desc: '깔끔한 스포츠 짧은 머리', color: '#1d222d', ic: '💇' },
+      { id: 'spike', name: '스파이크', sub: 'SPIKY', price: 0, rarity: 'common', desc: '삐죽삐죽 스파이크 헤어', color: '#2a2f3a', ic: '🦔' },
+      { id: 'bob', name: '단발 보브', sub: 'BOB CUT', price: 0, rarity: 'common', desc: '말끔한 단발 보브', color: '#3b2a1e', ic: '💇‍♀️' },
+      { id: 'long', name: '장발', sub: 'LONG FLOW', keyPrice: 1, rarity: 'common', desc: '어깨까지 흐르는 긴 머리', color: '#2b1c14', ic: '💁' },
+      { id: 'pony', name: '포니테일', sub: 'PONYTAIL', price: 0, rarity: 'common', desc: '뒤로 묶은 포니테일', color: '#5a3a22', ic: '🐴' },
+      { id: 'twin', name: '트윈테일', sub: 'TWIN TAILS', keyPrice: 1, rarity: 'common', desc: '양갈래 트윈테일', color: '#ff7aa2', ic: '👧' },
+      { id: 'curly', name: '곱슬', sub: 'CURLY', keyPrice: 2, rarity: 'rare', desc: '탱글탱글 곱슬머리', color: '#6b4423', ic: '🌀' },
+      { id: 'mohawk', name: '모히칸', sub: 'MOHAWK', keyPrice: 2, rarity: 'rare', desc: '가운데 세운 모히칸', color: '#ff3b5c', ic: '🦃' },
+      { id: 'wolf', name: '울프컷', sub: 'WOLF CUT', keyPrice: 1, rarity: 'common', desc: '층진 울프컷', color: '#3a3f4c', ic: '🐺' },
+      { id: 'sidepart', name: '사이드파트', sub: 'SIDE PART', price: 0, rarity: 'common', desc: '가르마 탄 사이드파트', color: '#241a12', ic: '🎩' },
+      { id: 'buzz', name: '삭발', sub: 'BUZZ CUT', price: 0, rarity: 'common', desc: '아주 짧은 삭발', color: '#0f1116', ic: '🪖' },
+      { id: 'afro', name: '아프로', sub: 'AFRO', keyPrice: 2, rarity: 'rare', desc: '동글동글 아프로', color: '#2b1c14', ic: '🌳' },
+      { id: 'braids', name: '댕기머리', sub: 'TWIN BRAIDS', keyPrice: 2, rarity: 'rare', desc: '길게 땋은 두 갈래 머리', color: '#1b1b22', ic: '🪢' },
+      { id: 'slick', name: '포마드', sub: 'SLICK BACK', keyPrice: 1, rarity: 'common', desc: '윤기 흐르는 포마드', color: '#14161c', ic: '💈' },
+      { id: 'messy', name: '헝클', sub: 'MESSY', keyPrice: 1, rarity: 'common', desc: '방금 일어난 헝클머리', color: '#7a4a22', ic: '🛏️' },
+      { id: 'topknot', name: '상투', sub: 'TOP KNOT', keyPrice: 2, rarity: 'rare', desc: '위로 묶은 상투', color: '#1b1b22', ic: '🥋' },
+      { id: 'hime', name: '히메컷', sub: 'HIME CUT', keyPrice: 3, rarity: 'rare', desc: '일자 앞머리의 히메컷', color: '#14161c', ic: '🎎' },
+      { id: 'neon', name: '네온 스파이크', sub: 'NEON SPIKES', price: 260, rarity: 'epic', desc: '빛나는 네온 스파이크', color: '#00e5ff', glow: '#7df6ff', ic: '⚡' }
+    ];
+
+    A.eyes = [
+      { id: 'auto', name: '자동', sub: 'FACE DEFAULT', price: 0, rarity: 'common', desc: '아이웨어/얼굴 기본 눈', ic: '🎯' },
+      { id: 'classic', name: '클래식', sub: 'CLASSIC', price: 0, rarity: 'common', desc: '동그란 기본 눈', ic: '👁️' },
+      { id: 'happy', name: '웃는 눈', sub: 'HAPPY', price: 0, rarity: 'common', desc: '웃음이 번지는 웃는 눈', ic: '😊' },
+      { id: 'cool', name: '쿨', sub: 'COOL', price: 0, rarity: 'common', desc: '반쯤 감은 쿨한 눈', ic: '😎' },
+      { id: 'angry', name: '분노', sub: 'ANGRY', price: 0, rarity: 'common', desc: '눈썹이 치켜올라간 분노', ic: '😠' },
+      { id: 'star', name: '별눈', sub: 'STAR EYES', keyPrice: 1, rarity: 'rare', desc: '반짝반짝 별눈', ic: '🤩' },
+      { id: 'heart', name: '하트눈', sub: 'HEART EYES', keyPrice: 1, rarity: 'rare', desc: '두근두근 하트눈', ic: '😍' },
+      { id: 'cat', name: '고양이눈', sub: 'CAT EYES', price: 0, rarity: 'common', desc: '세로 동공 고양이눈', ic: '🐱' },
+      { id: 'wink', name: '윙크', sub: 'WINK', price: 0, rarity: 'common', desc: '한쪽만 찡긋 윙크', ic: '😉' },
+      { id: 'sleepy', name: '졸림', sub: 'SLEEPY', price: 0, rarity: 'common', desc: '스르르 감기는 졸린 눈', ic: '😪' },
+      { id: 'shock', name: '놀람', sub: 'SHOCKED', price: 0, rarity: 'common', desc: '동그랗게 커진 놀란 눈', ic: '😲' },
+      { id: 'glow', name: '네온 글로우', sub: 'NEON GLOW EYES', keyPrice: 2, rarity: 'epic', desc: '네온으로 빛나는 눈', ic: '💠' },
+      { id: 'swirl', name: '빙글빙글', sub: 'SWIRL', keyPrice: 1, rarity: 'rare', desc: '어지러운 소용돌이 눈', ic: '😵' },
+      { id: 'sharp', name: '매서운 눈', sub: 'SHARP', keyPrice: 1, rarity: 'common', desc: '날카롭게 찢어진 눈', ic: '🦅' }
+    ];
+
+    A.mouths = [
+      { id: 'auto', name: '자동', sub: 'FACE DEFAULT', price: 0, rarity: 'common', desc: '아이웨어/얼굴 기본 입', ic: '🎯' },
+      { id: 'smile', name: '미소', sub: 'SMILE', price: 0, rarity: 'common', desc: '부드러운 미소', ic: '🙂' },
+      { id: 'grin', name: '씨익', sub: 'GRIN', price: 0, rarity: 'common', desc: '장난스런 씨익 웃음', ic: '😏' },
+      { id: 'open', name: '오', sub: 'OPEN', price: 0, rarity: 'common', desc: '놀랐을 때의 동그란 입', ic: '😮' },
+      { id: 'cat', name: '고양이입', sub: 'CAT MOUTH', price: 0, rarity: 'common', desc: 'ω 모양 고양이 입', ic: '😺' },
+      { id: 'flat', name: '무표정', sub: 'FLAT', price: 0, rarity: 'common', desc: '일자 무표정', ic: '😐' },
+      { id: 'frown', name: '삐침', sub: 'FROWN', price: 0, rarity: 'common', desc: '토라진 삐침 입', ic: '🙁' },
+      { id: 'tongue', name: '메롱', sub: 'TONGUE', keyPrice: 1, rarity: 'common', desc: '혀를 내민 메롱', ic: '😛' },
+      { id: 'fang', name: '송곳니', sub: 'FANG', keyPrice: 1, rarity: 'common', desc: '뾰족 송곳니 미소', ic: '😈' },
+      { id: 'kiss', name: '뽀뽀', sub: 'KISS', price: 0, rarity: 'common', desc: '작은 뽀뽀 입', ic: '😗' },
+      { id: 'bigsmile', name: '활짝', sub: 'BIG SMILE', keyPrice: 1, rarity: 'common', desc: '활짝 웃는 큰 미소', ic: '😁' }
+    ];
+
+    A.patterns = [
+      { id: 'none', name: '없음', sub: 'NONE', price: 0, rarity: 'common', desc: '패턴 없음', ic: '⬜' },
+      { id: 'stripe', name: '스트라이프', sub: 'STRIPES', price: 0, rarity: 'common', desc: '가로 줄무늬', ic: '🦓' },
+      { id: 'gradient', name: '그라디언트', sub: 'GRADIENT', price: 0, rarity: 'common', desc: '위에서 아래로 흐르는 그라데이션', ic: '🌅' },
+      { id: 'camo', name: '카모', sub: 'CAMO', keyPrice: 1, rarity: 'common', desc: '전술 카모 패턴', ic: '🪖' },
+      { id: 'check', name: '체크', sub: 'CHECK', price: 0, rarity: 'common', desc: '바둑판 체크', ic: '🏁' },
+      { id: 'cyber', name: '사이버 라인', sub: 'CYBER LINES', keyPrice: 2, rarity: 'rare', desc: '발광하는 사이버 회로 라인', ic: '🔷' },
+      { id: 'star', name: '별', sub: 'STARS', keyPrice: 1, rarity: 'common', desc: '반짝이는 별 데칼', ic: '⭐' },
+      { id: 'bolt', name: '번개', sub: 'LIGHTNING', keyPrice: 2, rarity: 'rare', desc: '지그재그 번개 데칼', ic: '⚡' },
+      { id: 'dots', name: '도트', sub: 'DOTS', price: 0, rarity: 'common', desc: '동글동글 도트', ic: '🔵' },
+      { id: 'flame', name: '플레임', sub: 'FLAME', keyPrice: 2, rarity: 'rare', desc: '타오르는 불꽃 데칼', ic: '🔥' },
+      { id: 'tiger', name: '타이거', sub: 'TIGER', keyPrice: 3, rarity: 'rare', desc: '호랑이 줄무늬', ic: '🐯' }
+    ];
+
+    A.shoes = [
+      { id: 'auto', name: '자동', sub: 'OUTFIT DEFAULT', price: 0, rarity: 'common', desc: '복장 기본 신발', ic: '🎯' },
+      { id: 'sneaker', name: '운동화', sub: 'SNEAKERS', price: 0, rarity: 'common', desc: '어디든 편한 운동화', color: '#f4f7fb', trim: '#e6283f', ic: '👟' },
+      { id: 'boots', name: '전투화', sub: 'COMBAT BOOTS', keyPrice: 1, rarity: 'common', desc: '터프한 전투화', color: '#2b2f3a', trim: '#5c6678', ic: '🥾' },
+      { id: 'hightop', name: '하이탑', sub: 'HIGH-TOPS', price: 0, rarity: 'common', desc: '발목까지 오는 하이탑', color: '#e6283f', trim: '#ffffff', ic: '👟' },
+      { id: 'robot', name: '메카 부츠', sub: 'MECHA BOOTS', keyPrice: 3, rarity: 'epic', desc: '강철 장갑 메카 부츠', color: '#8e9bb0', trim: '#00e5ff', glow: '#00e5ff', ic: '🤖' },
+      { id: 'slipper', name: '슬리퍼', sub: 'SLIPPERS', price: 0, rarity: 'common', desc: '편안한 슬리퍼', color: '#7df6ff', trim: '#ffffff', ic: '🩴' },
+      { id: 'cleats', name: '축구화', sub: 'CLEATS', keyPrice: 1, rarity: 'common', desc: '스터드 박힌 축구화', color: '#2ee68a', trim: '#ffffff', ic: '⚽' },
+      { id: 'cowboyb', name: '카우보이 부츠', sub: 'COWBOY BOOTS', keyPrice: 2, rarity: 'rare', desc: '승마용 카우보이 부츠', color: '#8a5a2b', trim: '#ffd34d', ic: '🤠' },
+      { id: 'skates', name: '아이스 스케이트', sub: 'ICE SKATES', price: 240, rarity: 'epic', desc: '반짝이는 날의 스케이트', color: '#cfe8ff', trim: '#7df6ff', glow: '#9be7ff', ic: '⛸️' },
+      { id: 'thunder', name: '번개 부츠', sub: 'THUNDER BOOTS', keyPrice: 4, rarity: 'epic', desc: '전류가 흐르는 번개 부츠', color: '#ffd34d', trim: '#7df6ff', glow: '#ffe066', ic: '⚡' },
+      { id: 'magic', name: '마법 신발', sub: 'MAGIC SHOES', keyPrice: 3, rarity: 'rare', desc: '살짝 떠 있는 마법 신발', color: '#7b5cff', trim: '#c9a2ff', glow: '#ff5cf0', ic: '🪄' },
+      { id: 'bunny', name: '토끼 슬리퍼', sub: 'BUNNY SLIPPERS', keyPrice: 1, rarity: 'common', desc: '귀 달린 토끼 슬리퍼', color: '#f4f7fb', trim: '#ff8fb1', ic: '🐰' },
+      { id: 'gold', name: '황금 부츠', sub: 'GOLDEN BOOTS', price: 300, rarity: 'legendary', desc: '빛나는 순금 부츠', color: '#ffd34d', trim: '#fff3b0', glow: '#ffe066', ic: '🏆' }
+    ];
+
+    RA.AVATAR_KINDS = ['head', 'outfit', 'face', 'back', 'aura', 'skin', 'hair', 'eye', 'mouth', 'pattern', 'shoe'];
+    RA.AVATAR_KINDS.forEach(function (k) {
+      var list = A[k + 's'];
+      A[k + 's_BY_ID'] = {};
+      list.forEach(function (it) { A[k + 's_BY_ID'][it.id] = it; });
+    });
+  })();
+
 
   /* ============================== RANKS ============================== */
   RA.RANKS = [

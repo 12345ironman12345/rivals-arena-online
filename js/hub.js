@@ -2239,7 +2239,7 @@ window.RA = window.RA || {};
   Hub._players = function () {
     return Object.keys(HUB.players).map(function (id) {
       var p = HUB.players[id];
-      return { id: id, name: p.name, rk: p.rk, x: +p.x.toFixed(2), z: +p.z.toFixed(2), emote: (p.emoteId && Date.now() < p.emoteUntil) ? p.emoteId : '' };
+      return { id: id, name: p.name, rk: p.rk, x: +p.x.toFixed(2), z: +p.z.toFixed(2), av: p.av || null, emote: (p.emoteId && Date.now() < p.emoteUntil) ? p.emoteId : '' };  /* v15.0: expose av for sync checks */
     });
   };
   Hub.pads = PADS;

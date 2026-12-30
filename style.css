@@ -3627,3 +3627,9 @@ body.sheet-open #chatFab { display: none !important; }
   .ab-l { width: 58px; font-size: 8.5px; }
   .sac-preset { height: 24px; font-size: 10px; padding: 0 7px; }
 }
+
+/* ===================== v19.0 — new special modes (low gravity · turbo) ===================== */
+.ms-btn.ms-lowgrav { background: linear-gradient(180deg, #e9e4ff, #c2b3ff); }
+.ms-btn.ms-turbo { background: linear-gradient(180deg, #fff0c8, #ffc24d); }
+.mode-card[data-mode="lowgrav"] .m-ic { color: #7c5cff; }
+.mode-card[data-mode="turbo"] .m-ic { color: #ff8a1e; }

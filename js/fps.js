@@ -956,6 +956,7 @@ window.RA = window.RA || {};
 
     // ---- slide / dash / jump triggers ----
     var spdMul = cheatSpeedMul();
+    if (G.match && G.match.turbo) spdMul *= 1.35; // v19.0 turbo speed: faster run, dash & slide
     if (playing) {
       if (IN.slide && p.slideCd <= 0 && p.onGround && p.slideT <= 0) {
         var dirX = wlen > 0.2 ? wishX / wlen : fwdX, dirZ = wlen > 0.2 ? wishZ / wlen : fwdZ;
@@ -973,6 +974,7 @@ window.RA = window.RA || {};
       }
       if (IN.jump && p.onGround) {
         var jumpV = (G.match && G.match.sniperOne) ? 9.4 : 7.5; // v11.0 sniper one-shot: faster jump
+        if (G.match && G.match.lowGrav) jumpV *= 1.3; // v19.0 low gravity: higher jump + long hang time
         p.vel.y = jumpV * cheatJumpMul(); p.onGround = false;
         RA.Sfx.play('jump');
       }
@@ -990,7 +992,7 @@ window.RA = window.RA || {};
     } else if (p.dashT > 0) {
       // keep dash burst velocity
     } else {
-      var modeSpd = (G.match && G.match.meleeOnly) ? 1.2 : 1; // v11.0 melee-only: 1.2x speed
+      var modeSpd = (G.match && G.match.meleeOnly) ? 1.2 : 1; // v11.0 melee-only: 1.2x speed (turbo is in spdMul)
       var speed = 6.3 * (w.moveMul || 1) * modeSpd * lerp(1, 0.7, p.adsEased) * (p.reloading ? 0.9 : 1) * (p.slowT > 0 ? (p.slowMul || 1) : 1) * spdMul;
       var tx = wishX * speed, tz = wishZ * speed;
       var acc = p.onGround ? 15 : 4.2;
@@ -1109,7 +1111,7 @@ window.RA = window.RA || {};
         }
       }
     } else {
-      ent.vel.y -= GRAV * dt;
+      ent.vel.y -= GRAV * ((G.match && G.match.lowGrav) ? 0.45 : 1) * dt; // v19.0 low gravity: 0.45x gravity
       ent.pos.y += ent.vel.y * dt;
       var sup2 = RA.Core.supportAt(map, ent.pos.x, ent.pos.z, ent.pos.y + STEP);
       if (ent.pos.y <= sup2 && ent.vel.y <= 0) {
@@ -1852,7 +1854,7 @@ window.RA = window.RA || {};
       }
 
       var isBoss = !!e.boss, bossCharging = false, bossLocked = false;
-      var mvx = 0, mvz = 0, speed = (isBoss ? 3.6 : 5.6) * diff.speed * (e.slowT > 0 ? (e.slowMul || 1) : 1);
+      var mvx = 0, mvz = 0, speed = (isBoss ? 3.6 : 5.6) * diff.speed * (e.slowT > 0 ? (e.slowMul || 1) : 1) * ((G.match && G.match.turbo) ? 1.35 : 1);
       var tgt = ai.target;
       // ---- v5.0 — MEGA BOSS patterns: telegraph ring + charge, rapid barrage ----
       if (isBoss) {
@@ -1936,7 +1938,7 @@ window.RA = window.RA || {};
           var px2 = -nz * ai.strafeDir, pz2 = nx * ai.strafeDir;
           mvx = nx * adv * 0.9 + px2 * strafeAmt;
           mvz = nz * adv * 0.9 + pz2 * strafeAmt;
-          if (ai.jumpCd <= 0 && Math.random() < 0.25 * diff.strafe) { if (e.onGround) { e.vel.y = 6.8; e.onGround = false; } ai.jumpCd = rand(1.6, 3.4); }
+          if (ai.jumpCd <= 0 && Math.random() < 0.25 * diff.strafe) { if (e.onGround) { e.vel.y = 6.8 * ((G.match && G.match.lowGrav) ? 1.3 : 1); e.onGround = false; } ai.jumpCd = rand(1.6, 3.4); }
           if (ai.dashCd <= 0 && Math.random() < 0.22 * diff.dash) {
             var ddx = px2 + nx * adv * 0.4, ddz = pz2 + nz * adv * 0.4;
             var dl = Math.sqrt(ddx * ddx + ddz * ddz) || 1;
@@ -1989,7 +1991,7 @@ window.RA = window.RA || {};
         var moved = Math.sqrt((e.pos.x - ai.lx) * (e.pos.x - ai.lx) + (e.pos.z - ai.lz) * (e.pos.z - ai.lz));
         if (moved < 0.25 && (Math.abs(mvx) + Math.abs(mvz) > 0.2)) {
           ai.strafeDir *= -1; ai.path = null; ai.pathT = 0;
-          if (e.onGround && Math.random() < 0.5) { e.vel.y = 6.5; e.onGround = false; }
+          if (e.onGround && Math.random() < 0.5) { e.vel.y = 6.5 * ((G.match && G.match.lowGrav) ? 1.3 : 1); e.onGround = false; }
         }
         ai.lx = e.pos.x; ai.lz = e.pos.z; ai.stuckT = 0;
       }

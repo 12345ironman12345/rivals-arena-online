@@ -1,4 +1,4 @@
-/* RIVALS ARENA v18.0 — static game data: 30 battle maps (+ 훈련장) incl. 빙하 수정 동굴 · 사이버 도장, 57 weapons (48 + 9 OP), skins, 9 modes, 7 rank tiers, difficulties, expanded avatar cosmetics */
+/* RIVALS ARENA v19.0 — static game data: 30 battle maps (+ 훈련장), 57 weapons (48 + 9 OP), 11 modes (5 special: sniper1 · melee · gungame · lowgrav · turbo), skins, 7 rank tiers, difficulties, expanded avatar cosmetics */
 window.RA = window.RA || {};
 (function (RA) {
   'use strict';
@@ -2599,7 +2599,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '18.0';
+  RA.VERSION = '19.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2785,7 +2785,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '18.0';
+  RA.VERSION = '19.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {
@@ -3234,9 +3234,14 @@ window.RA = window.RA || {};
     train: { id: 'train', name: '훈련장', sub: 'TRAINING', desc: '60초 에임 트레이닝', icon: 'train' },
     sniper1: { id: 'sniper1', name: '스나이퍼 원샷', sub: 'SNIPER ONE-SHOT', desc: '저격총 고정 · 한 방 즉사 · 5선승', icon: 'sniper1' },
     melee: { id: 'melee', name: '근접 칼전', sub: 'MELEE ONLY', desc: '근접 무기 고정 · 이동속도 1.2배 · 5선승', icon: 'melee' },
-    gungame: { id: 'gungame', name: '무기 랜덤전', sub: 'GUN GAME', desc: '킬할 때마다 무기 교체 · 선착 6킬 승리', icon: 'gungame' }
+    gungame: { id: 'gungame', name: '무기 랜덤전', sub: 'GUN GAME', desc: '킬할 때마다 무기 교체 · 선착 6킬 승리', icon: 'gungame' },
+    /* v19.0 — two new special modes (total 5 special modes with sniper1 / melee / gungame) */
+    lowgrav: { id: 'lowgrav', name: '🚀 저중력 배틀', sub: 'LOW GRAVITY', desc: '중력 0.45× · 점프 높이 ↑ · 공중전 · 5선승', icon: 'lowgrav' },
+    turbo: { id: 'turbo', name: '⚡ 터보 대시', sub: 'TURBO SPEED', desc: '이동속도 1.35× · 빠른 템포 근접·돌격전 · 5선승', icon: 'turbo' }
   };
-  RA.MODE_ORDER = ['duel', 'team', 'ffa', 'boss', 'top', 'train', 'sniper1', 'melee', 'gungame'];
+  RA.MODE_ORDER = ['duel', 'team', 'ffa', 'boss', 'top', 'train', 'sniper1', 'melee', 'gungame', 'lowgrav', 'turbo'];
+  /* v19.0 — the 5 special modes (for the special-mode achievement & labels) */
+  RA.SPECIAL_MODES = ['sniper1', 'melee', 'gungame', 'lowgrav', 'turbo'];
 
   /* ============================== MAP LOBBY META (v3) ============================== */
   // theme icon (SVG symbol id), suggested best mode badge, lobby player count hint

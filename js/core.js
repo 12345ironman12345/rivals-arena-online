@@ -1010,7 +1010,7 @@ window.RA = window.RA || {};
     { id: 'w_win10', icon: 'i-crown', color: '', title: '이번 주 10승 달성', goal: 10, pickles: 0, keys: 3, event: 'win' }
   ];
   /* ============================================================
-     v17.0 — ACHIEVEMENTS (12 cumulative badges, localStorage ra_achv_v1)
+     v17.0/v19.0 — ACHIEVEMENTS (16 cumulative badges since v19.0, localStorage ra_achv_v1)
      Every unlock pays Keys (🔑) only — never Riva (💠 stays admin-granted).
      ============================================================ */
   var ACHIEVEMENTS = [
@@ -1025,9 +1025,14 @@ window.RA = window.RA || {};
     { id: 'a_maptour', ic: '🗺️', title: '맵 투어', desc: '서로 다른 맵 10곳 플레이', goal: 10, keys: 3, ev: 'map' },
     { id: 'a_play10', ic: '🎮', title: '10판 플레이', desc: '매치 10판 완료', goal: 10, keys: 2, ev: 'play' },
     { id: 'a_emote', ic: '🕺', title: '이모트 마스터', desc: '로비 이모트 4종 모두 사용', goal: 4, keys: 2, ev: 'emote' },
-    { id: 'a_hs10', ic: '🎯', title: '헤드샷 10', desc: '누적 헤드샷 10회', goal: 10, keys: 2, ev: 'headshot' }
+    { id: 'a_hs10', ic: '🎯', title: '헤드샷 10', desc: '누적 헤드샷 10회', goal: 10, keys: 2, ev: 'headshot' },
+    /* v19.0 — 4 new badges → 16 total (Keys only, never Riva) */
+    { id: 'a_pioneer', ic: '🧊', title: '빙하·도장 개척자', desc: '신규 맵 빙하 수정 동굴 · 사이버 도장 모두 플레이', goal: 2, keys: 2, ev: 'newmap' },
+    { id: 'a_smode', ic: '🎮', title: '특수 모드 매니아', desc: '특수 모드 5종 중 3종 이상 플레이', goal: 3, keys: 3, ev: 'smode' },
+    { id: 'a_weekly', ic: '📅', title: '주간 퀘스트 완료', desc: '주간 퀘스트 보상을 1회 수령', goal: 1, keys: 2, ev: 'weekly' },
+    { id: 'a_kill100', ic: '☠️', title: '킬 100', desc: '누적 100명 처치', goal: 100, keys: 3, ev: 'kill' }
   ];
-  function blankAchv() { return { p: {}, u: {}, maps: [], emotes: [] }; }
+  function blankAchv() { return { p: {}, u: {}, maps: [], emotes: [], newmaps: [], smodes: [] }; }
   function loadAchv() {
     var a = null; try { a = JSON.parse(Core.storageGet('ra_achv_v1') || 'null'); } catch (e) { a = null; }
     if (!a || typeof a !== 'object') a = blankAchv();
@@ -1035,6 +1040,8 @@ window.RA = window.RA || {};
     if (!a.u || typeof a.u !== 'object') a.u = {};
     if (!Array.isArray(a.maps)) a.maps = [];
     if (!Array.isArray(a.emotes)) a.emotes = [];
+    if (!Array.isArray(a.newmaps)) a.newmaps = [];
+    if (!Array.isArray(a.smodes)) a.smodes = [];
     return a;
   }
   function saveAchv() { try { Core.storageSet('ra_achv_v1', JSON.stringify(G.achv)); } catch (e) {} }
@@ -1042,7 +1049,7 @@ window.RA = window.RA || {};
   Core.achvList = function () { return ACHIEVEMENTS; };
   Core.achvState = function () {
     if (!G.achv) G.achv = loadAchv();
-    var a = G.achv, out = { unlocked: [], progress: {}, count: 0, total: ACHIEVEMENTS.length, maps: a.maps.slice(), emotes: a.emotes.slice() };
+    var a = G.achv, out = { unlocked: [], progress: {}, count: 0, total: ACHIEVEMENTS.length, maps: a.maps.slice(), emotes: a.emotes.slice(), newmaps: a.newmaps.slice(), smodes: a.smodes.slice() };
     ACHIEVEMENTS.forEach(function (d) {
       if (a.u[d.id]) { out.unlocked.push(d.id); out.count++; out.progress[d.id] = d.goal; }
       else out.progress[d.id] = Math.min(d.goal, a.p[d.id] || 0);
@@ -1076,7 +1083,7 @@ window.RA = window.RA || {};
     if (!G) return;
     if (!G.achv) G.achv = loadAchv();
     var a = G.achv;
-    if (type === 'kill') { achvBump('a_kill10', val || 1); achvBump('a_kill50', val || 1); }
+    if (type === 'kill') { achvBump('a_kill10', val || 1); achvBump('a_kill50', val || 1); achvBump('a_kill100', val || 1); }
     else if (type === 'headshot') achvBump('a_hs10', val || 1);
     else if (type === 'win') achvBump('a_firstwin', 1, 'max');
     else if (type === 'streak') achvBump('a_streak5', val || 0, 'max');
@@ -1087,6 +1094,16 @@ window.RA = window.RA || {};
     else if (type === 'play') achvBump('a_play10', val || 1);
     else if (type === 'map' && val) {
       if (a.maps.indexOf(val) < 0) { a.maps.push(val); saveAchv(); achvBump('a_maptour', a.maps.length, 'max'); }
+      /* v19.0 — pioneer badge: both new v18.0 maps (glacier · cyberdojo) played */
+      if (val === 'glacier' || val === 'cyberdojo') {
+        if (a.newmaps.indexOf(val) < 0) { a.newmaps.push(val); saveAchv(); achvBump('a_pioneer', a.newmaps.length, 'max'); }
+      }
+    } else if (type === 'smode' && val) {
+      /* v19.0 — special-mode maniac: play 3 different special modes out of 5 */
+      if (a.smodes.indexOf(val) < 0) { a.smodes.push(val); saveAchv(); achvBump('a_smode', a.smodes.length, 'max'); }
+    } else if (type === 'weekly') {
+      /* v19.0 — weekly quest reward claimed */
+      achvBump('a_weekly', 1, 'max');
     } else if (type === 'emote' && val) {
       if (a.emotes.indexOf(val) < 0) { a.emotes.push(val); saveAchv(); achvBump('a_emote', a.emotes.length, 'max'); }
     }
@@ -1228,6 +1245,7 @@ window.RA = window.RA || {};
     saveQuests();
     RA.Sfx.play('reward');
     toast('퀘스트 보상 수령! +' + (d.keys || 0) + ' 🔑');
+    if (qd.kind === 'weekly') { try { achvEvent('weekly', 1); } catch (eAw) {} }
     refreshQuestUI();
     return true;
   };
@@ -1279,7 +1297,7 @@ window.RA = window.RA || {};
     var qrc = $('questReadyCount'); if (qrc) qrc.textContent = String(Core.questReadyCount());
     var qdr = $('questDailyReset'); if (qdr) qdr.textContent = 'DAILY · ' + G.quests.date + ' · 00:00 RESET';
     renderStreak();
-    renderAchv(); // v17.0 — 12 achievement badges under the daily/milestone panels
+    renderAchv(); // v17.0 — achievement badges (16 since v19.0) under the daily/milestone panels
   }
   Core.renderQuests = renderQuests;
 
@@ -1755,6 +1773,8 @@ window.RA = window.RA || {};
     if (m.sniperOne) return '스나이퍼 원샷';
     if (m.meleeOnly) return '근접 칼전';
     if (m.gunGame) return '무기 랜덤전';
+    if (m.lowGrav) return '저중력 배틀';
+    if (m.turbo) return '터보 대시';
     if (m.mode === 'duel') return '1대1 듀얼';
     if (m.mode === 'top') return '탑뷰 아레나 ' + Core.teamLabel(m.teamSize || 1);
     if (m.mode === 'team') return Core.teamLabel(m.teamSize || 3) + ' 팀전';
@@ -1967,7 +1987,7 @@ window.RA = window.RA || {};
     var mode = sel.mode, top = mode === 'top', training = mode === 'train', raid = mode === 'one10';
     if (raid && !Core.isAdmin()) { raid = false; mode = sel.mode = 'duel'; }
     var ffa = mode === 'ffa', boss = mode === 'boss';
-    var sn1 = mode === 'sniper1', ml1 = mode === 'melee', gg = mode === 'gungame';
+    var sn1 = mode === 'sniper1', ml1 = mode === 'melee', gg = mode === 'gungame', lg1 = mode === 'lowgrav', tb1 = mode === 'turbo'; // v19.0 — 2 new special modes
     // v11.0 special modes: melee-only uses the equipped melee loadout weapon (fallback katana)
     var meleeW = 'katana';
     try {
@@ -1980,7 +2000,7 @@ window.RA = window.RA || {};
     Core.questEvent('map', mapId);
     G.online = oc ? { kind: oc.kind, code: oc.code, targetKills: oc.targetKills || 0, timeLimitS: oc.timeLimitS || 60 } : null;
     G.match = { mode: mode, top: top, training: training, raid: raid, ffa: ffa, boss: boss, teamSize: teamSize, enemyCount: raid ? 10 : (ffa ? 5 : (boss ? 1 : teamSize)), diff: sel.diff, mapId: mapId, firstTo: oc ? 99 : (boss ? 1 : (gg ? 6 : 5)), killGoal: ffa ? 5 : (gg ? 6 : 0), score: [0, 0], round: 1, over: false, forcedLoss: false,
-      sniperOne: sn1, meleeOnly: ml1, gunGame: gg, meleeWeapon: meleeW, ggWeapon: gg ? 'ar' : '' };
+      sniperOne: sn1, meleeOnly: ml1, gunGame: gg, lowGrav: lg1, turbo: tb1, meleeWeapon: meleeW, ggWeapon: gg ? 'ar' : '' };
     G.annihilator = null;
     G.spectate = null; if (document.body) document.body.classList.remove('spectating'); var spb0 = $('spectateBar'); if (spb0) spb0.classList.add('hidden'); spUiKey = '';
     G.pstats = { kills: 0, deaths: 0, headshots: 0, damage: 0 };
@@ -2004,6 +2024,7 @@ window.RA = window.RA || {};
       var forceW = sn1 ? 'sniper' : meleeW;
       for (var fe = 1; fe < G.ents.length; fe++) { G.ents[fe].weapon = forceW; G.ents[fe].botWeapon = forceW; }
     }
+    if (sn1 || ml1 || gg || lg1 || tb1) { try { Core.questEvent('smode', mode); } catch (eSm1) {} }   /* v19.0 — special-mode maniac badge */
     if (oc && oc.kind === 'pvp' && RA.PVP && RA.PVP.onMatchBuilt) { try { RA.PVP.onMatchBuilt(oc); } catch (ePvB) {} }
     Core.resetAdminCheats();
     G.screen = 'game';
@@ -2572,7 +2593,7 @@ window.RA = window.RA || {};
     });
     // deploy summary
     var mdef = RA.MODES[sel.mode], mapDef = sel.mode === 'train' ? RA.MAPS.training : RA.MAPS[sel.map], diff = RA.DIFFS[sel.diff];
-    var sub = sel.mode === 'train' ? '60초 · 무한 탄약 · 정지/이동 표적' : (sel.mode === 'ffa' ? '개인전 FFA · 나 vs AI 5명 · 선착 5킬/5선승' : (sel.mode === 'boss' ? '메가 보스전 · 1대1 레이드 · 격파 시 열쇠' : (sel.mode === 'one10' ? '👑 1대10 무쌍 · 5선승 · 적 10명' : (sel.mode === 'top' ? ('탑뷰 ' + Core.teamLabel(sel.topSize) + ' · 5선승') : (sel.mode === 'team' ? (Core.teamLabel(sel.teamSize) + ' 팀전 · 5선승') : (sel.mode === 'sniper1' ? '저격총 고정 · 한 방 즉사 · 5선승' : (sel.mode === 'melee' ? '근접 무기 고정 · 스피드 1.2× · 5선승' : (sel.mode === 'gungame' ? '킬마다 무기 교체 · 선착 6킬 승리' : (mdef.name + ' · 5선승')))))))));
+    var sub = sel.mode === 'train' ? '60초 · 무한 탄약 · 정지/이동 표적' : (sel.mode === 'ffa' ? '개인전 FFA · 나 vs AI 5명 · 선착 5킬/5선승' : (sel.mode === 'boss' ? '메가 보스전 · 1대1 레이드 · 격파 시 열쇠' : (sel.mode === 'one10' ? '👑 1대10 무쌍 · 5선승 · 적 10명' : (sel.mode === 'top' ? ('탑뷰 ' + Core.teamLabel(sel.topSize) + ' · 5선승') : (sel.mode === 'team' ? (Core.teamLabel(sel.teamSize) + ' 팀전 · 5선승') : (sel.mode === 'sniper1' ? '저격총 고정 · 한 방 즉사 · 5선승' : (sel.mode === 'melee' ? '근접 무기 고정 · 스피드 1.2× · 5선승' : (sel.mode === 'gungame' ? '킬마다 무기 교체 · 선착 6킬 승리' : (sel.mode === 'lowgrav' ? '중력 0.45× · 점프 높이 ↑ · 공중전 · 5선승' : (sel.mode === 'turbo' ? '이동속도 1.35× · 빠른 템포 · 5선승' : (mdef.name + ' · 5선승')))))))))));
     $('deploySummary').innerHTML = '<b>' + mdef.name + '</b><span class="ds-chip">' + mapDef.name + '</span><span class="ds-chip red">AI ' + diff.name + '</span><span style="font-size:11.5px;color:var(--muted)">' + sub + '</span>';
     $('btnDeploy').querySelector('span').textContent = sel.mode === 'train' ? '훈련 시작' : '전투 시작';
     var df = $('deployFixed'); if (df) df.querySelector('span').textContent = sel.mode === 'train' ? '훈련 시작' : '전투 시작';
@@ -4476,6 +4497,8 @@ window.RA = window.RA || {};
         if (act === 'sniper1') { G.sel.mode = 'sniper1'; Core.saveSet('mode', 'sniper1'); Core.startMatch(); return; }
         if (act === 'melee') { G.sel.mode = 'melee'; Core.saveSet('mode', 'melee'); Core.startMatch(); return; }
         if (act === 'gungame') { G.sel.mode = 'gungame'; Core.saveSet('mode', 'gungame'); Core.startMatch(); return; }
+        if (act === 'lowgrav') { G.sel.mode = 'lowgrav'; Core.saveSet('mode', 'lowgrav'); Core.startMatch(); return; }
+        if (act === 'turbo') { G.sel.mode = 'turbo'; Core.saveSet('mode', 'turbo'); Core.startMatch(); return; }
       });
       var msx = $('matchSheetClose'); if (msx) msx.addEventListener('click', function () { Core.closeMatchSheet(); });
       // v12.0 — ESC also closes the match sheet (when no higher modal is on top)

@@ -1,4 +1,4 @@
-/* RIVALS ARENA — v18.0 MapDeco (js/mapdeco.js)
+/* RIVALS ARENA — v19.0 MapDeco (js/mapdeco.js)
    "탈-밤티" curved-mesh decoration layer for all 30 battle maps + training range.
    · tiled themed floor overlays, wall pilasters / cornices / corner rotundas, distant themed skylines
    · torus arches, round-cluster trees (oak / sakura / pine / palm), globe lamps, domes, spires, crystals, banners
@@ -2347,6 +2347,508 @@ var BACKS = {
 };
 
 /* ============================================================
+   v19.0 — THIRD CURVED-DETAIL PASS (arena · crossroads · warehouse · snow · canyon · station · arcade · space)
+   Every block only hides boxy cover boxes (dv:1) and redraws round geometry — collision boxes untouched.
+   ============================================================ */
+function r3Drum(A, x, z, y0, h, r, hex, tile, ringHex) {
+  var y1 = y0 + h, capH = Math.min(r * 0.5, 0.42), topR = r * 0.96, tl = tile == null ? FLAT : tile;
+  mCyl(A, x, z, y0, y1 - capH, r, topR, 12, cA(hex), tl, 0.45, false, false);
+  if (ringHex) mCyl(A, x, z, y1 - capH - 0.24, y1 - capH - 0.08, r * 1.04, r * 1.04, 12, cA(ringHex, 1), FLAT, 0.45, false, false);
+  mDome(A, x, z, y1 - capH, topR, capH, 3, 12, cA(mixHex(hex, '#ffffff', 0.14)), tl, 0.45);
+}
+
+function r3Arena(A, map) {
+  // 12 corner cover walls → rounded marble capsules with team-colour light bands
+  [[-13.5, -11.5, 8.5, 1.3, 1.7, '#3d8bff'], [-21.5, -5.5, 1.3, 9.0, 1.7, '#3d8bff'], [-8.5, -22.0, 7.0, 1.4, 1.8, '#3d8bff'],
+   [-13.5, 11.5, 8.5, 1.3, 1.7, '#3d8bff'], [-21.5, 5.5, 1.3, 9.0, 1.7, '#3d8bff'], [-8.5, 22.0, 7.0, 1.4, 1.8, '#3d8bff'],
+   [13.5, -11.5, 8.5, 1.3, 1.7, '#ff4d5c'], [21.5, -5.5, 1.3, 9.0, 1.7, '#ff4d5c'], [8.5, -22.0, 7.0, 1.4, 1.8, '#ff4d5c'],
+   [13.5, 11.5, 8.5, 1.3, 1.7, '#ff4d5c'], [21.5, 5.5, 1.3, 9.0, 1.7, '#ff4d5c'], [8.5, 22.0, 7.0, 1.4, 1.8, '#ff4d5c']].forEach(function (c) {
+    hideBox(map, c[0], c[1], c[2], c[3], c[4], 0);
+    hideBox(map, c[0], c[1], c[2] + 0.1, c[3] + 0.1, 0.2, c[4]);
+    capsuleWall(A, c[0], c[1], c[2], c[3], c[4], '#c9d7e6', '#8fa3bd', 0, { bands: [c[5]] });
+  });
+  // 4 corner halo light bars above the walls → glowing ring fixtures
+  [[-24.5, -20.0, '#3d8bff'], [24.5, -20.0, '#ff4d5c'], [-24.5, 20.0, '#3d8bff'], [24.5, 20.0, '#ff4d5c']].forEach(function (c) {
+    hideBox(map, c[0], c[1], 5.6, 1.5, 0.2, 3.6);
+    mTorus(A, c[0], 3.66, c[1], 1, 0, 0, 1, 2.15, 0.17, 0, TP, 22, 5, cA(c[2], 2), FLAT, 0.4);
+    mTorus(A, c[0], 3.66, c[1], 0, 1, 1, 0, 2.15, 0.10, 0, TP, 22, 4, cA('#e8f2ff', 1), FLAT, 0.4);
+    mCyl(A, c[0], c[1], 3.58, 3.74, 0.44, 0.36, 10, cA('#57657e'), FLAT, 0.45, true, true);
+  });
+  // 4 central-stage podiums → round drums with neon base rings
+  [[-5.6, 0, '#3d8bff'], [5.6, 0, '#ff4d5c'], [0, -5.6, '#3d8bff'], [0, 5.6, '#ff4d5c']].forEach(function (c) {
+    hideBox(map, c[0], c[1], 2.2, 2.2, 0.6, 1.1);
+    mCyl(A, c[0], c[1], 1.1, 1.72, 1.04, 0.98, 14, cA('#4a5870'), 12, 0.45, true, false);
+    mRing(A, c[0], c[1], 1.76, 0.78, 1.02, 16, cA(c[2], 1), FLAT, 0);
+    mRing(A, c[0], c[1], 1.115, 0.94, 1.08, 14, cA(c[2], 1), FLAT, 0);
+  });
+  // 4 stacked crate towers around the stage → round ammo drums
+  [[-6.2, -7.8], [6.2, -7.8], [-6.2, 7.8], [6.2, 7.8]].forEach(function (c) {
+    hideBox(map, c[0], c[1], 1.9, 1.9, 1.9, 0);
+    hideBox(map, c[0], c[1], 1.6, 1.6, 1.6, 1.9);
+    r3Drum(A, c[0], c[1], 0, 1.9, 0.95, '#9db1c7', 2, null);
+    r3Drum(A, c[0], c[1], 1.9, 1.6, 0.78, '#7e92a9', 2, '#7fb4ff');
+  });
+  // 4 corner cover cubes → round drums
+  [[-18.2, -16.4], [18.2, -16.4], [-18.2, 16.4], [18.2, 16.4]].forEach(function (c) {
+    hideBox(map, c[0], c[1], 2.0, 2.0, 2.0, 0);
+    r3Drum(A, c[0], c[1], 0, 2.0, 1.0, '#9db1c7', 2, null);
+  });
+  // 2 long north/south barriers → capsules with team bands
+  [['#3d8bff', -24.5], ['#ff4d5c', 24.5]].forEach(function (c) {
+    hideBox(map, 0, c[1], 10.0, 1.4, 1.4, 0);
+    capsuleWall(A, 0, c[1], 10.0, 1.4, 1.4, '#b7c6d8', '#3a475c', 0, { bands: [c[0]] });
+  });
+}
+
+function r3Crossroads(A, map) {
+  // 12 boxy park trees → layered round trees
+  var TREES = [
+    [-36, -36, 0.7, 2.6, 3.4, 1.7, 2.4, 2.4, 1.4, 4.0, 1.3, 1.2, 5.3, 1.26, '#2f7d4f'],
+    [-26, -26, 0.6, 2.5, 3.2, 1.6, 2.3, 2.3, 1.4, 3.8, 1.3, 1.1, 5.1, 1.18, '#37915a'],
+    [-36, -26, 0.6, 2.2, 2.8, 1.4, 2.0, 2.0, 1.2, 3.3, 1.1, 1.0, 4.4, 1.04, '#2f7d4f'],
+    [-36, 26, 0.7, 2.6, 3.4, 1.7, 2.4, 2.4, 1.4, 4.0, 1.3, 1.2, 5.3, 1.26, '#2f7d4f'],
+    [-26, 36, 0.6, 2.5, 3.2, 1.6, 2.3, 2.3, 1.4, 3.8, 1.3, 1.1, 5.1, 1.18, '#37915a'],
+    [-36, 36, 0.6, 2.2, 2.8, 1.4, 2.0, 2.0, 1.2, 3.3, 1.1, 1.0, 4.4, 1.04, '#2f7d4f'],
+    [26, -36, 0.7, 2.6, 3.4, 1.7, 2.4, 2.4, 1.4, 4.0, 1.3, 1.2, 5.3, 1.26, '#2f7d4f'],
+    [36, -26, 0.6, 2.5, 3.2, 1.6, 2.3, 2.3, 1.4, 3.8, 1.3, 1.1, 5.1, 1.18, '#37915a'],
+    [36, -36, 0.6, 2.2, 2.8, 1.4, 2.0, 2.0, 1.2, 3.3, 1.1, 1.0, 4.4, 1.04, '#2f7d4f'],
+    [26, 26, 0.7, 2.6, 3.4, 1.7, 2.4, 2.4, 1.4, 4.0, 1.3, 1.2, 5.3, 1.26, '#2f7d4f'],
+    [36, 36, 0.6, 2.5, 3.2, 1.6, 2.3, 2.3, 1.4, 3.8, 1.3, 1.1, 5.1, 1.18, '#37915a'],
+    [26, 36, 0.6, 2.2, 2.8, 1.4, 2.0, 2.0, 1.2, 3.3, 1.1, 1.0, 4.4, 1.04, '#2f7d4f']
+  ];
+  TREES.forEach(function (t, ti) {
+    hideBox(map, t[0], t[1], t[2], t[2], t[3], 0);
+    hideBox(map, t[0], t[1], t[4], t[4], t[5], t[6]);
+    hideBox(map, t[0], t[1], t[7], t[7], t[8], t[9]);
+    hideBox(map, t[0], t[1], t[10], t[10], t[11], t[12]);
+    var g = t[14];
+    buildRoundTree(A, t[0], t[1], t[13], ti + 4, [g, mixHex(g, '#ffffff', 0.18), mixHex(g, '#000000', 0.1), mixHex(g, '#ffffff', 0.3)]);
+  });
+  // 4 overhead billboards → curved floating holo-arches with glowing team ring
+  [[-21.5, -31, '#2f8bff'], [-21.5, 31, '#ff4655'], [21.5, -31, '#2f8bff'], [21.5, 31, '#ff4655']].forEach(function (g) {
+    hideBox(map, g[0], g[1], 0.5, 7.4, 5.2, 2.2);
+    hideBox(map, g[0], g[1], 0.2, 6.4, 3.4, 3.0);
+    sweepBeam(A, g[0], g[1], 0, 1, 7.15, 3.7, 0.42, 0.28, '#2a3446', 0, 6);
+    sweepBeam(A, g[0], g[1], 0, 1, 2.45, 3.7, 0.36, 0.24, '#2a3446', 0, 6);
+    mTorus(A, g[0], 4.8, g[1], 0, 1, 1, 0, 2.2, 0.17, 0, TP, 20, 5, cA(g[2], 1), FLAT, 0.4);
+    mSphere(A, g[0], 4.8, g[1], 0.55, 4, 10, cA(mixHex(g[2], '#ffffff', 0.35), 2), FLAT, 1);
+  });
+  // 4 statue plinths → round stone drums with golden crowns and capsule steps
+  [[-34.5, -34.5], [-34.5, 34.5], [34.5, -34.5], [34.5, 34.5]].forEach(function (p) {
+    hideBox(map, p[0], p[1], 8.0, 8.0, 2.2, 0);
+    hideBox(map, p[0], p[1], 8.2, 8.2, 0.2, 2.2);
+    mCyl(A, p[0], p[1], 0, 2.24, 3.95, 3.78, 18, cA('#2a3446'), 12, 0.35, false, false);
+    mRing(A, p[0], p[1], 2.28, 3.3, 3.82, 20, cA('#ffd34d', 1), FLAT, 0);
+    mDisc(A, p[0], p[1], 2.24, 3.3, 18, cA('#3a475c'), 12, 0.3);
+    mCyl(A, p[0], p[1], 2.24, 2.9, 1.15, 0.9, 14, cA('#3a475c'), 12, 0.4, true, false);
+    mSphere(A, p[0], 3.15, p[1], 0.5, 4, 10, cA('#ffd34d', 2), FLAT, 1);
+  });
+  for (var ci = 0; ci < map.boxes.length; ci++) {
+    var sb = map.boxes[ci];
+    if (!sb.dv && sb.color === '#8d9bb0' && sb.tile === 1 && Math.abs(sb.w - 3.2) < 0.08 && Math.abs(sb.d - 0.9) < 0.08) {
+      hideBox(map, sb.x, sb.z, sb.w, sb.d, sb.h, 0);
+      capsuleWall(A, sb.x, sb.z, sb.w, sb.d, sb.h, '#8d9bb0', null, 1, {});
+    }
+  }
+  // 4 floating corner beacons → glowing orbs on capsule housings
+  [[-10.4, -10.4, '#3ee07a'], [-10.4, 10.4, '#ff5a4d'], [10.4, -10.4, '#3ee07a'], [10.4, 10.4, '#ff5a4d']].forEach(function (c) {
+    hideBox(map, c[0], c[1], 0.9, 0.9, 0.9, 4.2);
+    hideBox(map, c[0], c[1], 0.5, 0.5, 0.4, 4.3);
+    mSphere(A, c[0], 4.62, c[1], 0.46, 4, 10, cA(c[2], 2), FLAT, 1);
+    mRing(A, c[0], c[1], 4.34, 0.42, 0.62, 12, cA(c[2], 1), FLAT, 0);
+  });
+  // 4 park benches → capsule benches
+  [[-26, -36], [-26, 26], [36, -36], [36, 26]].forEach(function (p) {
+    hideBox(map, p[0], p[1], 3.4, 0.8, 0.6, 0);
+    capsuleWall(A, p[0], p[1], 3.4, 0.8, 0.6, '#a9743e', '#6b4a2a', 2, {});
+  });
+  // 4 central plaza beacon towers → round columns with floating gold halos
+  [[-6, -6, '#3ee07a'], [6, -6, '#3ee07a'], [-6, 6, '#ff5a4d'], [6, 6, '#ff5a4d']].forEach(function (p) {
+    hideBox(map, p[0], p[1], 2.9, 2.9, 0.5, 0);
+    hideBox(map, p[0], p[1], 1.1, 1.1, 3.8, 0.5);
+    hideBox(map, p[0], p[1], 3.1, 3.1, 0.4, 9.6);
+    mCyl(A, p[0], p[1], 0, 0.55, 1.45, 1.35, 14, cA('#2a3446'), 12, 0.4, true, false);
+    column(A, p[0], p[1], 0.62, 4.4, '#2a3446', 12, '#ffd34d', 2);
+    mSphere(A, p[0], 4.85, p[1], 0.36, 4, 10, cA(p[2], 2), FLAT, 1);
+    mTorus(A, p[0], 9.75, p[1], 1, 0, 0, 1, 1.55, 0.18, 0, TP, 20, 5, cA('#ffd34d', 2), FLAT, 0.4);
+  });
+}
+
+function r3Warehouse(A, map) {
+  // 4 storage racks: shelf decks → long rounded orange pipes with end spheres
+  [[-32, -24], [-32, 24], [32, -24], [32, 24]].forEach(function (p) {
+    [0.3, 2.6, 4.9].forEach(function (y) {
+      hideBox(map, p[0], p[1], 6.2, 30.0, 0.3, y);
+      mCylBetween(A, p[0], y + 0.16, p[1] - 14.7, p[0], y + 0.16, p[1] + 14.7, 0.18, 0.18, 8, cA('#ff9b3d'), 1, 0.5);
+      mSphere(A, p[0], y + 0.16, p[1] - 14.7, 0.24, 3, 7, cA('#ffb35c'), 1, 1.0);
+      mSphere(A, p[0], y + 0.16, p[1] + 14.7, 0.24, 3, 7, cA('#ffb35c'), 1, 1.0);
+    });
+  });
+  // 12 rack dividers → rounded pipe frames
+  [[-32, -29], [-32, -19], [-32, -9], [-32, 9], [-32, 19], [-32, 29], [32, -29], [32, -19], [32, -9], [32, 9], [32, 19], [32, 29]].forEach(function (p) {
+    hideBox(map, p[0], p[1], 6.4, 0.5, 6.9, 0);
+    mCyl(A, p[0] - 3.05, p[1], 0, 6.75, 0.26, 0.22, 8, cA('#5c7391'), 1, 0.5, false, false);
+    mCyl(A, p[0] + 3.05, p[1], 0, 6.75, 0.26, 0.22, 8, cA('#5c7391'), 1, 0.5, false, false);
+    mCylBetween(A, p[0] - 3.1, 6.68, p[1], p[0] + 3.1, 6.68, p[1], 0.28, 0.28, 8, cA('#5c7391'), 1, 0.5);
+    mCylBetween(A, p[0] - 3.08, 3.45, p[1], p[0] + 3.08, 3.45, p[1], 0.16, 0.16, 7, cA('#43566e'), 1, 0.5);
+    mSphere(A, p[0] - 3.05, 6.75, p[1], 0.3, 3, 7, cA('#8aa1bd'), 1, 1.0);
+    mSphere(A, p[0] + 3.05, 6.75, p[1], 0.3, 3, 7, cA('#8aa1bd'), 1, 1.0);
+  });
+  // rack crates + center crate stacks → round barrels (1.4~2.0 m cubes)
+  for (var i = 0; i < map.boxes.length; i++) {
+    var b = map.boxes[i];
+    if (b.dv) continue;
+    if (b.tile === 2 && b.h >= 1.4 && b.h <= 2.0 && Math.abs(b.w - b.d) < 0.15 && b.w >= 1.4 && b.w <= 2.05 && b.color !== '#6b4a44') {
+      hideBox(map, b.x, b.z, b.w, b.d, b.h, b.y || 0);
+      r3Drum(A, b.x, b.z, b.y || 0, b.h, b.w * 0.47, b.color, 2, null);
+    }
+  }
+  // 8 coloured container walls → rounded capsules (one stacked teal+gold pair)
+  [[-11, -9, 2.9, 9.0, 2.9, '#ff5a4d', '#ffc93c'], [-9.6, -3.5, 7.0, 2.9, 2.7, '#3f8bff', '#ffc93c'],
+   [11, 9, 2.9, 9.0, 2.9, '#2ec9b5', '#ffc93c'], [9.6, 3.5, 7.0, 2.9, 2.7, '#ff5a4d', '#ffc93c'],
+   [-15, 12, 8.0, 2.9, 2.8, '#2ec9b5', '#ffc93c'], [15, -12, 8.0, 2.9, 2.8, '#3f8bff', '#ffc93c'],
+   [-22, 4, 2.9, 6.0, 2.8, '#ffc93c', '#ff5a4d'], [22, -4, 2.9, 6.0, 2.8, '#ff5a4d', '#ffc93c']].forEach(function (c) {
+    hideBox(map, c[0], c[1], c[2], c[3], c[4], 0);
+    hideBox(map, c[0], c[1], c[2] + 0.2, c[3] + 0.2, 0.2, c[4]);
+    capsuleWall(A, c[0], c[1], c[2], c[3], c[4], c[5], '#e8eef5', 3, { bands: [c[6]] });
+  });
+  // stacked gold container on the teal one
+  hideBox(map, 11, 9, 3.0, 9.2, 2.7, 2.9);
+  capsuleWall(A, 11, 9, 3.0, 9.2, 2.7, '#ffc93c', '#e8eef5', 3, { bands: ['#ff5a4d'], y0: 2.9 });
+  // base trims on the red wall
+  hideBox(map, -11, -9, 2.9, 9.0, 0.4, 0);
+  hideBox(map, -11, -9, 3.1, 9.1, 0.2, 0.4);
+  // crane trolley + hook block → rounded trolley capsule and glowing hook sphere
+  hideBox(map, 4.0, -17.5, 3.0, 2.2, 1.4, 7.3);
+  hideBox(map, 4.0, -17.5, 1.8, 1.8, 1.5, 3.5);
+  mCylBetween(A, 2.7, 7.9, -17.5, 5.3, 7.9, -17.5, 0.62, 0.62, 10, cA('#ffc93c'), 1, 0.5);
+  mSphere(A, 2.7, 7.9, -17.5, 0.7, 3, 8, cA('#e8b32a'), 1, 1.0);
+  mSphere(A, 5.3, 7.9, -17.5, 0.7, 3, 8, cA('#e8b32a'), 1, 1.0);
+  mTorus(A, 4.0, 4.35, -17.5, 1, 0, 0, 1, 0.72, 0.2, 0, TP, 16, 5, cA('#5c7391'), FLAT, 0.4);
+  mSphere(A, 4.0, 4.35, -17.5, 0.42, 4, 9, cA('#e8f2ff', 2), FLAT, 1);
+  mCylBetween(A, 4.0, 5.9, -17.5, 4.0, 5.05, -17.5, 0.07, 0.07, 6, cA('#3a4658'), 1, 0.5);
+}
+
+function r3Snow(A, map) {
+  // 6 tall ice barricades → icy capsule walls with glowing seam bands
+  [[-12, -18, 8.0, 1.6, 2.2], [12, -18, 8.0, 1.6, 2.2], [-12, 24, 8.0, 1.6, 2.2], [12, 24, 8.0, 1.6, 2.2],
+   [-24, 6, 1.6, 8.0, 2.2], [24, 6, 1.6, 8.0, 2.2]].forEach(function (c) {
+    hideBox(map, c[0], c[1], c[2], c[3], c[4], 0);
+    hideBox(map, c[0], c[1], c[2] + 0.2, c[3] + 0.2, 0.2, c[4]);
+    hideBox(map, c[0], c[1], c[2] - 1.6, c[3] - 1.3, 0.2, 1.2);
+    capsuleWall(A, c[0], c[1], c[2], c[3], c[4], '#a9e4ff', '#eaf6ff', 12, { bands: ['#5fd0ff'] });
+  });
+  // 4 low ice cover walls → lighter capsules
+  [[-4, 12, 5.0, 1.4, 1.6], [4, -12, 5.0, 1.4, 1.6], [14, 4, 1.4, 5.0, 1.6], [-14, -4, 1.4, 5.0, 1.6]].forEach(function (c) {
+    hideBox(map, c[0], c[1], c[2], c[3], c[4], 0);
+    hideBox(map, c[0], c[1], c[2] + 0.1, c[3] + 0.1, 0.2, c[4]);
+    capsuleWall(A, c[0], c[1], c[2], c[3], c[4], '#d9effc', '#ffffff', 12, { bands: ['#7fd2f2'] });
+  });
+  // igloo block ring (16 blocks + 7 inner + cap + door) → smooth snow dome + arched entrance
+  [[-21.9, 26.8], [-22.5, 28.3], [-23.7, 29.5], [-25.2, 30.1], [-26.8, 30.1], [-28.3, 29.5], [-29.5, 28.3], [-30.1, 26.8],
+   [-30.1, 25.2], [-29.5, 23.7], [-28.3, 22.5], [-26.8, 21.9], [-25.2, 21.9], [-23.7, 22.5], [-22.5, 23.7], [-21.9, 25.2]].forEach(function (p) {
+    hideBox(map, p[0], p[1], 1.9, 1.9, 1.6, 0);
+  });
+  [[-23.9, 26.9], [-25.4, 28.2], [-27.3, 27.9], [-28.3, 26.1], [-27.5, 24.3], [-25.6, 23.7], [-24.0, 24.9]].forEach(function (p) {
+    hideBox(map, p[0], p[1], 1.5, 1.5, 2.9, 0);
+  });
+  hideBox(map, -26, 26, 2.6, 2.6, 1.0, 3.0);
+  hideBox(map, -26, 29.9, 2.2, 0.4, 1.7, 0);
+  mDome(A, -26, 26, 0, 4.75, 4.55, 5, 18, cA('#eef7ff'), 12, 0.34);
+  mDome(A, -26, 26, 0, 4.3, 4.1, 4, 16, cA('#f7fcff'), 12, 0.3);
+  mTorus(A, -26, 1.45, 26, 1, 0, 0, 1, 4.42, 0.14, 0, TP, 26, 5, cA('#c6e8ff'), 12, 0.4);
+  mTorus(A, -26, 2.75, 26, 1, 0, 0, 1, 3.72, 0.14, 0, TP, 24, 5, cA('#c6e8ff'), 12, 0.4);
+  mTorusE(A, -26, 0, 29.95, 1, 0, 0, 1, 1.42, 2.05, 0.24, 0, PI, 14, 5, cA('#f4fbff'), FLAT, 0.4);
+  mTorusE(A, -26, 0, 28.3, 1, 0, 0, 1, 1.25, 1.75, 0.2, 0, PI, 14, 5, cA('#cfeaff'), FLAT, 0.4);
+  mSphere(A, -26, 3.6, 28.0, 0.28, 3, 7, cA('#ffd34d', 2), FLAT, 1);
+  // 7 boxy snow pines → layered round pines with snow tips
+  [[-20, -8, 0.6, 2.5, 3.2, 1.7, 2.3, 2.3, 1.4, 3.8, 1.3, 1.1, 5.1],
+   [-8, -26, 0.7, 2.9, 3.6, 1.8, 2.6, 2.6, 1.6, 4.3, 1.4, 1.3, 5.7],
+   [20, 10, 0.8, 3.2, 4.1, 2.0, 2.9, 2.9, 1.7, 4.8, 1.6, 1.4, 6.4],
+   [8, 28, 0.6, 2.5, 3.2, 1.6, 2.3, 2.3, 1.4, 3.8, 1.3, 1.1, 5.1],
+   [29, 14, 0.7, 2.9, 3.6, 1.8, 2.6, 2.6, 1.6, 4.3, 1.4, 1.3, 5.7],
+   [-30, -14, 0.8, 3.2, 4.1, 2.0, 2.9, 2.9, 1.7, 4.8, 1.6, 1.4, 6.4],
+   [16, -10, 0.6, 2.5, 3.2, 1.6, 2.3, 2.3, 1.4, 3.8, 1.3, 1.1, 5.1]].forEach(function (t, ti) {
+    hideBox(map, t[0], t[1], t[2], t[2], t[3], 0);
+    hideBox(map, t[0], t[1], t[4], t[4], t[5], t[6]);
+    hideBox(map, t[0], t[1], t[7], t[7], t[8], t[9]);
+    hideBox(map, t[0], t[1], t[10], t[10], t[11], t[12]);
+    buildPineTree(A, t[0], t[1], t[4] / 3.0, '#2f7d4f', true);
+  });
+  // 3 crate-stack ice beacons → tapered ice crystals with orange ember tops
+  [[5, 5], [-5, -5], [8, -22]].forEach(function (p) {
+    hideBox(map, p[0], p[1], 1.5, 1.5, 1.2, 0);
+    hideBox(map, p[0], p[1], 1.1, 1.1, 1.0, 1.2);
+    hideBox(map, p[0], p[1], 0.8, 0.8, 0.8, 2.2);
+    hideBox(map, p[0], p[1], 0.3, 0.3, 0.4, 2.4);
+    mCyl(A, p[0], p[1], 0, 1.5, 0.86, 0.54, 6, cA('#bff0ff', 1), FLAT, 0.4, false, false);
+    mCyl(A, p[0], p[1], 1.5, 2.55, 0.54, 0.08, 6, cA('#e8fbff', 2), FLAT, 0.4, false, false);
+    mSphere(A, p[0], 2.68, p[1], 0.26, 4, 8, cA('#ff8a3d', 2), FLAT, 1);
+  });
+}
+
+function r3Canyon(A, map) {
+  // 4 boxy rock mesas → rounded rock drums with rim caps and top discs
+  [[-23, -22, 12.0, 2.6, '#b85c3a'], [23, 22, 12.0, 3.2, '#9a4730'], [23, -22, 10.0, 2.0, '#d47a4d'], [-23, 22, 10.0, 2.2, '#b85c3a']].forEach(function (m) {
+    hideBox(map, m[0], m[1], m[2], m[2], m[3], 0);
+    hideBox(map, m[0], m[1], m[2] + 0.4, m[2] + 0.4, 0.3, m[3]);
+    hideBox(map, m[0], m[1], m[2] - 2.4, m[2] - 2.4, 0.1, m[3] + 0.3);
+    mCyl(A, m[0], m[1], 0, m[3], m[2] * 0.49, m[2] * 0.47, 18, cA(m[4]), 12, 0.35, false, false);
+    mCyl(A, m[0], m[1], m[3], m[3] + 0.32, m[2] * 0.49, m[2] * 0.45, 18, cA('#d9965c'), 12, 0.4, true, false);
+    mDisc(A, m[0], m[1], m[3] + 0.33, (m[2] - 2.4) * 0.5, 16, cA('#e8b478'), 11, 0.3);
+  });
+  // staircase step boxes → capsule steps
+  for (var i = 0; i < map.boxes.length; i++) {
+    var sb = map.boxes[i];
+    if (!sb.dv && sb.color === '#a04c30' && sb.tile === 12) {
+      hideBox(map, sb.x, sb.z, sb.w, sb.d, sb.h, 0);
+      capsuleWall(A, sb.x, sb.z, sb.w, sb.d, sb.h, '#a04c30', null, 12, {});
+    }
+  }
+  // rock bridge deck, rails and pillars → capsules + round columns
+  hideBox(map, 0, 0, 18.0, 3.4, 0.7, 3.4);
+  hideBox(map, 0, 0, 18.0, 3.6, 0.2, 4.1);
+  hideBox(map, -5, 0, 0.8, 3.4, 0.6, 4.3);
+  hideBox(map, 5, 0, 0.8, 3.4, 0.6, 4.3);
+  [[-8, -2.2], [-8, 2.2], [8, -2.2], [8, 2.2]].forEach(function (p) {
+    hideBox(map, p[0], p[1], 2.2, 2.2, 3.4, 0);
+    column(A, p[0], p[1], 0.95, 3.4, '#b85c3a', 12, '#d9965c', 0);
+  });
+  capsuleWall(A, 0, 0, 18.0, 3.4, 0.7, '#9a4730', '#d9965c', 12, { y0: 3.4, bands: ['#c96a45'] });
+  capsuleWall(A, 0, 0, 18.0, 3.6, 0.2, '#d9965c', null, 12, { y0: 4.1 });
+  capsuleWall(A, -5.2, 0, 0.8, 3.4, 0.6, '#d47a4d', null, 12, { y0: 4.3 });
+  capsuleWall(A, 5.2, 0, 0.8, 3.4, 0.6, '#d47a4d', null, 12, { y0: 4.3 });
+  // 4 sandstone cover chunks → capsule walls with glowing top bands
+  [[-9, -11, 4.4, 1.5, 1.6], [9, 11, 4.4, 1.5, 1.6], [-11, 9, 1.5, 4.4, 1.6], [11, -9, 1.5, 4.4, 1.6]].forEach(function (c) {
+    hideBox(map, c[0], c[1], c[2], c[3], c[4], 0);
+    hideBox(map, c[0], c[1], c[2] + 0.1, c[3] + 0.1, 0.2, c[4]);
+    capsuleWall(A, c[0], c[1], c[2], c[3], c[4], '#d47a4d', '#e8b478', 12, { bands: ['#ffb347'] });
+  });
+  // desert altar + torch → stepped round altar with gold top and ember
+  hideBox(map, 0, 14, 4.6, 4.6, 0.3, 0);
+  hideBox(map, 0, 14, 3.4, 3.4, 2.0, 0.3);
+  hideBox(map, 0, 14, 1.2, 1.2, 1.2, 2.4);
+  hideBox(map, 0, 9.5, 1.2, 1.2, 0.5, 0.1);
+  mCyl(A, 0, 14, 0, 0.34, 2.1, 2.0, 18, cA('#d9c08a'), 11, 0.35, true, false);
+  mCyl(A, 0, 14, 0.34, 2.36, 1.5, 1.38, 16, cA('#c9a86a'), 11, 0.35, true, false);
+  mRing(A, 0, 14, 2.4, 1.05, 1.4, 18, cA('#ffb347', 1), FLAT, 0);
+  mCyl(A, 0, 14, 2.36, 2.9, 0.62, 0.42, 12, cA('#8a6a3a'), 11, 0.4, true, false);
+  mSphere(A, 0, 3.2, 14, 0.42, 4, 9, cA('#ffd34d', 2), FLAT, 1);
+  mSphere(A, 0, 0.52, 9.5, 0.46, 4, 9, cA('#ff7a2e', 2), FLAT, 1);
+  mRing(A, 0, 9.5, 0.12, 0.5, 0.72, 12, cA('#ff7a2e', 1), FLAT, 0);
+  // 6 boxy cacti → round cacti with arms
+  [[-31, 4, 2.6], [31, -4, 3.4], [6, -30, 2.6], [-6, 30, 3.4], [12, -4, 2.6], [-12, 4, 3.4]].forEach(function (c) {
+    hideBox(map, c[0], c[1], 0.9, 0.9, c[2], 0);
+    hideBox(map, c[0] - 0.7, c[1], 0.5, 0.5, 0.9, 1.2);
+    hideBox(map, c[0] + 0.7, c[1], 0.5, 0.5, 0.9, 1.4);
+    mCyl(A, c[0], c[1], 0, c[2], 0.4, 0.32, 8, cA('#3f8a4a'), 11, 0.5, true, false);
+    mSphere(A, c[0], c[2], c[1], 0.34, 3, 8, cA('#58b068'), FLAT, 0.9);
+    mCylBetween(A, c[0] - 0.72, 1.45, c[1], c[0] - 0.15, 1.45, c[1], 0.24, 0.24, 7, cA('#3f8a4a'), 11, 0.5);
+    mSphere(A, c[0] - 0.72, 1.75, c[1], 0.26, 3, 7, cA('#4a9a55'), FLAT, 0.9);
+    mCylBetween(A, c[0] + 0.15, 1.65, c[1], c[0] + 0.72, 1.65, c[1], 0.24, 0.24, 7, cA('#3f8a4a'), 11, 0.5);
+    mSphere(A, c[0] + 0.72, 1.95, c[1], 0.26, 3, 7, cA('#4a9a55'), FLAT, 0.9);
+  });
+  // 4 small rock boulders → squashed spheres
+  [[4, -14, 2.2, 1.8, 1.5], [-4, 18, 2.6, 2.1, 1.8], [16, 5, 2.0, 1.6, 1.4], [-17, -5, 2.2, 1.8, 1.5]].forEach(function (c) {
+    hideBox(map, c[0], c[1], c[2], c[3], c[4], 0);
+    var rr = Math.max(c[2], c[3]) * 0.48;
+    mSphere(A, c[0], c[4] * 0.5, c[1], rr, 4, 10, cA('#d47a4d'), 12, c[4] / (rr * 2) * 1.02, 0.4);
+  });
+}
+
+function r3Station(A, map) {
+  // leftover train sub-boxes (slabs · windows · door pillars) inside the round carriages → hide
+  for (var i = 0; i < map.boxes.length; i++) {
+    var b = map.boxes[i];
+    if (b.dv) continue;
+    if (Math.abs(Math.abs(b.x) - 20.5) < 2.35 && b.w < 5.5 && b.d < 25 && b.y >= 0.1 && b.h <= 5.2) b.dv = 1;
+  }
+  // 8 platform columns → round pillars with blue glow rings
+  [[-4.6, -24], [4.6, -24], [-4.6, -12], [4.6, -12], [-4.6, 12], [4.6, 12], [-4.6, 24], [4.6, 24]].forEach(function (p) {
+    hideBox(map, p[0], p[1], 1.3, 1.3, 6.8, 0);
+    hideBox(map, p[0], p[1], 1.5, 1.5, 0.3, 2.2);
+    hideBox(map, p[0], p[1], 1.5, 1.5, 0.3, 5.6);
+    column(A, p[0], p[1], 0.6, 6.8, '#e3e9f0', 12, '#1f5fd0', 2);
+    mRing(A, p[0], p[1], 2.37, 0.7, 0.86, 12, cA('#1f5fd0', 2), FLAT, 0);
+    mRing(A, p[0], p[1], 5.77, 0.7, 0.86, 12, cA('#1f5fd0', 2), FLAT, 0);
+  });
+  // 4 platform benches → capsules
+  [[-2, 18], [2, -18], [-2, -30], [2, 30]].forEach(function (p) {
+    hideBox(map, p[0], p[1], 3.4, 0.9, 0.6, 0.3);
+    capsuleWall(A, p[0], p[1], 3.4, 0.9, 0.6, '#8a6a48', '#5b3f26', 2, { y0: 0.3 });
+  });
+  // 2 entrance sign walls → curved station gateways with glowing destination rings
+  [-1, 1].forEach(function (s) {
+    hideBox(map, 0, s * 33.5, 14.0, 0.8, 3.2, 0);
+    [s * 33.2, s * 33.5].forEach(function (z) {});
+    capsuleWall(A, -6.65, s * 33.5, 0.9, 0.9, 3.2, '#b9c5d4', '#4b5a70', 1, {});
+    capsuleWall(A, 6.65, s * 33.5, 0.9, 0.9, 3.2, '#b9c5d4', '#4b5a70', 1, {});
+    sweepBeam(A, 0, s * 33.5, 1, 0, 3.15, 7.1, 0.42, 0.3, '#b9c5d4', 0, 8);
+    mTorus(A, 0, 1.9, s * 33.48, 1, 0, 0, 1, 1.35, 0.16, 0, TP, 20, 5, cA('#ffd400', 1), FLAT, 0.4);
+    mSphere(A, 0, 1.9, s * 33.48, 0.34, 4, 9, cA('#39e67a', 2), FLAT, 1);
+  });
+  // 8 ticket machines → capsule kiosks with glowing screens
+  for (var k = 0; k < map.boxes.length; k++) {
+    var mb = map.boxes[k];
+    if (mb.dv) continue;
+    if (mb.color === '#4b5a70' && Math.abs(mb.w - 1.4) < 0.08 && Math.abs(mb.d - 0.6) < 0.08 && Math.abs(mb.h - 1.5) < 0.08) {
+      hideBox(map, mb.x, mb.z, 1.4, 0.6, 1.5, 0);
+      hideBox(map, mb.x, mb.z, 1.0, 0.2, 0.5, 1.1);
+      capsuleWall(A, mb.x, mb.z, 1.4, 0.6, 1.5, '#4b5a70', '#9fb4cc', 1, { bands: ['#3ee07a'] });
+      mTorus(A, mb.x, 1.35, mb.z, 1, 0, 0, 1, 0.32, 0.07, 0, TP, 12, 4, cA('#3ee07a', 2), FLAT, 0.4);
+    }
+  }
+  // 2 hanging platform signs → round halo signs
+  [[-8, -22], [8, 22]].forEach(function (p) {
+    hideBox(map, p[0], p[1], 0.3, 0.3, 1.6, 5.8);
+    hideBox(map, p[0], p[1], 5.2, 0.2, 0.5, 5.0);
+    mTorus(A, p[0], 5.35, p[1], 1, 0, 0, 1, 2.35, 0.17, 0, TP, 22, 5, cA('#e8f2ff', 1), FLAT, 0.4);
+    mSphere(A, p[0], 5.35, p[1], 0.34, 4, 8, cA('#ffd400', 2), FLAT, 1);
+    mCylBetween(A, p[0] - 1.1, 6.45, p[1], p[0] - 1.1, 5.75, p[1], 0.05, 0.05, 5, cA('#5b6b80'), 1, 0.5);
+    mCylBetween(A, p[0] + 1.1, 6.45, p[1], p[0] + 1.1, 5.75, p[1], 0.05, 0.05, 5, cA('#5b6b80'), 1, 0.5);
+  });
+}
+
+function r3Arcade(A, map) {
+  // 12 arcade cabinets → rounded neon cabinets with glowing screen rings
+  var CAB_COL = ['#39e6ff', '#ff5cf0', '#ffe14a', '#3ee67a', '#ff8a3c', '#7d7dff'];
+  [-20, -12, -4, 4, 12, 20].forEach(function (x, xi) {
+    [-11.5, 11.5].forEach(function (z) {
+      var sg = z < 0 ? -1 : 1, acc = CAB_COL[xi];
+      hideBox(map, x, z, 2.6, 2.0, 3.0, 0);
+      hideBox(map, x, z - sg * 1.1, 2.0, 0.2, 1.4, 1.4);
+      hideBox(map, x, z - sg * 1.1, 2.2, 0.2, 0.5, 2.7);
+      hideBox(map, x, z + sg * 1.1, 2.4, 0.4, 0.3, 1.1);
+      hideBox(map, x - 0.5, z + sg * 1.3, 0.3, 0.3, 0.5, 1.5);
+      capsuleWall(A, x, z, 2.6, 2.0, 3.0, '#2b1d4f', '#120c26', 1, { bands: [acc] });
+      mTorus(A, x, 1.85, z - sg * 1.12, 1, 0, 0, 1, 0.72, 0.12, 0, TP, 18, 5, cA(acc, 2), FLAT, 0.4);
+      mSphere(A, x - 0.25, 1.86, z + sg * 1.32, 0.15, 3, 6, cA('#ff4d6d', 2), FLAT, 1);
+    });
+  });
+  // central dance stage → round neon podium with concentric rings
+  hideBox(map, 0, 0, 14.0, 14.0, 0.7, 0);
+  hideBox(map, 0, 0, 14.2, 14.2, 0.2, 0.7);
+  mCyl(A, 0, 0, 0, 0.9, 7.05, 6.95, 30, cA('#2f1c63'), 12, 0.3, false, false);
+  mRing(A, 0, 0, 0.91, 6.4, 6.98, 32, cA('#ff5cf0', 2), FLAT, 0);
+  mRing(A, 0, 0, 0.915, 3.4, 3.75, 26, cA('#39e6ff', 2), FLAT, 0);
+  mDisc(A, 0, 0, 0.905, 6.4, 26, cA('#3a2578'), 12, 0.3);
+  // 4 speaker cube stacks on the stage → round speaker drums
+  [[-5, -5, '#ffe14a', '#39e6ff'], [5, -5, '#39e6ff', '#ffe14a'], [-5, 5, '#3ee67a', '#ff5cf0'], [5, 5, '#ff5cf0', '#3ee67a']].forEach(function (c) {
+    hideBox(map, c[0], c[1], 1.8, 1.8, 1.8, 0.7);
+    hideBox(map, c[0], c[1], 1.0, 1.0, 0.8, 2.5);
+    r3Drum(A, c[0], c[1], 0.9, 1.6, 0.9, c[2], 11, c[3]);
+    mSphere(A, c[0], 2.9, c[1], 0.46, 4, 9, cA(c[3], 2), FLAT, 1);
+  });
+  // hanging cube + cap behind the disco ball → neon halo ring + crown
+  hideBox(map, 0, 0, 2.4, 2.4, 2.4, 6.3);
+  hideBox(map, 0, 0,2.0, 2.0, 0.5, 8.0);
+  mTorus(A, 0, 6.2, 0, 1, 0, 0, 1, 1.5, 0.12, 0, TP, 22, 5, cA('#39e6ff', 1), FLAT, 0.4);
+  mSphere(A, 0, 8.3, 0, 0.34, 4, 8, cA('#ffffff', 2), FLAT, 1);
+  // corner LED stage (24,24) → round stage with 4 glowing medallions
+  hideBox(map, 24, 24, 8.0, 8.0, 0.3, 0);
+  mCyl(A, 24, 24, 0, 0.32, 3.7, 3.62, 20, cA('#1c1240'), 12, 0.35, true, false);
+  mRing(A, 24, 24, 0.34, 3.3, 3.65, 22, cA('#39e6ff', 1), FLAT, 0);
+  [[22.2, 24, '#39e6ff'], [25.8, 24, '#ff5cf0'], [24, 22.2, '#ffe14a'], [24, 25.8, '#3ee67a']].forEach(function (t) {
+    hideBox(map, t[0], t[1], 2.2, 2.2, 0.1, 0.3);
+    mDisc(A, t[0], t[1], 0.36, 1.02, 14, cA(t[2], 1), FLAT, 0);
+  });
+  // corner screen stand (24,28.4) → curved arch board with glowing ring
+  hideBox(map, 24, 28.4, 7.0, 0.8, 3.0, 0);
+  hideBox(map, 24, 28.0, 5.6, 0.2, 1.6, 1.4);
+  capsuleWall(A, 24, 28.4, 7.0, 0.8, 0.7, '#2b1d4f', '#120c26', 1, {});
+  capsuleWall(A, 21.2, 28.4, 0.5, 0.5, 3.1, '#2b1d4f', '#ff5cf0', 1, {});
+  capsuleWall(A, 26.8, 28.4, 0.5, 0.5, 3.1, '#2b1d4f', '#ff5cf0', 1, {});
+  sweepBeam(A, 24, 28.4, 1, 0, 3.1, 2.9, 0.34, 0.22, '#ff5cf0', 1, 6);
+  mTorus(A, 24, 1.8, 28.02, 1, 0, 0, 1, 1.15, 0.13, 0, TP, 18, 5, cA('#ff5cf0', 2), FLAT, 0.4);
+  // photo booth (-24,24) → capsule booth
+  hideBox(map, -24, 24, 6.0, 3.4, 1.0, 0);
+  hideBox(map, -24, 24, 5.4, 2.8, 0.1, 1.0);
+  capsuleWall(A, -24, 24, 6.0, 3.4, 1.0, '#3a2868', '#7df6ff', 1, { bands: ['#7df6ff'] });
+  // DJ booth (-24,33.6) → capsule wall with yellow strip
+  hideBox(map, -24, 33.6, 10.0, 1.8, 2.8, 0.4);
+  hideBox(map, -24, 32.7, 9.0, 0.2, 1.0, 1.8);
+  capsuleWall(A, -24, 33.6, 10.0, 1.8, 2.8, '#3a2868', '#120c26', 1, { y0: 0.4, bands: ['#ffe14a'] });
+  // 4 low neon barriers → capsule walls with neon bands
+  [[-14, 0, 1.2, 5.0, 1.4, '#39e6ff'], [14, 0, 1.2, 5.0, 1.4, '#39e6ff'], [0, -20, 5.0, 1.2, 1.4, '#39e6ff'], [0, 20, 5.0, 1.2, 1.4, '#39e6ff']].forEach(function (c) {
+    hideBox(map, c[0], c[1], c[2], c[3], c[4], 0);
+    if (c[2] >= c[3]) hideBox(map, c[0], c[1], c[2], 0.2, 0.1, 1.4);
+    else hideBox(map, c[0], c[1], 0.2, c[3], 0.1, 1.4);
+    capsuleWall(A, c[0], c[1], c[2], c[3], c[4], '#3a2868', '#2b1d4f', 1, { bands: [c[5]] });
+  });
+  // entrance facade (z=-33) → curved neon gate: round pillars, sweeping beams and a ring marquee
+  [-8, 8].forEach(function (x) {
+    hideBox(map, x, -33, 1.8, 1.8, 7.6, 0);
+    column(A, x, -33, 0.9, 7.6, '#3a2868', 1, '#39e6ff', 2);
+  });
+  [-5.5, 5.5].forEach(function (x) {
+    hideBox(map, x, -33, 0.8, 0.8, 7.6, 0);
+    column(A, x, -33, 0.42, 7.6, '#4c3689', 1, '#ff5cf0', 2);
+  });
+  hideBox(map, 0, -33, 17.8, 1.9, 0.6, 7.6);
+  hideBox(map, 0, -33, 18.2, 2.3, 0.3, 8.2);
+  hideBox(map, 0, -33, 11.8, 1.0, 0.6, 7.6);
+  hideBox(map, 0, -33, 12.2, 1.3, 0.3, 8.2);
+  sweepBeam(A, 0, -33, 1, 0, 7.45, 8.6, 0.75, 0.42, '#3a2868', 0, 8);
+  sweepBeam(A, 0, -33, 1, 0, 8.35, 9.2, 0.72, 0.2, '#39e6ff', 2, 8);
+  mTorus(A, 0, 5.15, -33.45, 1, 0, 0, 1, 2.5, 0.22, 0, TP, 24, 5, cA('#ff5cf0', 2), FLAT, 0.4);
+  mTorus(A, 0, 5.15, -33.45, 0, 1, 1, 0, 2.5, 0.1, 0, TP, 24, 4, cA('#ffe14a', 1), FLAT, 0.4);
+  mSphere(A, 0, 5.15, -33.45, 0.55, 4, 10, cA('#ffffff', 2), FLAT, 1);
+}
+
+function r3Space(A, map) {
+  // 4 boxy airlock gates → curved archways with glowing caps
+  [[0, -22, 'x', '#39e6ff'], [0, 22, 'x', '#39e6ff'], [-22, 0, 'z', '#b26bff'], [22, 0, 'z', '#b26bff']].forEach(function (g) {
+    if (g[2] === 'x') {
+      hideBox(map, g[0] - 3.3, g[1], 0.6, 0.6, 4.8, 0);
+      hideBox(map, g[0] + 3.3, g[1], 0.6, 0.6, 4.8, 0);
+      hideBox(map, g[0], g[1], 7.2, 0.8, 0.6, 4.8);
+      hideBox(map, g[0], g[1], 7.6, 1.1, 0.3, 5.4);
+    } else {
+      hideBox(map, g[0], g[1] - 3.3, 0.6, 0.6, 4.8, 0);
+      hideBox(map, g[0], g[1] + 3.3, 0.6, 0.6, 4.8, 0);
+      hideBox(map, g[0], g[1], 0.8, 7.2, 0.6, 4.8);
+      hideBox(map, g[0], g[1], 1.1, 7.6, 0.3, 5.4);
+    }
+    archDeco(A, g[0], g[1], g[2], 7.2, 4.8, 0.6, '#c4d4e8', 14, g[3]);
+  });
+  // 8 low space cover walls → capsules with glass glow strips and glowing top caps
+  [[-9, -9, 4.6, 1.2, 1.5, '#b26bff'], [9, 9, 4.6, 1.2, 1.5, '#39e6ff'], [9, -9, 1.2, 4.6, 1.5, '#b26bff'], [-9, 9, 1.2, 4.6, 1.5, '#39e6ff'],
+   [-24, 9, 1.2, 5.6, 1.5, '#b26bff'], [24, -9, 1.2, 5.6, 1.5, '#39e6ff'], [9, 24, 5.6, 1.2, 1.5, '#b26bff'], [-9, -24, 5.6, 1.2, 1.5, '#39e6ff']].forEach(function (c) {
+    hideBox(map, c[0], c[1], c[2], c[3], c[4], 0);
+    hideBox(map, c[0], c[1], c[2] + 0.1, c[3] + 0.1, 0.2, c[4]);
+    if (c[2] > c[3]) hideBox(map, c[0], c[1], 3.2, 0.8, 0.1, 0.7);
+    else hideBox(map, c[0], c[1], 0.8, 3.2, 0.1, 0.7);
+    capsuleWall(A, c[0], c[1], c[2], c[3], c[4], '#1c2742', c[5], 14, { bands: ['#6fd8ff'] });
+  });
+  // 6 cargo crate pods → round cargo drums with glowing domes
+  [[-16, 22, '#6f83a4', 1], [16, -22, '#9fb4d2', 0], [22, 16, '#6f83a4', 1], [-22, -16, '#9fb4d2', 0], [-30, -20, '#6f83a4', 1], [30, 20, '#9fb4d2', 0]].forEach(function (c) {
+    hideBox(map, c[0], c[1], 1.8, 1.8, 1.8, 0);
+    if (c[3]) hideBox(map, c[0], c[1], 1.3, 1.3, 1.3, 1.8);
+    mCyl(A, c[0], c[1], 0, 1.82, 0.88, 0.84, 12, cA(c[2]), 2, 0.45, false, false);
+    mDome(A, c[0], c[1], 1.82, 0.84, 0.55, 3, 12, cA('#e8f2ff'), 14, 0.4);
+    mRing(A, c[0], c[1], 0.42, 0.86, 0.94, 12, cA('#39e6ff', 1), FLAT, 0);
+    mSphere(A, c[0], 2.3, c[1], 0.24, 3, 7, cA('#39e6ff', 2), FLAT, 1);
+  });
+  // 4 console glow plates → round neon rings on the console tops
+  [[-31, 0], [31, 0], [0, 31], [0, -14]].forEach(function (p) {
+    hideBox(map, p[0], p[1], 3.2, 3.2, 0.1, 1.6);
+    mRing(A, p[0], p[1], 1.64, 0.95, 1.42, 18, cA('#39e6ff', 2), FLAT, 0);
+    mDisc(A, p[0], p[1], 1.63, 0.9, 14, cA('#9ff6ff', 1), FLAT, 0);
+  });
+  // central reactor leftover squares → extra glowing hoops
+  hideBox(map, 0, 0, 1.6, 1.6, 0.4, 0);
+  hideBox(map, 0, 0, 2.9, 2.9, 0.2, 2.2);
+  hideBox(map, 0, 0, 2.9, 2.9, 0.2, 4.2);
+  mTorus(A, 0, 2.2, 0, 1, 0, 0, 1, 1.58, 0.1, 0, TP, 22, 4, cA('#b26bff', 2), FLAT, 0.4);
+  mTorus(A, 0, 4.2, 0, 1, 0, 0, 1, 1.24, 0.1, 0, TP, 20, 4, cA('#39e6ff', 2), FLAT, 0.4);
+}
+
+var RETOUCH3 = {
+  arena: r3Arena, crossroads: r3Crossroads, warehouse: r3Warehouse, snow: r3Snow,
+  canyon: r3Canyon, station: r3Station, arcade: r3Arcade, space: r3Space
+};
+
+/* ============================================================
    ENTRY — decorate(map) → sets map.rawVerts / map.hideBoxes
    ============================================================ */
 RA.MapDeco.decorate = function (map) {
@@ -2361,6 +2863,8 @@ RA.MapDeco.decorate = function (map) {
     featDeco(A, map, cfg);
     var tr = TRANSFORMS[map.id];
     if (tr) tr(A, map, cfg);
+    var r3 = RETOUCH3[map.id];
+    if (r3) r3(A, map);
     var bk = BACKS[map.id];
     if (bk) bk(A, map);
     map.rawVerts = A;

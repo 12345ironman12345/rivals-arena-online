@@ -1003,6 +1003,12 @@ window.RA = window.RA || {};
     { id: 'm_kill25', icon: 'i-target', color: 'red', title: '적 25명 처치', goal: 25, pickles: 0, keys: 2, event: 'kill' },
     { id: 'm_buy1', icon: 'i-store', color: '', title: '스킨 또는 아바타 1개 구매', goal: 1, pickles: 0, keys: 2, event: 'purchase' }
   ];
+  /* v18.0 — weekly quests (3 goals, reset every Monday 00:00 local) · Keys only — no Riva */
+  var QUESTS_WEEKLY = [
+    { id: 'w_play20', icon: 'i-play', color: 'blue', title: '이번 주 20판 플레이', goal: 20, pickles: 0, keys: 2, event: 'play' },
+    { id: 'w_kill100', icon: 'i-target', color: 'red', title: '이번 주 100킬 달성', goal: 100, pickles: 0, keys: 3, event: 'kill' },
+    { id: 'w_win10', icon: 'i-crown', color: '', title: '이번 주 10승 달성', goal: 10, pickles: 0, keys: 3, event: 'win' }
+  ];
   /* ============================================================
      v17.0 — ACHIEVEMENTS (12 cumulative badges, localStorage ra_achv_v1)
      Every unlock pays Keys (🔑) only — never Riva (💠 stays admin-granted).
@@ -1118,9 +1124,18 @@ window.RA = window.RA || {};
   Core.renderAchv = renderAchv;
 
   function todayStr() { var d = new Date(); function p2(n) { return n < 10 ? '0' + n : '' + n; } return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  /* v18.0 — weekly reset key: the Monday (local) of the current week, e.g. '2026-12-28' */
+  function weekKeyStr() {
+    var d = new Date(); var dow = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - dow);
+    function p2(n) { return n < 10 ? '0' + n : '' + n; }
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  }
+  Core.weekKey = weekKeyStr;
   function blankQuests() {
-    var q = { date: todayStr(), daily: {}, miles: {}, maps: [], weapons: [], rangeKeyDate: '' };
+    var q = { date: todayStr(), week: weekKeyStr(), daily: {}, weekly: {}, miles: {}, maps: [], weapons: [], rangeKeyDate: '' };
     QUESTS_DAILY.forEach(function (d) { q.daily[d.id] = { p: 0, claimed: 0 }; });
+    QUESTS_WEEKLY.forEach(function (d) { q.weekly[d.id] = { p: 0, claimed: 0 }; });
     QUESTS_MILES.forEach(function (d) { q.miles[d.id] = { p: 0, claimed: 0 }; });
     return q;
   }
@@ -1128,14 +1143,20 @@ window.RA = window.RA || {};
     var q = null;
     try { q = JSON.parse(Core.storageGet('ra_quests') || 'null'); } catch (e) { q = null; }
     if (!q || typeof q !== 'object') q = blankQuests();
-    if (!q.daily) q.daily = {}; if (!q.miles) q.miles = {};
+    if (!q.daily) q.daily = {}; if (!q.miles) q.miles = {}; if (!q.weekly) q.weekly = {};
     if (!Array.isArray(q.maps)) q.maps = []; if (!Array.isArray(q.weapons)) q.weapons = [];
     QUESTS_DAILY.forEach(function (d) { if (!q.daily[d.id]) q.daily[d.id] = { p: 0, claimed: 0 }; });
+    QUESTS_WEEKLY.forEach(function (d) { if (!q.weekly[d.id]) q.weekly[d.id] = { p: 0, claimed: 0 }; });
     QUESTS_MILES.forEach(function (d) { if (!q.miles[d.id]) q.miles[d.id] = { p: 0, claimed: 0 }; });
     if (q.date !== todayStr()) { // daily reset on local calendar day change (saved only on next progress/claim)
       q.date = todayStr();
       QUESTS_DAILY.forEach(function (d) { q.daily[d.id] = { p: 0, claimed: 0 }; });
       q.weapons = [];
+    }
+    var wk = weekKeyStr();
+    if (q.week !== wk) { // weekly reset every Monday 00:00 local
+      q.week = wk;
+      QUESTS_WEEKLY.forEach(function (d) { q.weekly[d.id] = { p: 0, claimed: 0 }; });
     }
     return q;
   }
@@ -1145,6 +1166,7 @@ window.RA = window.RA || {};
   }
   function questDef(id) {
     for (var i = 0; i < QUESTS_DAILY.length; i++) if (QUESTS_DAILY[i].id === id) return { def: QUESTS_DAILY[i], st: G.quests.daily[id], kind: 'daily' };
+    for (var w = 0; w < QUESTS_WEEKLY.length; w++) if (QUESTS_WEEKLY[w].id === id) return { def: QUESTS_WEEKLY[w], st: G.quests.weekly[id], kind: 'weekly' };
     for (var j = 0; j < QUESTS_MILES.length; j++) if (QUESTS_MILES[j].id === id) return { def: QUESTS_MILES[j], st: G.quests.miles[id], kind: 'miles' };
     return null;
   }
@@ -1162,12 +1184,12 @@ window.RA = window.RA || {};
     try { achvEvent(type, val); } catch (eA) {}
     if (!G || !G.quests) return;
     var q = G.quests, changed = false;
-    if (type === 'kill') { changed = bumpQuest('d_kill5', val || 1) || changed; changed = bumpQuest('d_kill10', val || 1) || changed; changed = bumpQuest('m_kill25', val || 1) || changed; }
-    else if (type === 'play') changed = bumpQuest('d_play3', val || 1) || changed;
+    if (type === 'kill') { changed = bumpQuest('d_kill5', val || 1) || changed; changed = bumpQuest('d_kill10', val || 1) || changed; changed = bumpQuest('m_kill25', val || 1) || changed; changed = bumpQuest('w_kill100', val || 1) || changed; }
+    else if (type === 'play') { changed = bumpQuest('d_play3', val || 1) || changed; changed = bumpQuest('w_play20', val || 1) || changed; }
     else if (type === 'lobby') changed = bumpQuest('d_lobby', 1, 'max') || changed;
     else if (type === 'headshot') changed = bumpQuest('d_hs3', val || 1) || changed;
     else if (type === 'backstab') changed = bumpQuest('d_backstab', 1, 'max') || changed;
-    else if (type === 'win') changed = bumpQuest('d_win', 1, 'max') || changed;
+    else if (type === 'win') { changed = bumpQuest('d_win', 1, 'max') || changed; changed = bumpQuest('w_win10', val || 1) || changed; }
     else if (type === 'pad') changed = bumpQuest('d_pad5', val || 1) || changed;
     else if (type === 'weapon' && val) {
       if (q.weapons.indexOf(val) < 0) { q.weapons.push(val); changed = true; bumpQuest('d_weap3', q.weapons.length, 'max'); }
@@ -1191,6 +1213,7 @@ window.RA = window.RA || {};
     if (!G || !G.quests) return 0;
     var n = 0;
     QUESTS_DAILY.forEach(function (d) { var st = G.quests.daily[d.id]; if (st && !st.claimed && st.p >= d.goal) n++; });
+    QUESTS_WEEKLY.forEach(function (d) { var st = G.quests.weekly[d.id]; if (st && !st.claimed && st.p >= d.goal) n++; });
     QUESTS_MILES.forEach(function (d) { var st = G.quests.miles[d.id]; if (st && !st.claimed && st.p >= d.goal) n++; });
     return n;
   };
@@ -1222,7 +1245,7 @@ window.RA = window.RA || {};
   function renderQuests() {
     if (!G || !G.quests) return;
     paintWallets();
-    var dailyEl = $('questDaily'), milesEl = $('questMiles');
+    var dailyEl = $('questDaily'), milesEl = $('questMiles'), weeklyEl = $('questWeekly');
     if (!dailyEl || !milesEl) return;
     function cardHtml(d, st) {
       var done = (st.p || 0) >= d.goal, claimed = !!st.claimed;
@@ -1244,7 +1267,15 @@ window.RA = window.RA || {};
     h = '';
     QUESTS_MILES.forEach(function (d) { h += cardHtml(d, G.quests.miles[d.id]); });
     milesEl.innerHTML = h;
+    var weeklyDone = 0;
+    if (weeklyEl) {
+      h = '';
+      QUESTS_WEEKLY.forEach(function (d) { var st = G.quests.weekly[d.id] || { p: 0, claimed: 0 }; if (st.claimed) weeklyDone++; h += cardHtml(d, st); });
+      weeklyEl.innerHTML = h;
+    }
     var dde = $('questDailyDone'); if (dde) dde.textContent = dailyDone + ' / ' + QUESTS_DAILY.length;
+    var wde = $('questWeeklyDone'); if (wde) wde.textContent = weeklyDone + ' / ' + QUESTS_WEEKLY.length;
+    var qwr = $('questWeeklyReset'); if (qwr) qwr.textContent = 'WEEKLY · ' + G.quests.week + ' · MON 00:00 RESET';
     var qrc = $('questReadyCount'); if (qrc) qrc.textContent = String(Core.questReadyCount());
     var qdr = $('questDailyReset'); if (qdr) qdr.textContent = 'DAILY · ' + G.quests.date + ' · 00:00 RESET';
     renderStreak();
@@ -4496,7 +4527,7 @@ window.RA = window.RA || {};
     $('btnSettings2').addEventListener('click', function () { RA.Sfx.play('ui'); openSettings(false); });
     var bs3 = $('btnSettings3'); if (bs3) bs3.addEventListener('click', function () { RA.Sfx.play('ui'); openSettings(false); });
     var bs4 = $('btnSettings4'); if (bs4) bs4.addEventListener('click', function () { RA.Sfx.play('ui'); openSettings(false); });
-    ['questDaily', 'questMiles'].forEach(function (id) {
+    ['questDaily', 'questWeekly', 'questMiles'].forEach(function (id) {
       var el = $(id); if (!el) return;
       el.addEventListener('click', function (e) {
         var t = e.target.closest('[data-claim]');

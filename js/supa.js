@@ -774,6 +774,80 @@ window.RA = window.RA || {};
     return '<div class="sac-kpi ' + cls + '"><span>' + label + '</span><b>' + val + '</b></div>';
   }
 
+  /* ============================================================ v18.0 — ADMIN ACTIVITY · TIER VISUALIZATION (pure CSS, no libs) */
+  var NOTICE_PRESETS = [
+    ['maint', '🛠️ 점검 안내', '🛠️ 서버 점검 안내 · 오늘 밤 23:00~24:00(한국 시간) 잠시 접속이 불안정할 수 있습니다. 양해 부탁드립니다!'],
+    ['event', '🎉 이벤트 안내', '🎉 주간 이벤트 진행 중! 이번 주 20판 플레이 · 100킬 · 10승 주간 퀘스트를 달성하고 🔑 열쇠 보상을 받아 가세요!'],
+    ['rules', '📜 규칙 안내', '📜 함께 즐기는 아레나! 욕설 · 팀킬 · 핵 사용은 즉시 차단됩니다. 매너 플레이로 모두가 즐거운 경기 만들어 주세요!']
+  ];
+  function sacActivityHtml() {
+    var pl = Supa.ui.players || [];
+    var now = Date.now(), DAY = 86400000, HOUR = 3600000;
+    var ranks = (RA.RANKS || []).slice();
+    var tierCnt = ranks.map(function () { return 0; });
+    var h24 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    var d7 = [0, 0, 0, 0, 0, 0, 0];
+    var d7new = [0, 0, 0, 0, 0, 0, 0];
+    var act = 0, online = 0;
+    for (var i = 0; i < pl.length; i++) {
+      var p = pl[i];
+      var rp = Number(p.rp) || 0, ti = 0;
+      for (var k = 0; k < ranks.length; k++) if (rp >= ranks[k].min) ti = k;
+      if (tierCnt.length) tierCnt[ti]++;
+      var tu = Date.parse(p.updated_at);
+      if (tu === tu) {
+        var dh = Math.floor((now - tu) / HOUR);
+        if (dh >= 0 && dh < 24) h24[23 - dh]++;
+        var dd = Math.floor((now - tu) / DAY);
+        if (dd >= 0 && dd < 7) d7[6 - dd]++;
+        if (now - tu < 7 * DAY) act++;
+      }
+      var tc = Date.parse(p.created_at);
+      if (tc === tc) {
+        var dn = Math.floor((now - tc) / DAY);
+        if (dn >= 0 && dn < 7) d7new[6 - dn]++;
+      }
+      if (Mod.isOnline(p.id)) online++;
+    }
+    var maxT = 1; tierCnt.forEach(function (n) { if (n > maxT) maxT = n; });
+    var dmax = 1; d7.forEach(function (n) { if (n > dmax) dmax = n; }); d7new.forEach(function (n) { if (n > dmax) dmax = n; });
+    var hmax = 1; h24.forEach(function (n) { if (n > hmax) hmax = n; });
+    var dowNames = ['일', '월', '화', '수', '목', '금', '토'];
+    var h = '<div class="adm-stats" id="admStats">';
+    h += '<div class="adm-stats-head"><b>📊 활동 · 티어 요약</b><em>' + pl.length + '명 기준 · 온라인 ' + online + ' · 7일 활동 ' + act + '명</em></div>';
+    h += '<div class="adm-charts">';
+    // tier distribution bars
+    h += '<section class="adm-chart adm-tier"><h5>🏅 티어 분포</h5><div class="adm-bars">';
+    for (var t = 0; t < ranks.length; t++) {
+      var rk = ranks[t], w = Math.round(tierCnt[t] / maxT * 100);
+      h += '<div class="adm-bar"><span class="ab-l" style="color:' + rk.color + '">' + rk.icon + ' ' + rk.name + '</span>' +
+        '<span class="ab-track"><i style="width:' + (tierCnt[t] ? Math.max(w, 9) : 0) + '%;background:' + rk.color + '"></i></span>' +
+        '<b class="ab-v">' + tierCnt[t] + '</b></div>';
+    }
+    h += '</div></section>';
+    // last 7 days activity columns (activity + new players)
+    h += '<section class="adm-chart adm-week"><h5>📅 최근 7일 활동</h5><div class="adm-cols">';
+    for (var d = 0; d < 7; d++) {
+      var dt = new Date(now - (6 - d) * DAY);
+      var hp = d7[d] ? Math.max(12, Math.round(d7[d] / dmax * 100)) : 4;
+      var np = d7new[d] ? Math.max(10, Math.round(d7new[d] / dmax * 100)) : 0;
+      h += '<div class="ac-col" title="' + (dt.getMonth() + 1) + '/' + dt.getDate() + ' ' + dowNames[dt.getDay()] + ' · 활동 ' + d7[d] + '명 · 신규 ' + d7new[d] + '명">' +
+        '<div class="ac-stack"><i class="ac-act" style="height:' + hp + '%"></i>' + (np ? '<i class="ac-new" style="height:' + np + '%"></i>' : '') + '</div>' +
+        '<span class="ac-v">' + d7[d] + '</span><em>' + dowNames[dt.getDay()] + '</em></div>';
+    }
+    h += '</div><div class="adm-legend"><span><i class="lg act"></i>활동</span><span><i class="lg new"></i>신규</span></div></section>';
+    // last 24 hours activity bars
+    h += '<section class="adm-chart adm-day"><h5>🕒 최근 24시간 활동</h5><div class="adm-hours">';
+    for (var q = 0; q < 24; q++) {
+      var hq = h24[q], hhp = hq ? Math.max(12, Math.round(hq / hmax * 100)) : 4;
+      var hd = new Date(now - (23 - q) * HOUR);
+      h += '<span class="ah-col" title="' + hd.getHours() + '시 · ' + hq + '명"><i style="height:' + hhp + '%"></i></span>';
+    }
+    h += '</div><div class="adm-axis"><span>24시간 전</span><span>지금</span></div></section>';
+    h += '</div></div>';
+    return h;
+  }
+
   function sacStatsHtml(owner, st) {
     var stt = Supa.ui.stats;
     var h = '<div class="sac-panel" data-sac-panel="stats">';
@@ -794,7 +868,14 @@ window.RA = window.RA || {};
       h += '<div class="sac-topline dim">💠 총 리바 ' + fmt(stt.total_pickles) + ' · 🔑 총 열쇠 ' + fmt(stt.total_keys) + ' · 총 승리 ' + fmt(stt.total_wins) + '</div>';
     }
 
+    h += sacActivityHtml();
+
     h += '<form class="auth-form" id="supaSetForm" autocomplete="off" novalidate style="text-align:left">';
+    h += '<div class="sac-presets"><span class="sac-plabel">⚡ 빠른 공지 프리셋</span>';
+    for (var pi = 0; pi < NOTICE_PRESETS.length; pi++) {
+      h += '<button type="button" class="sac-preset" data-preset="' + NOTICE_PRESETS[pi][0] + '">' + NOTICE_PRESETS[pi][1] + '</button>';
+    }
+    h += '</div>';
     h += '<label class="auth-field" for="supaNoticeText"><span>전체 공지 문구 <em id="supaNoticeCount">' + esc(st.notice_text.length) + ' / 160</em></span>' +
       '<textarea id="supaNoticeText" maxlength="160" rows="2" class="sac-ta">' + esc(st.notice_text) + '</textarea></label>';
     h += '<label class="sac-check" for="supaNoticeOn"><input id="supaNoticeOn" type="checkbox"' + (st.notice_enabled ? ' checked' : '') + '><span>로비 상단에 공지 배너 표시</span></label>';
@@ -837,6 +918,8 @@ window.RA = window.RA || {};
     return p2s(d.getMonth() + 1) + '-' + p2s(d.getDate()) + ' ' + p2s(d.getHours()) + ':' + p2s(d.getMinutes());
   }
   function mutedNow(p) { return !!(p && p.muted_until && Date.parse(p.muted_until) > Date.now()); }
+  /* v18.0 — a timed ban whose ban_until has already passed (still flagged is_banned → unban recommended) */
+  function banExpired(p) { return !!(p && p.is_banned && p.ban_until && Date.parse(p.ban_until) <= Date.now()); }
   function playerById(id) {
     var pl = Supa.ui.players || [];
     for (var i = 0; i < pl.length; i++) if (pl[i].id === id) return pl[i];
@@ -844,11 +927,12 @@ window.RA = window.RA || {};
   }
   function dashCounts() {
     var pl = Supa.ui.players || [];
-    var c = { all: pl.length, online: 0, banned: 0, sub: 0, muted: 0 };
+    var c = { all: pl.length, online: 0, banned: 0, sub: 0, muted: 0, expired: 0 };
     for (var i = 0; i < pl.length; i++) {
       var p = pl[i];
       if (Mod.isOnline(p.id)) c.online++;
       if (p.is_banned) c.banned++;
+      if (banExpired(p)) c.expired++;
       if (p.is_subadmin) c.sub++;
       if (mutedNow(p)) c.muted++;
     }
@@ -860,6 +944,7 @@ window.RA = window.RA || {};
     if (q) pl = pl.filter(function (p) { return String(p.nickname || '').toLowerCase().indexOf(q) >= 0 || String(p.id || '').toLowerCase().indexOf(q) >= 0; });
     if (D.filter === 'online') pl = pl.filter(function (p) { return Mod.isOnline(p.id); });
     else if (D.filter === 'banned') pl = pl.filter(function (p) { return !!p.is_banned; });
+    else if (D.filter === 'expired') pl = pl.filter(banExpired);
     else if (D.filter === 'sub') pl = pl.filter(function (p) { return !!p.is_subadmin; });
     else if (D.filter === 'muted') pl = pl.filter(mutedNow);
     var sort = D.sort || 'rp';
@@ -880,7 +965,10 @@ window.RA = window.RA || {};
   }
   function statusBadgesHtml(p) {
     var h = '';
-    if (p.is_banned) h += '<em class="sac-badge ban">🚫 ' + (p.ban_until ? '기간' : '영구') + '</em>';
+    if (p.is_banned) {
+      if (banExpired(p)) h += '<em class="sac-badge banexp">⏰ 만료됨(해제 권장)</em>';
+      else h += '<em class="sac-badge ban">🚫 ' + (p.ban_until ? '기간' : '영구') + '</em>';
+    }
     if (mutedNow(p)) h += '<em class="sac-badge mute">🔇 뮤트</em>';
     if ((p.warn_count | 0) > 0) h += '<em class="sac-badge warn">⚠️ ' + (p.warn_count | 0) + '</em>';
     return h;
@@ -890,7 +978,8 @@ window.RA = window.RA || {};
   }
   function dashRowHtml(p) {
     var on = Mod.isOnline(p.id);
-    var h = '<button type="button" class="dash-row' + (p.is_banned ? ' banned' : '') + (Supa.ui.dash.sel === p.id ? ' sel' : '') + '" data-pact="open" data-id="' + esc(p.id) + '">';
+    var expb = banExpired(p);
+    var h = '<button type="button" class="dash-row' + (p.is_banned ? ' banned' : '') + (expb ? ' expired' : '') + (Supa.ui.dash.sel === p.id ? ' sel' : '') + '" data-pact="open" data-id="' + esc(p.id) + '">';
     h += '<span class="dash-dot' + (on ? ' on' : '') + '" data-dot="' + esc(p.id) + '" title="' + (on ? '온라인' : '오프라인') + '"></span>';
     h += '<span class="dash-rank">#' + (p.rank || '-') + '</span>';
     h += '<span class="dash-rmain"><span class="dash-rtop"><b class="dash-rname">' + esc(p.nickname) + '</b>' + roleBadgeHtml(p) +
@@ -920,7 +1009,7 @@ window.RA = window.RA || {};
     h += '<div class="dash-kpis">';
     h += dashKpi('blue', '👥', '총 유저', fmt(stt.total_players != null ? stt.total_players : c.all), '최근 7일 +' + fmt(stt.new_7d || 0) + ' · 24시간 활성 ' + fmt(stt.active_24h || 0));
     h += dashKpi('green', '🟢', '현재 온라인', '<span id="dashOnlineVal">' + fmt(ol.length) + '</span>', '<span id="dashOnlineSub">로비 ' + lobbyN + ' · 대전 ' + roomN + '</span>');
-    h += dashKpi('red', '🚫', '차단 중', '<span id="dashBanVal">' + fmt(c.banned) + '</span>', '영구 ' + fmt(stt.banned_perm || 0));
+    h += dashKpi('red', '🚫', '차단 중', '<span id="dashBanVal">' + fmt(c.banned) + '</span>', '영구 ' + fmt(stt.banned_perm || 0) + ' · ⏰ 만료 ' + fmt(c.expired));
     h += dashKpi('gold', '🛡️', '부관리자', '<span id="dashSubVal">' + fmt(c.sub) + '</span>', '임명은 최고관리자만');
     h += dashKpi('mute', '🔇', '뮤트 중', '<span id="dashMuteVal">' + fmt(c.muted) + '</span>', '경고 누적 ' + fmt(stt.warned || 0) + '명');
     h += '</div>';
@@ -932,7 +1021,7 @@ window.RA = window.RA || {};
     for (var s = 0; s < sorts.length; s++) h += '<option value="' + sorts[s][0] + '"' + ((D.sort || 'rp') === sorts[s][0] ? ' selected' : '') + '>' + sorts[s][1] + '</option>';
     h += '</select></div>';
 
-    var chips = [['all', '전체', c.all], ['online', '온라인', c.online], ['banned', '차단됨', c.banned], ['sub', '부관리자', c.sub], ['muted', '뮤트됨', c.muted]];
+    var chips = [['all', '전체', c.all], ['online', '온라인', c.online], ['banned', '차단됨', c.banned], ['expired', '⏰ 만료됨', c.expired], ['sub', '부관리자', c.sub], ['muted', '뮤트됨', c.muted]];
     h += '<div class="dash-chips" role="tablist">';
     for (var k = 0; k < chips.length; k++) {
       var on = (D.filter || 'all') === chips[k][0];
@@ -963,12 +1052,16 @@ window.RA = window.RA || {};
     var isMe = p.id === Supa.playerId();
     var d = (D.draft && D.draft.id === p.id) ? D.draft : null;
     var on = Mod.isOnline(p.id);
-    var h = '<div class="dash-detail' + (p.is_banned ? ' banned' : '') + '" data-pid="' + pid + '">';
+    var expb = banExpired(p);
+    var h = '<div class="dash-detail' + (p.is_banned ? ' banned' : '') + (expb ? ' expired' : '') + '" data-pid="' + pid + '">';
     h += '<div class="dash-dh"><button type="button" class="dash-back" data-pact="back">← 목록</button>' +
       '<span class="dash-dot' + (on ? ' on' : '') + '" data-dot="' + pid + '"></span>' +
       '<b class="dash-dh-name">' + esc(p.nickname) + '</b>' + roleBadgeHtml(p) + (isMe ? '<em class="sac-badge me">나</em>' : '') + statusBadgesHtml(p) +
       '<span class="dash-dh-id">ID ' + pid + '</span></div>';
-    if (p.is_banned) h += '<div class="dash-bannote">🚫 차단됨' + (p.ban_reason ? ' · 사유: ' + esc(p.ban_reason) : '') + ' · ' + (p.ban_until ? ('해제 ' + fmtWhen(p.ban_until)) : '영구 차단') + '</div>';
+    if (p.is_banned) {
+      if (expb) h += '<div class="dash-bannote exp">⏰ 기간 차단이 ' + fmtWhen(p.ban_until) + ' 에 만료되었습니다 — 아직 차단 플래그가 남아 있으니 지금 해제를 권장합니다' + (p.ban_reason ? ' · 사유: ' + esc(p.ban_reason) : '') + '</div>';
+      else h += '<div class="dash-bannote">🚫 차단됨' + (p.ban_reason ? ' · 사유: ' + esc(p.ban_reason) : '') + ' · ' + (p.ban_until ? ('해제 ' + fmtWhen(p.ban_until)) : '영구 차단') + '</div>';
+    }
     if (p.last_warn) h += '<div class="dash-warnnote">⚠️ 마지막 경고' + (p.last_warn_at ? ' (' + fmtWhen(p.last_warn_at) + ')' : '') + ': ' + esc(p.last_warn) + '</div>';
 
     h += '<div class="dash-grid">';
@@ -1014,7 +1107,13 @@ window.RA = window.RA || {};
       '<div class="dash-inrow"><input class="dash-in" data-dfield="kickReason" maxlength="100" placeholder="킥 사유 (선택)" value="' + esc(dashInputVal(d, 'kickReason')) + '">' +
       '<button type="button" class="dash-btn danger" data-pact="kick">👢 강제 퇴장</button></div>';
     if (p.is_banned) {
-      h += '<div class="dash-sub">🚫 차단 <em>현재 차단 중</em></div><button type="button" class="dash-btn green wide" data-pact="ban" data-banned="0">✅ 차단 해제</button>';
+      if (expb) {
+        h += '<div class="dash-sub">⏰ 차단 만료됨 <em>원클릭 해제</em></div>' +
+          '<button type="button" class="dash-btn green wide dash-unbannow" data-pact="unbannow">⏰ 만료됨 → ✅ 지금 해제</button>' +
+          '<div class="dash-btnrow"><button type="button" class="dash-btn" data-pact="ban" data-banned="0">✅ 차단 해제 (확인 팝업)</button></div>';
+      } else {
+        h += '<div class="dash-sub">🚫 차단 <em>현재 차단 중</em></div><button type="button" class="dash-btn green wide" data-pact="ban" data-banned="0">✅ 차단 해제</button>';
+      }
     } else {
       h += '<div class="dash-sub">🚫 차단 <em>기간 또는 영구 · 사유 기록</em></div>' +
         '<div class="dash-inrow"><input class="dash-in" data-dfield="banReason" maxlength="160" placeholder="차단 사유 (선택)" value="' + esc(dashInputVal(d, 'banReason')) + '"></div>' +
@@ -1554,6 +1653,23 @@ window.RA = window.RA || {};
     /* ---------- 강제 킥 (최고/부관) ---------- */
     if (act === 'kick') { D.confirm = { id: id, kind: 'kick', reason: draftVal('kickReason').trim() }; sfx('ui'); Supa.rerender(); return; }
 
+    /* ---------- v18.0 차단 만료 원클릭 해제 (최고/부관) ---------- */
+    if (act === 'unbannow') {
+      if (Supa.ui.busy) return;
+      busyOn();
+      Supa.adminBan(id, false).then(function (r) {
+        busyOff();
+        if (r && r.ok) {
+          okPatch(r, { is_banned: false, ban_reason: null, ban_until: null });
+          toast('✅ 차단 해제 (만료됨) · ' + (r.nickname || ''));
+          sfx('buy'); emit({ op: 'sync', to: id });
+          if (Supa.ui.adminTab === 'audit') loadAudit();
+        } else toast((r && r.error) || '차단 해제에 실패했습니다');
+        Supa.rerender();
+      });
+      return;
+    }
+
     /* ---------- 차단 / 해제 (최고/부관) ---------- */
     if (act === 'ban') {
       var wantBan = btn.getAttribute('data-banned') !== '0';
@@ -1851,6 +1967,21 @@ window.RA = window.RA || {};
     if (np) np.addEventListener('change', function () { Supa.ui.settingsDraft = Supa.readDraft(); });
     var dc = $('supaDiscount');
     if (dc) dc.addEventListener('input', function () { Supa.ui.settingsDraft = Supa.readDraft(); });
+
+    /* v18.0 — quick notice presets (one-click fill) */
+    Array.prototype.forEach.call(document.querySelectorAll('#authCard [data-preset]'), function (b) {
+      b.addEventListener('click', function () {
+        sfx('ui');
+        var key = b.getAttribute('data-preset'), hit = null;
+        for (var i = 0; i < NOTICE_PRESETS.length; i++) if (NOTICE_PRESETS[i][0] === key) hit = NOTICE_PRESETS[i];
+        if (!hit) return;
+        var ta = $('supaNoticeText');
+        if (ta) ta.value = hit[2].slice(0, 160);
+        Supa.ui.settingsDraft = Supa.readDraft();
+        updateNoticePreview();
+        toast('📢 공지 프리셋 입력됨 · 「' + hit[1].replace(/^[^\s]+\s/, '') + '」 · 설정 저장을 누르면 반영됩니다');
+      });
+    });
 
     Array.prototype.forEach.call(document.querySelectorAll('#authCard .sac-style-btn'), function (b) {
       b.addEventListener('click', function () {

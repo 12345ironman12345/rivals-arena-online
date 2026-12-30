@@ -1,4 +1,4 @@
-/* RIVALS ARENA v17.0 — static game data: 28 battle maps (+ 훈련장) incl. 해적선 · 우주 정거장 · 캔디 월드 · 고대 신전, 57 weapons (48 + 9 OP), skins, 9 modes, 7 rank tiers, difficulties, expanded avatar cosmetics */
+/* RIVALS ARENA v18.0 — static game data: 30 battle maps (+ 훈련장) incl. 빙하 수정 동굴 · 사이버 도장, 57 weapons (48 + 9 OP), skins, 9 modes, 7 rank tiers, difficulties, expanded avatar cosmetics */
 window.RA = window.RA || {};
 (function (RA) {
   'use strict';
@@ -2358,6 +2358,166 @@ window.RA = window.RA || {};
     };
   }
 
+  /* ============================== 29. GLACIER (빙하 수정 동굴) ============================== */
+  function buildGlacier() {
+    var B = [], half = 40, H = 10;
+    var ICE = '#c4ecfb', ICE2 = '#7fd9f5', DEEP = '#1b4c74', CRY = '#5fe0ff', CRY2 = '#b7f6ff', SNOW = '#f2fbff', AUR = '#5fffc4', AUR2 = '#9d7bff';
+    shell(B, half, H, { floor: ICE, floorTile: 12, floorUv: 0.3, wall: '#1b4c74', wallTile: 12, cap: '#e8f8ff', trim: '#6fe8ff', wallUv: 0.45 });
+    // polar aurora ribbons glowing near the top of the walls
+    bx(B, 0, -half + 1.15, 58, 0.3, 0.9, AUR, 6, 7.2, 0.5, 1);
+    bx(B, 7, -half + 1.2, 42, 0.3, 0.7, AUR2, 6, 8.2, 0.5, 1);
+    bx(B, -10, half - 1.15, 46, 0.3, 0.8, AUR2, 6, 7.6, 0.5, 1);
+    bx(B, -half + 1.15, 4, 0.3, 38, 0.7, AUR, 6, 7.8, 0.5, 1);
+    bx(B, half - 1.15, -4, 0.3, 38, 0.7, AUR, 6, 7.8, 0.5, 1);
+    // central frozen lake (concentric ice sheets + glowing ring + cracks)
+    bx(B, 0, 0, 22, 22, 0.05, '#8fdcf2', 4, 0, 0.3);
+    bx(B, 0, 0, 20.4, 20.4, 0.04, '#c8f4ff', 4, 0.05, 0.34);
+    bx(B, 0, 0, 14, 14, 0.03, ICE2, 4, 0.09, 0.4);
+    bx(B, 0, 0, 0.35, 18, 0.03, SNOW, 6, 0.12, 0.5, 1);
+    bx(B, 0, 0, 18, 0.35, 0.03, SNOW, 6, 0.12, 0.5, 1);
+    ringOf(B, 0, 0, 8.4, 24, 0.42, 0.08, CRY, 6, null, 0.1);
+    // central aurora crystal spire
+    bx(B, 0, 0, 4.6, 4.6, 0.5, '#a9e8fb', 12, 0, 0.4);
+    bx(B, 0, 0, 2.8, 2.8, 2.4, CRY, 12, 0.5, 0.5);
+    bx(B, 0, 0, 1.9, 1.9, 2.4, CRY2, 12, 2.9, 0.5);
+    bx(B, 0, 0, 1.0, 1.0, 2.2, '#ffffff', 6, 5.3, 0.5, 1);
+    bx(B, 0, 0, 0.5, 0.5, 1.4, '#d9fbff', 6, 7.5, 0.5, 1);
+    // 4 giant ice arches (north · south · west · east)
+    arch(B, 0, -20, 'x', 11, 6.6, 1.3, '#8fe6fb', 12, '#eafcff');
+    arch(B, 0, 20, 'x', 11, 6.6, 1.3, '#8fe6fb', 12, '#eafcff');
+    arch(B, -20, 0, 'z', 11, 6.6, 1.3, '#8fe6fb', 12, '#eafcff');
+    arch(B, 20, 0, 'z', 11, 6.6, 1.3, '#8fe6fb', 12, '#eafcff');
+    // 8 crystal pillars (flanks + corners)
+    [[-14, -14], [14, -14], [-14, 14], [14, 14], [-31, -30], [31, -30], [-31, 30], [31, 30]].forEach(function (p) {
+      bx(B, p[0], p[1], 1.9, 1.9, 6.0, CRY, 12, 0, 0.5);
+      bx(B, p[0], p[1], 2.5, 2.5, 0.4, '#eafcff', 6, 6.0, 0.5, 1);
+    });
+    // ice crystal cover walls (snow-dusted)
+    [[-9, -9, 6.4, 1.3], [9, 9, 6.4, 1.3], [9, -9, 1.3, 6.4], [-9, 9, 1.3, 6.4],
+     [-26, 6, 1.3, 6.0], [26, -6, 1.3, 6.0], [6, 26, 6.0, 1.3], [-6, -26, 6.0, 1.3],
+     [-30, 16, 4.6, 1.3], [30, -16, 4.6, 1.3]].forEach(function (c) {
+      bx(B, c[0], c[1], c[2], c[3], 1.5, '#9fe2f7', 12, 0, 0.55);
+      bx(B, c[0], c[1], c[2] + 0.06, c[3] + 0.06, 0.2, SNOW, 11, 1.5, 0.5);
+    });
+    // frozen ponds (south-west & north-east corners) + a small ice geyser
+    bx(B, -28, -22, 10, 8, 0.12, ICE2, 4, 0, 0.4);
+    bx(B, 29, 21, 8, 7, 0.12, '#8fe6fb', 4, 0, 0.4);
+    bx(B, 29, 21, 1.2, 1.2, 0.5, '#d9fbff', 6, 0.12, 0.5, 1);
+    // snow-capped pines
+    [[-33, -7], [-35, 10], [33, 7], [35, -10], [-16, 33], [16, -33], [-8, 34], [8, -34]].forEach(function (p, i) {
+      treePine(B, p[0], p[1], 1.05 + (i % 3) * 0.12, '#2b6b5a', true);
+    });
+    // small crystal shard clusters
+    [[-20, -30], [20, 30], [-34, -14], [34, 14], [-14, 20], [14, -20]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 1.4, 1.4, 1.8 + (i % 3) * 0.5, i % 2 ? CRY : AUR2, 12, 0, 0.5);
+      bx(B, p[0], p[1], 0.7, 0.7, 1.2, '#ffffff', 6, 1.8, 0.5, 1);
+    });
+    var pads = [
+      { x: 17, z: 17, r: 1.3, power: 17.0, color: CRY }, { x: -17, z: -17, r: 1.3, power: 17.0, color: CRY },
+      { x: 17, z: -17, r: 1.3, power: 17.0, color: AUR2 }, { x: -17, z: 17, r: 1.3, power: 17.0, color: AUR2 }
+    ];
+    addPads(B, pads, '#2a5a7e');
+    return {
+      id: 'glacier', name: '빙하 수정 동굴', sub: 'GLACIER CRYSTAL CAVE', tag: '빙하 동굴 · 얼음 아치 · 오로라', biome: '빙하 동굴',
+      desc: '80m 빙하 수정 동굴. 투명한 시안빛 얼음 아치와 결정 기둥, 중앙 오로라 수정 첨탑과 얼어붙은 호수가 극광 아래 빛난다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#0a1f4d', horizon: '#3fe0c8', stars: 0.95, clouds: 0.12, sun: [0.5, 0.3], sunCol: '#c8fbff', sunPow: 1.45 },
+      fog: { color: '#123a58', density: 0.0016 }, light: [0.42, 0.9, 0.34],
+      mini: { floor: '#bfeaff', wall: '#2a6e9e', pad: '#5fe0ff', accent: '#5fffc4' }
+    };
+  }
+
+  /* ============================== 30. CYBERDOJO (사이버 도장) ============================== */
+  function buildCyberdojo() {
+    var B = [], half = 40, H = 11;
+    var DARK = '#1b1238', LACQ = '#2a1d5e', RED = '#e2263c', REDD = '#8f1a2c', CY = '#2de2ff', YEL = '#ffe066', PUR = '#a06bff', ROOF = '#2e2a66', GOLD = '#f5c542', LANTERN = '#ffd98a', INK = '#140e2c';
+    shell(B, half, H, { floor: '#241a4a', floorTile: 17, floorUv: 0.34, wall: '#160f33', wallTile: 8, cap: '#0c0820', trim: RED, wallUv: 0.45 });
+    // neon floor grid (8m) with cyan axes and violet lanes
+    for (var g = -32; g <= 32; g += 8) {
+      var gc = (g % 16 === 0) ? CY : PUR;
+      bx(B, g, 0, 0.22, 76, 0.05, gc, 6, 0.01, 0.5, 1);
+      bx(B, 0, g, 76, 0.22, 0.05, gc, 6, 0.01, 0.5, 1);
+    }
+    // vertical neon strips on the four walls
+    for (var s = -30; s <= 30; s += 10) {
+      var sc = (Math.abs(s) % 20 === 10) ? CY : RED;
+      bx(B, s, -(half - 1.0), 0.26, 0.24, 6.4, sc, 6, 1.5, 0.5, 1);
+      bx(B, s, half - 1.0, 0.26, 0.24, 6.4, sc, 6, 1.5, 0.5, 1);
+      bx(B, -(half - 1.0), s, 0.24, 0.26, 6.4, sc, 6, 1.5, 0.5, 1);
+      bx(B, half - 1.0, s, 0.24, 0.26, 6.4, sc, 6, 1.5, 0.5, 1);
+    }
+    // central cyber dohyo ring (raised training platform)
+    bx(B, 0, 0, 13, 13, 0.45, '#2c2066', 12, 0, 0.4);
+    bx(B, 0, 0, 13.3, 13.3, 0.12, CY, 6, 0.45, 0.5, 1);
+    bx(B, 0, 0, 11.0, 11.0, 0.08, '#3a2a80', 12, 0.45, 0.4);
+    ringOf(B, 0, 0, 5.0, 20, 0.45, 0.1, '#ff3b55', 6, null, 0.1);
+    // central holo training pillar
+    bx(B, 0, 0, 1.8, 1.8, 8.4, LACQ, 8, 0.53, 0.5);
+    bx(B, 0, 0, 2.2, 2.2, 0.5, CY, 6, 2.4, 0.5, 1);
+    bx(B, 0, 0, 2.2, 2.2, 0.5, RED, 6, 4.6, 0.5, 1);
+    bx(B, 0, 0, 2.2, 2.2, 0.5, CY, 6, 6.8, 0.5, 1);
+    bx(B, 0, 0, 1.4, 1.4, 1.0, '#eaf6ff', 6, 8.93, 0.5, 1);
+    // 4 giant neon torii gates (N · S · W · E)
+    function toriiGate(cx, cz, along, span, h, th) {
+      arch(B, cx, cz, along, span, h, th, RED, 0, INK);
+      if (along === 'x') {
+        bx(B, cx, cz, span + th + 1.0, th + 0.3, 0.42, REDD, 0, h + 0.85, 0.5);
+        bx(B, cx, cz, span + th + 1.3, th + 0.42, 0.2, INK, 1, h + 1.27, 0.5);
+        bx(B, cx, cz, span * 0.5, th * 0.6, 0.5, REDD, 0, h + 0.3, 0.5);
+      } else {
+        bx(B, cx, cz, th + 0.3, span + th + 1.0, 0.42, REDD, 0, h + 0.85, 0.5);
+        bx(B, cx, cz, th + 0.42, span + th + 1.3, 0.2, INK, 1, h + 1.27, 0.5);
+        bx(B, cx, cz, th * 0.6, span * 0.5, 0.5, REDD, 0, h + 0.3, 0.5);
+      }
+    }
+    toriiGate(0, -24, 'x', 9.5, 6.6, 1.0);
+    toriiGate(0, 24, 'x', 9.5, 6.6, 1.0);
+    toriiGate(-24, 0, 'z', 9.5, 6.6, 1.0);
+    toriiGate(24, 0, 'z', 9.5, 6.6, 1.0);
+    // 4 corner pavilions with tiered tiled roofs (curved in mapdeco)
+    [[-31, -31], [31, -31], [-31, 31], [31, 31]].forEach(function (p) {
+      var x = p[0], z = p[1];
+      bx(B, x, z, 8.4, 8.4, 0.35, '#3a1f4c', 12, 0, 0.4);
+      [[-2.7, -2.7], [2.7, -2.7], [-2.7, 2.7], [2.7, 2.7]].forEach(function (o) {
+        bx(B, x + o[0], z + o[1], 1.0, 1.0, 3.4, RED, 0, 0.35, 0.5);
+      });
+      bx(B, x, z, 9.8, 9.8, 0.45, ROOF, 8, 3.75, 0.45);
+      bx(B, x, z, 7.6, 7.6, 0.55, '#3a367a', 8, 4.2, 0.45);
+      bx(B, x, z, 5.0, 5.0, 0.6, ROOF, 8, 4.75, 0.45);
+      bx(B, x, z, 2.4, 2.4, 0.5, '#3a367a', 8, 5.35, 0.45);
+      bx(B, x, z, 3.0, 0.55, 0.32, GOLD, 6, 5.85, 0.5, 1);
+      bx(B, x, z, 0.55, 3.0, 0.32, GOLD, 6, 5.85, 0.5, 1);
+    });
+    // 4 neon drum pillars (round via deco)
+    [[-14, -14], [14, -14], [-14, 14], [14, 14]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 1.8, 1.8, 3.0, '#2a1d5e', 12, 0, 0.5);
+      bx(B, p[0], p[1], 2.2, 2.2, 0.36, i % 2 ? CY : RED, 6, 3.0, 0.5, 1);
+    });
+    // laser-lacquer low barriers (neon top strip)
+    [[-8, -8, 5.0, 1.3, CY], [8, 8, 5.0, 1.3, RED], [8, -8, 1.3, 5.0, RED], [-8, 8, 1.3, 5.0, CY],
+     [-27, 14, 1.3, 6.0, PUR], [27, -14, 1.3, 6.0, PUR], [14, 27, 6.0, 1.3, YEL], [-14, -27, 6.0, 1.3, YEL]].forEach(function (c) {
+      bx(B, c[0], c[1], c[2], c[3], 1.5, '#2b1b52', 12, 0, 0.55);
+      bx(B, c[0], c[1], c[2] + 0.06, c[3] + 0.06, 0.2, c[4], 6, 1.5, 0.5, 1);
+    });
+    // floating night-sky lanterns (emissive orbs via deco)
+    [[-18, -18], [18, -18], [-18, 18], [18, 18], [0, -11], [0, 11], [-11, 0], [11, 0]].forEach(function (p, i) {
+      bx(B, p[0], p[1], 1.2, 1.2, 1.4, i % 3 === 0 ? RED : LANTERN, 6, 6.4 + (i % 3) * 0.5, 0.5, 1);
+    });
+    var pads = [
+      { x: 17, z: 17, r: 1.3, power: 17.5, color: CY }, { x: -17, z: -17, r: 1.3, power: 17.5, color: CY },
+      { x: 17, z: -17, r: 1.3, power: 17.5, color: RED }, { x: -17, z: 17, r: 1.3, power: 17.5, color: RED }
+    ];
+    addPads(B, pads, '#3a2a70');
+    return {
+      id: 'cyberdojo', name: '사이버 도장', sub: 'CYBER DOJO', tag: '붉은 도리이 · 네온 격자 · 기와 지붕', biome: '사이버 도장',
+      desc: '80m 밤하늘 아래 사이버 도장. 붉은 토리이와 네온 격자 바닥, 전통 기와 곡선 지붕의 사각 누각과 등불이 빛난다.',
+      size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
+      sky: { top: '#090622', horizon: '#4a1a66', stars: 0.92, clouds: 0.15, sun: [0.5, 0.72], sunCol: '#ff9ab0', sunPow: 1.55 },
+      fog: { color: '#1a1038', density: 0.0014 }, light: [0.42, 0.88, 0.3],
+      mini: { floor: '#241a4a', wall: '#e2263c', pad: '#2de2ff', accent: '#ffe066' }
+    };
+  }
+
   RA.MAPS = {
     arena: buildArena(),
     starship: buildStarship(),
@@ -2387,9 +2547,11 @@ window.RA = window.RA || {};
     space: buildSpace(),
     candy: buildCandy(),
     ancient: buildAncient(),
+    glacier: buildGlacier(),
+    cyberdojo: buildCyberdojo(),
     training: buildTraining()
   };
-  RA.MAP_ORDER = ['arena', 'crossroads', 'starship', 'warehouse', 'rooftop', 'desert', 'snow', 'lava', 'playground', 'castle', 'station', 'dock', 'stadium', 'library', 'factory', 'temple', 'arcade', 'canyon', 'mall', 'dojo', 'orbital', 'skycastle', 'sakura', 'neoncity', 'pirateship', 'space', 'candy', 'ancient'];
+  RA.MAP_ORDER = ['arena', 'crossroads', 'starship', 'warehouse', 'rooftop', 'desert', 'snow', 'lava', 'playground', 'castle', 'station', 'dock', 'stadium', 'library', 'factory', 'temple', 'arcade', 'canyon', 'mall', 'dojo', 'orbital', 'skycastle', 'sakura', 'neoncity', 'pirateship', 'space', 'candy', 'ancient', 'glacier', 'cyberdojo'];
 
   /* v13.0 — atmosphere & palette pass applied once to every battle map (data-level, no gameplay change):
      · aerial haze 0.62× lighter (gl.js fog cap also 0.30) so landmarks read clearly in 1st person instead of milk
@@ -2421,7 +2583,8 @@ window.RA = window.RA || {};
     station: [1, 2], dock: [2, 3], stadium: [2, 3], library: [1, 2], factory: [2, 3],
     temple: [1, 2, 3], arcade: [1, 2], canyon: [2, 3], mall: [2, 3], dojo: [1, 2], orbital: [2, 3],
     skycastle: [1, 2, 3], sakura: [1, 2, 3], neoncity: [1, 2, 3],
-    pirateship: [1, 2, 3], space: [1, 2, 3], candy: [1, 2, 3], ancient: [1, 2, 3]
+    pirateship: [1, 2, 3], space: [1, 2, 3], candy: [1, 2, 3], ancient: [1, 2, 3],
+    glacier: [1, 2, 3], cyberdojo: [1, 2, 3]
   };
   RA.mapSizes = function (id) { return (RA.MAP_SIZES && RA.MAP_SIZES[id]) ? RA.MAP_SIZES[id] : [1, 2, 3]; };
   RA.mapSizeLabel = function (id) {
@@ -2436,7 +2599,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '17.0';
+  RA.VERSION = '18.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2622,7 +2785,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '17.0';
+  RA.VERSION = '18.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {

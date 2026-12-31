@@ -186,6 +186,45 @@ window.RA = window.RA || {};
     };
     for (var lg in V230) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V230[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V230[lg][k]; } }
   })();
+  /* v24.0 — preset names (P1~P5) · pattern crate draw show · visitor device/lang + weekly/monthly trends (4-language keys) */
+  (function () {
+    var V240 = {
+      en: {
+        "프리셋 이름 (최대 12자)": "Preset name (max 12 chars)", "✎ 이름 저장": "✎ Save Name", "프리셋 이름 저장": "Save preset name",
+        "이름": "Name", "중복 환급": "Duplicate Refund",
+        "📱 기기 · 🌐 언어 분포": "📱 Device · 🌐 Language Split", "📱 기기": "📱 Device", "🌐 언어": "🌐 Language",
+        "모바일": "Mobile", "한국어": "Korean", "언어 분포": "Language split",
+        "아직 기기 기록이 없습니다 · v24.0 이후 방문부터 자동 집계": "No device data yet · tracked from visits after v24.0",
+        "기기·언어 분포 불러오는 중...": "Loading device & language stats...",
+        "기기·언어 통계를 불러오지 못했어요": "Could not load device & language stats",
+        "🗓️ 주간 추이 (4주)": "🗓️ Weekly Trend (4 weeks)", "📅 월간 추이 (6개월)": "📅 Monthly Trend (6 months)",
+        "주별 방문자": "visitors per week", "월별 방문자": "visitors per month"
+      },
+      ja: {
+        "프리셋 이름 (최대 12자)": "プリセット名（最大12文字）", "✎ 이름 저장": "✎ 名前を保存", "프리셋 이름 저장": "プリセット名を保存",
+        "이름": "名前", "중복 환급": "重複還元",
+        "📱 기기 · 🌐 언어 분포": "📱 端末 · 🌐 言語分布", "📱 기기": "📱 端末", "🌐 언어": "🌐 言語",
+        "모바일": "モバイル", "한국어": "韓国語", "언어 분포": "言語分布",
+        "아직 기기 기록이 없습니다 · v24.0 이후 방문부터 자동 집계": "端末記録はまだありません · v24.0 以降の訪問から自動集計",
+        "기기·언어 분포 불러오는 중...": "端末・言語統計を読み込み中...",
+        "기기·언어 통계를 불러오지 못했어요": "端末・言語統計を読み込めませんでした",
+        "🗓️ 주간 추이 (4주)": "🗓️ 週間推移（4週）", "📅 월간 추이 (6개월)": "📅 月間推移（6か月）",
+        "주별 방문자": "週別訪問者", "월별 방문자": "月別訪問者"
+      },
+      zh: {
+        "프리셋 이름 (최대 12자)": "预设名称（最多12字）", "✎ 이름 저장": "✎ 保存名称", "프리셋 이름 저장": "保存预设名称",
+        "이름": "名称", "중복 환급": "重复返还",
+        "📱 기기 · 🌐 언어 분포": "📱 设备 · 🌐 语言分布", "📱 기기": "📱 设备", "🌐 언어": "🌐 语言",
+        "모바일": "手机", "한국어": "韩语", "언어 분포": "语言分布",
+        "아직 기기 기록이 없습니다 · v24.0 이후 방문부터 자동 집계": "暂无设备记录 · v24.0 之后的访问开始自动统计",
+        "기기·언어 분포 불러오는 중...": "正在加载设备与语言统计...",
+        "기기·언어 통계를 불러오지 못했어요": "无法加载设备与语言统计",
+        "🗓️ 주간 추이 (4주)": "🗓️ 周趋势（4周）", "📅 월간 추이 (6개월)": "📅 月趋势（6个月）",
+        "주별 방문자": "每周访客", "월별 방문자": "每月访客"
+      }
+    };
+    for (var lg in V240) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V240[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V240[lg][k]; } }
+  })();
   ['en', 'ja', 'zh'].forEach(function (lg) { var ex = DICT_EXTRA[lg] || {}, d = DICT[lg]; for (var kk in ex) { if (ex.hasOwnProperty(kk) && !d[kk]) d[kk] = ex[kk]; } });
   var PATTERNS = [
     { re: /^프리셋 (\d+) 적용 · (\d+)개 무기 스킨 변경$/, tr: [], out: {"en": "Preset $1 applied · $2 weapon skins changed", "ja": "プリセット$1適用 · $2武器スキン変更", "zh": "已应用预设$1 · $2件武器皮肤已更改"} },
@@ -235,7 +274,14 @@ window.RA = window.RA || {};
     { re: new RegExp("^⏰ 기간 차단이 (.+) 에 만료되었습니다 — 아직 차단 플래그가 남아 있으니 지금 해제를 권장합니다 · 사유: (.+)$"), tr: [], out: {"en": "⏰ Timed ban expired at $1 — the ban flag is still set; unban recommended · Reason: $2", "ja": "⏰ 期限付き禁止が $1 に期限切れ — 禁止フラグが残っています。解除を推奨 · 理由: $2", "zh": "⏰ 限时封禁已于 $1 到期 · 封禁标记仍存在，建议解封 · 原因: $2"} },
     { re: /^누적 방문 ([\d,]+)회$/, tr: [], out: {"en": "Total visits $1", "ja": "累計訪問 $1回", "zh": "累计访问 $1次"} },
     { re: /^오늘 ([\d,]+)회$/, tr: [], out: {"en": "$1 today", "ja": "今日 $1回", "zh": "今天 $1次"} },
-    { re: /^오늘 (\d{4}-\d{2}-\d{2})$/, tr: [], out: {"en": "Today $1", "ja": "今日 $1", "zh": "今天 $1"} }
+    { re: /^오늘 (\d{4}-\d{2}-\d{2})$/, tr: [], out: {"en": "Today $1", "ja": "今日 $1", "zh": "今天 $1"} },
+    /* v24.0 — preset names · pattern crate duplicate · visitor meta */
+    { re: /^P(\d+) 이름 \(최대 12자\)$/, tr: [], out: {"en": "P$1 name (max 12 chars)", "ja": "P$1 名前（最大12文字）", "zh": "P$1 名称（最多12字）"} },
+    { re: /^프리셋 (\d+) 이름 저장 · (.+)$/, tr: [2], out: {"en": "Preset $1 name saved · $2", "ja": "プリセット$1名保存 · $2", "zh": "已保存预设$1名称 · $2"} },
+    { re: /^프리셋 (\d+) 이름 지움$/, tr: [], out: {"en": "Preset $1 name cleared", "ja": "プリセット$1名を消去", "zh": "已清除预设$1名称"} },
+    { re: /^(\d+)명 집계$/, tr: [], out: {"en": "$1 tracked", "ja": "$1人集計", "zh": "$1人统计"} },
+    { re: /^모바일 (\d+)% · PC (\d+)%$/, tr: [], out: {"en": "Mobile $1% · PC $2%", "ja": "モバイル $1% · PC $2%", "zh": "手机 $1% · PC $2%"} },
+    { re: /^(\d+)월$/, tr: [], out: {"en": "$1", "ja": "$1月", "zh": "$1月"} }
 
   ];
 

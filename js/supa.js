@@ -34,7 +34,7 @@ window.RA = window.RA || {};
     players: null, stats: null, settingsDraft: null,
     playerQuery: '', editId: null, confirm: null, searchTimer: 0,
     audit: null, auditFilter: 'all', auditQuery: '', auditErr: false,
-    visits: null, visitDays: 7, visitsCache: {},
+    visits: null, visitDays: 7, visitsCache: {}, visitMeta: null,
     dash: { q: '', filter: 'all', sort: 'rp', sel: null, draft: null, confirm: null }
   };
 
@@ -387,18 +387,51 @@ window.RA = window.RA || {};
      the game always boots offline. The admin dashboard reads totals + a 7-day series from
      admin_visit_stats(auth) and live concurrent players from the Realtime presence bus (Mod.online). */
   Supa.visits = null;
+  /* v24.0 — optional lightweight visitor metadata: device (mobile|desktop) · lang (ko|en|ja|zh).
+     Only these two categorical values are stored; nothing identifying. */
+  Supa.visitDevice = function () {
+    try {
+      var ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+      if (/Mobi|Android|iPhone|iPad|iPod/i.test(ua)) return 'mobile';
+      if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer:coarse)').matches && Math.min(screen.width || 9999, screen.height || 9999) < 900) return 'mobile';
+    } catch (e0) {}
+    return 'desktop';
+  };
+  Supa.visitLang = function () {
+    try {
+      var l = (RA.I18n && RA.I18n.getLang) ? RA.I18n.getLang() : null;
+      if (!l) { try { l = window.localStorage.getItem('ra_lang_v1'); } catch (e1) {} }
+      l = String(l || 'ko').toLowerCase();
+      return (l === 'en' || l === 'ja' || l === 'zh' || l === 'ko') ? l : 'ko';
+    } catch (e2) { return 'ko'; }
+  };
   Supa.recordVisit = function (force) {
     try {
       var kst = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
       var sent = null; try { sent = sessionStorage.getItem('ra_visit_sent_v1'); } catch (e0) {}
       if (!force && sent === kst) return Promise.resolve(Supa.visits || { ok: true, skipped: true });
-      return rpc('record_visit', { p_anon_id: IDN.id }).then(function (r) {
-        if (r && r.ok) { Supa.visits = r; try { sessionStorage.setItem('ra_visit_sent_v1', kst); } catch (e1) {} }
-        return r;
-      });
+      var dev = Supa.visitDevice(), lng = Supa.visitLang();
+      return rpc('record_visit_meta', { p_anon_id: IDN.id, p_device: dev, p_lang: lng }).then(function (r) {
+        if (r && r.ok) { Supa.visits = r; try { sessionStorage.setItem('ra_visit_sent_v1', kst); } catch (e1) {} return r; }
+        /* v24.0 RPC not deployed yet (or rejected) → quietly fall back to the v22.2 record_visit(p_anon_id) */
+        return rpc('record_visit', { p_anon_id: IDN.id }).then(function (r2) {
+          if (r2 && r2.ok) { Supa.visits = r2; try { sessionStorage.setItem('ra_visit_sent_v1', kst); } catch (e2) {} }
+          return r2;
+        }).catch(function () { return r; });
+      }).catch(function () { return null; });
     } catch (e) { return Promise.resolve(null); }
   };
   Supa.adminVisitStats = function () { return rpc('admin_visit_stats', { p_auth: authArg() }); };
+  /* v24.0 — device/lang distribution + 4-week + 6-month visitor trends (SQL: work/supabase_rivals_v24_visits_meta.sql) */
+  Supa.adminVisitMeta = function () { return rpc('admin_visit_meta', { p_auth: authArg() }); };
+  Supa.loadVisitMeta = function (force) {
+    if (!Supa.isOwner()) return Promise.resolve(null);
+    if (Supa.ui.visitMeta && !force) return Promise.resolve(Supa.ui.visitMeta);
+    return Supa.adminVisitMeta().then(function (m) {
+      Supa.ui.visitMeta = (m && typeof m === 'object') ? m : { ok: false };
+      return Supa.ui.visitMeta;
+    }).catch(function () { Supa.ui.visitMeta = { ok: false }; return Supa.ui.visitMeta; });
+  };
   /* v23.0 — range stats: p_days 7 / 30 (SQL: work/supabase_rivals_v23_visits30.sql). Falls back to the
      v22.2 7-day RPC when the new function has not been deployed yet. */
   Supa.adminVisitStatsDays = function (days) { return rpc('admin_visit_stats_days', { p_auth: authArg(), p_days: days || 7 }); };
@@ -407,24 +440,25 @@ window.RA = window.RA || {};
     var d = (Number(days) === 30) ? 30 : 7;
     Supa.ui.visitDays = d;
     var cache = Supa.ui.visitsCache || (Supa.ui.visitsCache = {});
-    if (cache[d]) { Supa.ui.visits = cache[d]; return Promise.resolve(cache[d]); }
+    function withMeta(res) { return Supa.loadVisitMeta().then(function () { return res; }); }
+    if (cache[d]) { Supa.ui.visits = cache[d]; return withMeta(cache[d]); }
     return Supa.adminVisitStatsDays(d).then(function (r) {
       if (r && r.ok) {
         r.range = d;
         r.period = r.period || visitPeriod(r);
         cache[d] = r;
         if (Supa.ui.visitDays === d) Supa.ui.visits = r;
-        return r;
+        return withMeta(r);
       }
       if (d === 7 && r && !r.offline) {
         return Supa.adminVisitStats().then(function (r2) {
-          if (r2 && r2.ok) { r2.range = 7; r2.period = visitPeriod(r2); cache[7] = r2; if (Supa.ui.visitDays === 7) Supa.ui.visits = r2; return r2; }
+          if (r2 && r2.ok) { r2.range = 7; r2.period = visitPeriod(r2); cache[7] = r2; if (Supa.ui.visitDays === 7) Supa.ui.visits = r2; return withMeta(r2); }
           if (Supa.ui.visitDays === 7) Supa.ui.visits = (r2 && typeof r2 === 'object') ? r2 : { ok: false };
-          return Supa.ui.visits;
+          return withMeta(Supa.ui.visits);
         });
       }
       if (Supa.ui.visitDays === d) Supa.ui.visits = (r && typeof r === 'object') ? r : { ok: false };
-      return Supa.ui.visits;
+      return withMeta(Supa.ui.visits);
     });
   };
   Supa.adminListPlayers = function (search) {
@@ -940,6 +974,63 @@ window.RA = window.RA || {};
     for (var i = 0; i < ol.length; i++) { if (ol[i].where === 'lobby') lobbyN++; else if (ol[i].where === 'room' || ol[i].where === 'match') roomN++; }
     return { n: ol.length, sub: '로비 ' + lobbyN + ' · 대전 ' + roomN };
   }
+  /* ============================================================ v24.0 — VISITOR META PANEL
+     device split bar (mobile vs PC) · language split bar (ko/en/ja/zh) · 4-week trend · 6-month trend */
+  function visitMetaHtml() {
+    var mt = Supa.ui.visitMeta;
+    if (!mt) return '<div class="auth-note">기기·언어 분포 불러오는 중...</div>';
+    if (!mt.ok) return '<div class="auth-note">기기·언어 통계를 불러오지 못했어요</div>';
+    var dev = mt.device || {};
+    var mob = dev.mobile | 0, dsk = dev.desktop | 0, dtot = mob + dsk;
+    var mp = dtot ? Math.round(mob / dtot * 100) : 0, dp = dtot ? 100 - mp : 0;
+    var lg = mt.lang || {};
+    var langs = [['ko', '한국어', '#3fe3ff'], ['en', 'English', '#5c9dff'], ['ja', '日本語', '#ff8ad0'], ['zh', '中文', '#ffc93c']];
+    var ltot = 0; for (var li = 0; li < langs.length; li++) ltot += (lg[langs[li][0]] | 0);
+    var h = '<section class="adm-chart adm-vmeta" id="admVisitMeta">';
+    h += '<h5>📱 기기 · 🌐 언어 분포</h5>';
+    h += '<div class="vm-block"><div class="vm-head"><span>📱 기기</span><em>' + fmt(dtot) + '명 집계</em></div>';
+    h += '<div class="vm-bar vm-dev" role="img" aria-label="모바일 ' + mp + '% · PC ' + dp + '%">' +
+      '<i class="vm-seg mobile" style="width:' + (dtot ? mp : 50) + '%"></i><i class="vm-seg desktop" style="width:' + (dtot ? dp : 50) + '%"></i></div>';
+    h += '<div class="vm-legend">' +
+      '<span class="vm-lg"><i class="vm-dot mobile"></i>모바일 <b>' + fmt(mob) + '</b><em>' + mp + '%</em></span>' +
+      '<span class="vm-lg"><i class="vm-dot desktop"></i>PC <b>' + fmt(dsk) + '</b><em>' + dp + '%</em></span></div>';
+    if (!dtot) h += '<div class="vm-empty">아직 기기 기록이 없습니다 · v24.0 이후 방문부터 자동 집계</div>';
+    h += '</div>';
+    h += '<div class="vm-block"><div class="vm-head"><span>🌐 언어</span><em>' + fmt(ltot) + '명 집계</em></div>';
+    h += '<div class="vm-bar vm-lang" role="img" aria-label="언어 분포">';
+    for (var lj = 0; lj < langs.length; lj++) {
+      var lc = lg[langs[lj][0]] | 0, lp = ltot ? Math.round(lc / ltot * 100) : 0;
+      h += '<i class="vm-seg" data-lang="' + langs[lj][0] + '" style="width:' + (ltot ? Math.max(lc ? 2 : 0, lp) : 25) + '%;background:' + langs[lj][2] + '" title="' + langs[lj][1] + ' ' + lc + '명 ' + lp + '%"></i>';
+    }
+    h += '</div><div class="vm-legend vm-langs">';
+    for (var lk = 0; lk < langs.length; lk++) {
+      var lc2 = lg[langs[lk][0]] | 0, lp2 = ltot ? Math.round(lc2 / ltot * 100) : 0;
+      h += '<span class="vm-lg"><i class="vm-dot" style="background:' + langs[lk][2] + '"></i>' + langs[lk][1] + ' <b>' + fmt(lc2) + '</b><em>' + lp2 + '%</em></span>';
+    }
+    h += '</div></div>';
+    /* weekly trend — last 4 weeks (7-day buckets, newest last) */
+    var wks = mt.weeks || [];
+    var wmax = 1; for (var wi = 0; wi < wks.length; wi++) if ((wks[wi].n | 0) > wmax) wmax = wks[wi].n | 0;
+    h += '<div class="vm-block"><div class="vm-head"><span>🗓️ 주간 추이 (4주)</span><em>주별 방문자</em></div><div class="vm-trend vm-weeks">';
+    for (var wj = 0; wj < wks.length; wj++) {
+      var wk = wks[wj] || {}; var wn = wk.n | 0; var whp = wn ? Math.max(12, Math.round(wn / wmax * 100)) : 3;
+      h += '<div class="vm-col' + (wj === wks.length - 1 ? ' now' : '') + '" title="' + esc(wk.from || '') + ' ~ ' + esc(wk.to || '') + ' · 👥 ' + wn + ' · 👣 ' + (wk.h | 0) + '">' +
+        '<div class="vm-stack"><i style="height:' + whp + '%"></i></div><b>' + wn + '</b><span>' + esc(wk.label || '') + '</span></div>';
+    }
+    h += '</div></div>';
+    /* monthly trend — last 6 months */
+    var mons = mt.months || [];
+    var mmax = 1; for (var mi = 0; mi < mons.length; mi++) if ((mons[mi].n | 0) > mmax) mmax = mons[mi].n | 0;
+    h += '<div class="vm-block"><div class="vm-head"><span>📅 월간 추이 (6개월)</span><em>월별 방문자</em></div><div class="vm-trend vm-months">';
+    for (var mj = 0; mj < mons.length; mj++) {
+      var mo = mons[mj] || {}; var mn = mo.n | 0; var mhp = mn ? Math.max(12, Math.round(mn / mmax * 100)) : 3;
+      var mlb = String(mo.ym || '').replace(/^\d{4}-/, '').replace(/^0/, '') + '월';
+      h += '<div class="vm-col' + (mj === mons.length - 1 ? ' now' : '') + '" title="' + esc(mo.ym || '') + ' · 👥 ' + mn + ' · 👣 ' + (mo.h | 0) + '">' +
+        '<div class="vm-stack"><i style="height:' + mhp + '%"></i></div><b>' + mn + '</b><span>' + esc(mlb) + '</span></div>';
+    }
+    h += '</div></div></section>';
+    return h;
+  }
   function sacVisitHtml() {
     var v = Supa.ui.visits, on = visitOnlineTxt();
     var dN = (Supa.ui.visitDays === 30) ? 30 : 7;
@@ -964,6 +1055,7 @@ window.RA = window.RA || {};
     } else {
       h += '<div class="auth-note">방문 통계 불러오는 중...</div>';
     }
+    h += visitMetaHtml();
     h += '</div>';
     return h;
   }
@@ -1558,7 +1650,7 @@ window.RA = window.RA || {};
       Supa.ui.busy = false;
       if (r && r.ok && r.token) {
         setAdminSession({ token: r.token, role: r.role || 'owner', label: r.label || '최고관리자' });
-        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null; Supa.ui.visitDays = 7; Supa.ui.visitsCache = {};
+        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null; Supa.ui.visitDays = 7; Supa.ui.visitsCache = {}; Supa.ui.visitMeta = null;
         Supa.ui.settingsDraft = null; Supa.ui.msg = ''; Supa.ui.msgCls = '';
         Supa.ui.view = 'admin';
         Supa.rerender();
@@ -1578,7 +1670,7 @@ window.RA = window.RA || {};
       Supa.ui.busy = false;
       if (r && r.ok && r.token) {
         setAdminSession({ token: r.token, role: 'sub', label: r.label || IDN.nickname });
-        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null; Supa.ui.visitDays = 7; Supa.ui.visitsCache = {};
+        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null; Supa.ui.visitDays = 7; Supa.ui.visitsCache = {}; Supa.ui.visitMeta = null;
         Supa.ui.settingsDraft = null; Supa.ui.msg = ''; Supa.ui.msgCls = '';
         Supa.ui.view = 'admin';
         Supa.rerender();
@@ -1601,6 +1693,7 @@ window.RA = window.RA || {};
       Supa.ui.view = 'player'; Supa.ui.adminTab = 'stats';
       Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.editId = null; Supa.ui.confirm = null;
       Supa.ui.audit = null; Supa.ui.auditFilter = 'all'; Supa.ui.auditQuery = '';
+      Supa.ui.visits = null; Supa.ui.visitsCache = {}; Supa.ui.visitMeta = null; Supa.ui.visitDays = 7;
       Supa.ui.dash.sel = null; Supa.ui.dash.confirm = null; Supa.ui.dash.draft = null; Supa.ui.dash.q = ''; Supa.ui.dash.filter = 'all';
       Supa.ui.msg = ''; Supa.ui.msgCls = '';
       Supa.rerender();
@@ -2205,8 +2298,7 @@ window.RA = window.RA || {};
         Supa.rerender();
         Supa.loadVisitStats(d).then(function () {
           if (Supa.ui.view === 'admin' && Supa.ui.adminTab === 'stats') Supa.rerender();
-        });
-      });
+        });      });
     });
 
     bindPacts(document);

@@ -2600,7 +2600,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '23.0';
+  RA.VERSION = '24.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2786,7 +2786,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '23.0';
+  RA.VERSION = '24.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {
@@ -2958,6 +2958,15 @@ window.RA = window.RA || {};
      impact spark and killfeed accent. Prism cycles the hue over time (rainbow: true). */
   RA.SKINS.forEach(function (s) {
     if (!s.fx) s.fx = { tr: s.proj || '#ffffff', tr2: '#ffffff', muzzle: s.glow || '#ffffff', spark: s.proj || '#ffffff', feed: s.accent || '#ffffff' };
+  });
+  /* v24.0 — extend every skin palette with hitmarker tint (hm) · impact ring (ring) · bullet decal (decal).
+     hm/ring use the skin's bright spark colour so the X and the expanding ring read instantly on impact;
+     decal uses the tracer core (tr2) for an energy scorch that lingers on the surface. Prism cycles at runtime. */
+  RA.SKINS.forEach(function (s) {
+    var f = s.fx;
+    if (!f.hm) f.hm = f.spark || f.tr || '#ffffff';
+    if (!f.ring) f.ring = f.spark || f.tr || '#ffffff';
+    if (!f.decal) f.decal = f.tr2 || f.spark || f.tr || '#ffffff';
   });
   RA.SKIN_BY_ID = {};
   RA.SKINS.forEach(function (s) { RA.SKIN_BY_ID[s.id] = s; });

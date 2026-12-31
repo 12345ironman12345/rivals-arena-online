@@ -513,6 +513,40 @@ window.RA = window.RA || {};
           tone({ freq: 2093, dur: 0.9, type: 'sine', gain: 0.16 * v, delay: 0.45 });
           noise({ dur: 0.8, gain: 0.12 * v, freq: 6000, to: 1800, q: 1.2, type: 'bandpass', delay: 0.1 });
           break;
+        /* ---- v24.0 — PATTERN CRATE dedicated draw sounds: latch+riser · rarity stingers · legendary fanfare · duplicate refund ---- */
+        case 'patternOpen':
+          noise({ dur: 0.05, gain: 0.18 * v, freq: 2600, to: 900, q: 1.6, type: 'bandpass' });
+          tone({ freq: 420, to: 180, dur: 0.07, type: 'square', gain: 0.12 * v });
+          tone({ freq: 220, to: 880, dur: 0.85, type: 'triangle', gain: 0.10 * v, delay: 0.06 });
+          noise({ dur: 0.9, gain: 0.09 * v, freq: 700, to: 5200, q: 1.3, type: 'bandpass', delay: 0.06 });
+          tone({ freq: 1760, dur: 0.18, type: 'sine', gain: 0.06 * v, delay: 0.82 });
+          break;
+        case 'patternRare':
+          [784, 1047, 1319, 1568].forEach(function (f, i) { tone({ freq: f, dur: 0.16, type: 'triangle', gain: 0.12 * v, delay: i * 0.055 }); });
+          tone({ freq: 2637, dur: 0.4, type: 'sine', gain: 0.09 * v, delay: 0.24 });
+          noise({ dur: 0.45, gain: 0.09 * v, freq: 6400, to: 2200, q: 1.2, type: 'bandpass', delay: 0.02 });
+          break;
+        case 'patternEpic':
+          [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone({ freq: f, dur: 0.22, type: 'triangle', gain: 0.13 * v, delay: i * 0.06 }); });
+          tone({ freq: 392, dur: 0.5, type: 'sine', gain: 0.12 * v });
+          tone({ freq: 2093, dur: 0.55, type: 'sine', gain: 0.11 * v, delay: 0.34 });
+          noise({ dur: 0.7, gain: 0.1 * v, freq: 5200, to: 1600, q: 1.2, type: 'bandpass', delay: 0.04 });
+          break;
+        case 'patternLegend':
+          tone({ freq: 160, to: 50, dur: 0.28, type: 'sine', gain: 0.28 * v });
+          noise({ dur: 0.22, gain: 0.16 * v, freq: 2600, to: 600, q: 0.8 });
+          [523, 659, 784].forEach(function (f) { tone({ freq: f, dur: 0.5, type: 'square', gain: 0.05 * v, delay: 0.05 }); tone({ freq: f, dur: 0.55, type: 'triangle', gain: 0.14 * v, delay: 0.05 }); });
+          [1047, 1319, 1568, 2093, 2637].forEach(function (f, i) { tone({ freq: f, dur: 0.26, type: 'triangle', gain: 0.15 * v, delay: 0.24 + i * 0.085 }); });
+          tone({ freq: 2093, dur: 1.0, type: 'sine', gain: 0.17 * v, delay: 0.68 });
+          tone({ freq: 3136, dur: 0.9, type: 'sine', gain: 0.10 * v, delay: 0.76 });
+          noise({ dur: 1.1, gain: 0.13 * v, freq: 6800, to: 1800, q: 1.2, type: 'bandpass', delay: 0.1 });
+          break;
+        case 'dupRefund':
+          tone({ freq: 1320, to: 1760, dur: 0.07, type: 'triangle', gain: 0.16 * v });
+          tone({ freq: 1760, dur: 0.16, type: 'sine', gain: 0.14 * v, delay: 0.05 });
+          tone({ freq: 2637, dur: 0.2, type: 'sine', gain: 0.10 * v, delay: 0.09 });
+          noise({ dur: 0.05, gain: 0.12 * v, freq: 5200, to: 2400, q: 2.0, type: 'bandpass' });
+          break;
         /* ---- v8.0 combat juice & audio polish ---- */
         case 'hitTick':
           // v22.0 — meaty hitmarker tick: sharp transient + short tonal snap + tiny body knock (pitch jitter ±6%)

@@ -1127,7 +1127,7 @@ window.RA = window.RA || {};
     if (dmg <= 0) return true;
     if (attacker && attacker.isPlayer) {
       try {
-        if (RA.Core && RA.Core.showHitmarker) RA.Core.showHitmarker(!!isHead, false, false);
+        if (RA.Core && RA.Core.showHitmarker) RA.Core.showHitmarker(!!isHead, false, false, weaponId);
         if (RA.Sfx && RA.Sfx.play) RA.Sfx.play(isHead ? 'hsDing' : 'hitTick', 0.85);
         if (RA.FPS && RA.FPS.addNumber) RA.FPS.addNumber(hx, (Number(hy) || 0) + 0.25, hz, '-' + dmg, isHead ? '#FFD34D' : '#ffffff', isHead);
         if (G.pstats) G.pstats.damage = (G.pstats.damage || 0) + dmg;

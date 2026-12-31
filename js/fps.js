@@ -18,7 +18,14 @@ window.RA = window.RA || {};
     if (b) b.classList.toggle('on', !!(IN.adsHeld || IN.adsLatched));
   }
   var mousePX = null, mousePY = null; // last non-locked mouse position (PC camera always follows the mouse)
-  var FX = { tracers: [], parts: [], nums: [], rings: [], flashes: [], arcs: [], shells: [] };
+  var FX = { tracers: [], parts: [], nums: [], rings: [], flashes: [], arcs: [], shells: [], decals: [] };
+  /* v24.0 — bullet decal pool: a fixed 48-slot ring buffer (pre-allocated objects, zero GC per shot).
+     Each slot holds one surface mark: position · surface normal · skin colours · age/life. */
+  var DECAL_MAX = 48, DECAL_POOL = [], decalCursor = 0;
+  for (var decalInit = 0; decalInit < DECAL_MAX; decalInit++) {
+    DECAL_POOL.push({ active: false, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, t: 0, life: 0, r: 0.1, color: '#ffffff', core: '#ffffff' });
+  }
+  FX.decals = DECAL_POOL; FX.decalMax = DECAL_MAX;
   var vmMuzzle = [0, 0, -1];
   var tmpP = { x: 0, y: 0, w: 0 };
   var tmpP2 = { x: 0, y: 0, w: 0 };
@@ -104,11 +111,15 @@ window.RA = window.RA || {};
   }
   function skinFx(skin) {
     var fx = skin && skin.fx;
-    if (!fx) return { tr: (skin && skin.proj) || '#ffffff', tr2: '#ffffff', muzzle: (skin && skin.glow) || '#ffffff', spark: (skin && skin.proj) || '#ffffff', feed: (skin && skin.accent) || '#ffffff' };
+    if (!fx) {
+      var pcol = (skin && skin.proj) || '#ffffff', gcol = (skin && skin.glow) || '#ffffff';
+      return { tr: pcol, tr2: '#ffffff', muzzle: gcol, spark: pcol, feed: (skin && skin.accent) || '#ffffff', hm: pcol, ring: pcol, decal: pcol };
+    }
     if (fx.rainbow) {
       var t = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) / 1000;
       var h1 = (t * 0.85) % 1;
-      return { tr: hslHex(h1, 1, 0.62), tr2: hslHex(h1 + 0.33, 1, 0.74), muzzle: hslHex(h1 + 0.66, 1, 0.70), spark: hslHex(h1 + 0.45, 1, 0.70), feed: hslHex(h1, 1, 0.62), rainbow: true };
+      var hmc = hslHex(h1 + 0.45, 1, 0.70);
+      return { tr: hslHex(h1, 1, 0.62), tr2: hslHex(h1 + 0.33, 1, 0.74), muzzle: hslHex(h1 + 0.66, 1, 0.70), spark: hmc, feed: hslHex(h1, 1, 0.62), hm: hmc, ring: hslHex(h1 + 0.55, 1, 0.72), decal: hslHex(h1 + 0.33, 1, 0.74), rainbow: true };
     }
     return fx;
   }
@@ -707,6 +718,8 @@ window.RA = window.RA || {};
 
   FPS.resetFX = function () {
     FX.tracers.length = 0; FX.parts.length = 0; FX.nums.length = 0; FX.rings.length = 0; FX.flashes.length = 0; FX.arcs.length = 0; FX.shells.length = 0;
+    for (var di = 0; di < DECAL_MAX; di++) DECAL_POOL[di].active = false;
+    decalCursor = 0;
     if (ctx) ctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
   };
 
@@ -848,15 +861,40 @@ window.RA = window.RA || {};
     if (FX.nums.length > 40) FX.nums.shift();
     FX.nums.push({ x: x, y: y, z: z, text: text, color: color || '#fff', t: 0, life: 0.75, big: !!big, ox: rand(-0.25, 0.25) });
   }
-  function addRing(x, y, z, r1, color, life, type) {
-    if (FX.rings.length > 24) FX.rings.shift();
-    FX.rings.push({ x: x, y: y, z: z, r0: 0.3, r1: r1, t: 0, life: life || 0.45, color: color, type: type || 'ring' });
+  function addRing(x, y, z, r1, color, life, type, r0) {
+    if (FX.rings.length > 40) FX.rings.shift();
+    FX.rings.push({ x: x, y: y, z: z, r0: (r0 == null ? 0.3 : r0), r1: r1, t: 0, life: life || 0.45, color: color, type: type || 'ring' });
   }
   function addFlash(x, y, z, size, color, life) {
     if (FX.flashes.length > 30) FX.flashes.shift();
     FX.flashes.push({ x: x, y: y, z: z, t: 0, life: life || 0.05, size: size || 0.45, color: color || '#fff' });
   }
+  /* v24.0 — skin-coloured impact FX: instant expanding ring at the hit point + a surface decal that lingers */
+  function addImpactRing(x, y, z, color, r1, life, r0) {
+    addRing(x, y, z, r1 || 0.5, hexCol(color || '#ffffff'), life || 0.22, 'impact', r0 == null ? 0.06 : r0);
+  }
+  function boxNormal(b, x, y, z) {
+    var x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, y0 = b.y, y1 = b.y + b.h, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
+    var dx0 = Math.abs(x - x0), dx1 = Math.abs(x1 - x), dy0 = Math.abs(y - y0), dy1 = Math.abs(y1 - y), dz0 = Math.abs(z - z0), dz1 = Math.abs(z1 - z);
+    var m = Math.min(dx0, dx1, dy0, dy1, dz0, dz1);
+    if (m === dx0) return [-1, 0, 0];
+    if (m === dx1) return [1, 0, 0];
+    if (m === dy0) return [0, -1, 0];
+    if (m === dy1) return [0, 1, 0];
+    if (m === dz0) return [0, 0, -1];
+    return [0, 0, 1];
+  }
+  function addDecal(x, y, z, nx, ny, nz, color, core, life, dist) {
+    var d = DECAL_POOL[decalCursor];
+    decalCursor = (decalCursor + 1) % DECAL_MAX;
+    d.active = true; d.x = x; d.y = y; d.z = z; d.nx = nx; d.ny = ny; d.nz = nz; d.t = 0;
+    d.life = life || 3.2;
+    d.r = clamp(0.075 + (dist || 8) * 0.0045, 0.075, 0.26);
+    d.color = color || '#ffffff'; d.core = core || color || '#ffffff';
+    return d;
+  }
   FPS.addTracer = addTracer; FPS.addParts = addParts; FPS.addNumber = addNumber; FPS.addRing = addRing; FPS.addFlash = addFlash;
+  FPS.addImpactRing = addImpactRing; FPS.addDecal = addDecal;
   FPS.addArc = function (attackerX, attackerZ) {
     var p = G.ents[0];
     FX.arcs.push({ yaw: Math.atan2(attackerX - p.pos.x, -(attackerZ - p.pos.z)), t: 0, life: 1.0 });
@@ -1334,6 +1372,7 @@ window.RA = window.RA || {};
         var dmg = w.dmg * mult * (hitHead ? w.headMul : 1);
         FPS.fxHitSpark(ex, ey, ez, hexCol(sparkCol), hitHead);
         addFlash(ex, ey, ez, 0.15, sparkCol, 0.05);
+        addImpactRing(ex, ey, ez, hitHead ? '#ffd23f' : (fx.ring || sparkCol), hitHead ? 0.5 : 0.42, 0.2, 0.05);
         RA.Core.damageEnt(hitEnt, dmg, p, hitHead, w.id, ex, ey, ez);
         if (w.burn) RA.Core.applyBurn(hitEnt, p, w.id, w.burn);
         if (w.slow) RA.Core.applySlow(hitEnt, w.slow.mul, w.slow.time);
@@ -1346,10 +1385,16 @@ window.RA = window.RA || {};
         }
         FPS.fxHitSpark(ex, ey, ez, hexCol(sparkCol), hitHead);
         addFlash(ex, ey, ez, 0.15, sparkCol, 0.05);
-        FPS.hitTarget(hitTarget, w.dmg * tmult * (hitHead ? w.headMul : 1), hitHead, ex, ey, ez);
+        addImpactRing(ex, ey, ez, hitHead ? '#ffd23f' : (fx.ring || sparkCol), hitHead ? 0.5 : 0.42, 0.2, 0.05);
+        FPS.hitTarget(hitTarget, w.dmg * tmult * (hitHead ? w.headMul : 1), hitHead, ex, ey, ez, w.id);
       } else if (wh) {
         FPS.fxHitSpark(ex, ey, ez, hexCol(sparkCol), false);
         addFlash(ex, ey, ez, 0.13, sparkCol, 0.045);
+        /* v24.0 — skin-coloured impact ring + lingering surface decal (fixed ring-buffer pool) */
+        var wn = boxNormal(wh.box, ex, ey, ez);
+        addImpactRing(ex, ey, ez, fx.ring || sparkCol, 0.62 + Math.min(0.45, bestT * 0.02), 0.26, 0.07);
+        addFlash(ex, ey, ez, 0.26, fx.decal || sparkCol, 0.07);
+        addDecal(ex + wn[0] * 0.012, ey + wn[1] * 0.012, ez + wn[2] * 0.012, wn[0], wn[1], wn[2], fx.decal || fx.ring || sparkCol, fx.tr2 || '#ffffff', 3.4, bestT);
       }
     }
     if (G.match && G.match.training) { G.train.shots++; if (hitAny) G.train.hits++; }
@@ -1422,7 +1467,7 @@ window.RA = window.RA || {};
         if (tang > w.arc) continue;
         hitAny = true;
         FPS.fxHitSpark(tg.x, 1.2, tg.z, hexCol(slSpark), false);
-        FPS.hitTarget(tg, w.dmg, false, tg.x, 1.2, tg.z);
+        FPS.hitTarget(tg, w.dmg, false, tg.x, 1.2, tg.z, w.id);
       }
     }
     if (G.match && G.match.training) { G.train.shots++; if (hitAny) G.train.hits++; }
@@ -1454,7 +1499,7 @@ window.RA = window.RA || {};
     FPS.updateHotbar();
   }
 
-  FPS.hitTarget = function (tg, dmg, head, x, y, z) {
+  FPS.hitTarget = function (tg, dmg, head, x, y, z, wid) {
     var tr = G.train; if (!tr) return;
     // v11.0 training 2.0 — consecutive headshot combo counter + bonus points
     if (head) {
@@ -1468,7 +1513,7 @@ window.RA = window.RA || {};
     tg.hp -= dmg; tg.hitFlash = 1;
     tr.score += pts;
     addNumber(x, y + 0.35, z, '+' + pts + (head ? (' HS' + (tr.hsCombo >= 2 ? ' ×' + tr.hsCombo : '')) : ''), head ? '#FFD34D' : '#ffffff', head);
-    RA.Core.showHitmarker(head, false);
+    RA.Core.showHitmarker(head, false, false, wid);
     RA.Sfx.play(head ? 'hsDing' : 'hitTick', 0.8);
     if (head && tr.hsCombo === 4) { try { RA.Core.showCallout('HEADSHOT COMBO!', '헤드샷 4연속! 보너스 점수 폭발', 1.4, 's3'); } catch (eC) {} }
     if (tg.hp <= 0 && tg.alive) {
@@ -1561,8 +1606,9 @@ window.RA = window.RA || {};
       var dmg = w.dmg * (h.head ? w.headMul : 1) * ((w.pierceFull || hi === 0) ? 1 : 0.7);
       FPS.fxHitSpark(hx, hy, hz, hexCol(fx.spark), h.head);
       addFlash(hx, hy, hz, 0.16, fx.spark, 0.05);
+      addImpactRing(hx, hy, hz, h.head ? '#ffd23f' : (fx.ring || fx.spark), h.head ? 0.5 : 0.42, 0.2, 0.05);
       if (h.ent) RA.Core.damageEnt(h.ent, dmg, p, h.head, w.id, hx, hy, hz);
-      else if (h.target) FPS.hitTarget(h.target, dmg, h.head, hx, hy, hz);
+      else if (h.target) FPS.hitTarget(h.target, dmg, h.head, hx, hy, hz, w.id);
       far = Math.min(bestT, h.t + 0.6);
     }
     var ex = mw[0] + fwd[0] * far, ey = mw[1] + fwd[1] * far, ez = mw[2] + fwd[2] * far;
@@ -1570,6 +1616,13 @@ window.RA = window.RA || {};
     addTracer(mw[0], mw[1], mw[2], ex, ey, ez, fx.tr2, 0.2, 1.8, fx.tr2);
     if (w.lightning) lightningBolt3D(mw[0], mw[1], mw[2], ex, ey, ez, w.fxColor || fx.tr, w.fxGlow || fx.tr2);
     addFlash(mw[0], mw[1], mw[2], 0.5, fx.muzzle, 0.08);
+    if (wh && far >= bestT - 0.01) {
+      /* v24.0 — beam impact on world: skin impact ring + decal */
+      var bn = boxNormal(wh.box, ex, ey, ez);
+      addImpactRing(ex, ey, ez, fx.ring || fx.spark, 0.68, 0.26, 0.07);
+      addFlash(ex, ey, ez, 0.3, fx.decal || fx.spark, 0.08);
+      addDecal(ex + bn[0] * 0.012, ey + bn[1] * 0.012, ez + bn[2] * 0.012, bn[0], bn[1], bn[2], fx.decal || fx.ring || fx.spark, fx.tr2 || '#ffffff', 3.4, bestT);
+    }
     if (G.match && G.match.training) { G.train.shots++; if (hitAny) G.train.hits++; }
     p.shotsFired = (p.shotsFired || 0) + 1;
     if (p.ammo[w.id] <= 0) p.autoReloadT = 0.28;
@@ -2243,6 +2296,7 @@ window.RA = window.RA || {};
     }
     for (i = FX.nums.length - 1; i >= 0; i--) { var n = FX.nums[i]; n.t += dt; if (n.t >= n.life) FX.nums.splice(i, 1); }
     for (i = FX.rings.length - 1; i >= 0; i--) { var rg = FX.rings[i]; rg.t += dt; if (rg.t >= rg.life) FX.rings.splice(i, 1); }
+    for (i = 0; i < DECAL_MAX; i++) { var dc = DECAL_POOL[i]; if (dc.active) { dc.t += dt; if (dc.t >= dc.life) dc.active = false; } }
     for (i = FX.flashes.length - 1; i >= 0; i--) { var fl = FX.flashes[i]; fl.t += dt; if (fl.t >= fl.life) FX.flashes.splice(i, 1); }
     for (i = FX.arcs.length - 1; i >= 0; i--) { var ar = FX.arcs[i]; ar.t += dt; if (ar.t >= ar.life) FX.arcs.splice(i, 1); }
     for (i = FX.shells.length - 1; i >= 0; i--) {
@@ -3505,6 +3559,14 @@ window.RA = window.RA || {};
         ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(tmpP.x, tmpP.y, Math.max(4, rpx), 0, 6.3); ctx.fill();
         ctx.strokeStyle = rgba4(rg.color, al * 0.9); ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(tmpP.x, tmpP.y, Math.max(4, rpx), 0, 6.3); ctx.stroke();
+      } else if (rg.type === 'impact') {
+        /* v24.0 — crisp expanding impact ring (skin colour) + thin white inner ring */
+        ctx.strokeStyle = rgba4(rg.color, al * 0.95);
+        ctx.lineWidth = Math.max(1.1, 3.4 * (1 - kk) + 0.8);
+        ctx.beginPath(); ctx.arc(tmpP.x, tmpP.y, Math.max(1.6, rpx), 0, 6.3); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,' + (al * 0.55) + ')';
+        ctx.lineWidth = Math.max(0.8, 1.4 * al);
+        ctx.beginPath(); ctx.arc(tmpP.x, tmpP.y, Math.max(1, rpx * 0.6), 0, 6.3); ctx.stroke();
       } else {
         ctx.strokeStyle = rgba4(rg.color, al * 0.85);
         ctx.lineWidth = Math.max(1.2, 5 * al);
@@ -3657,6 +3719,57 @@ window.RA = window.RA || {};
       var pr2 = clamp(pa.size * focal / Math.max(0.5, tmpP.w), 0.7, 22);
       ctx.fillStyle = rgba4(pa.color, pk * 0.95);
       ctx.beginPath(); ctx.arc(tmpP.x, tmpP.y, pr2, 0, 6.3); ctx.fill();
+    }
+    ctx.restore();
+
+    // ---- v24.0 bullet decals (fixed 48-slot ring buffer): dark scorch + skin-coloured energy ring, projected on the surface ----
+    ctx.save();
+    for (i = 0; i < DECAL_MAX; i++) {
+      var dcl = DECAL_POOL[i]; if (!dcl.active) continue;
+      var dkk = dcl.t / dcl.life;
+      var dal = Math.pow(1 - dkk, 1.25);
+      if (dal <= 0.015) continue;
+      if (!M4.project(r.vp, W, H, dcl.x, dcl.y, dcl.z, tmpP)) continue;
+      var dcx = tmpP.x, dcy = tmpP.y;
+      if (dcx < -90 || dcx > W + 90 || dcy < -90 || dcy > H + 90) continue;
+      // tangent basis on the surface plane (normal = dcl.nx/ny/nz)
+      var dnx = dcl.nx, dny = dcl.ny, dnz = dcl.nz;
+      var ux = 0, uy = 1, uz = 0; if (Math.abs(dny) > 0.9) { ux = 1; uy = 0; }
+      var t1x = dny * uz - dnz * uy, t1y = dnz * ux - dnx * uz, t1z = dnx * uy - dny * ux;
+      var t1l = Math.sqrt(t1x * t1x + t1y * t1y + t1z * t1z) || 1; t1x /= t1l; t1y /= t1l; t1z /= t1l;
+      var t2x = dny * t1z - dnz * t1y, t2y = dnz * t1x - dnx * t1z, t2z = dnx * t1y - dny * t1x;
+      var dpts = [], drad = 0, dok = true;
+      for (var dqi = 0; dqi < 8; dqi++) {
+        var dqa = dqi / 8 * Math.PI * 2, dca = Math.cos(dqa) * dcl.r, dsa = Math.sin(dqa) * dcl.r;
+        if (!M4.project(r.vp, W, H, dcl.x + t1x * dca + t2x * dsa, dcl.y + t1y * dca + t2y * dsa, dcl.z + t1z * dca + t2z * dsa, tmpP)) { dok = false; break; }
+        dpts.push(tmpP.x, tmpP.y);
+        drad += Math.sqrt((tmpP.x - dcx) * (tmpP.x - dcx) + (tmpP.y - dcy) * (tmpP.y - dcy));
+      }
+      if (!dok) continue;
+      drad /= 8;
+      if (drad < 1.2) continue;
+      function decalPath() {
+        ctx.beginPath();
+        if (drad < 2.6) { ctx.arc(dcx, dcy, 2.6, 0, 6.3); return; }
+        ctx.moveTo(dpts[0], dpts[1]);
+        for (var pi = 2; pi < 16; pi += 2) ctx.lineTo(dpts[pi], dpts[pi + 1]);
+        ctx.closePath();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      decalPath();
+      ctx.fillStyle = 'rgba(8,7,6,' + (0.52 * dal).toFixed(3) + ')';
+      ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      decalPath();
+      ctx.strokeStyle = hexToRgba(dcl.color, 0.92 * dal);
+      ctx.lineWidth = Math.max(1, (drad < 2.6 ? 1.4 : drad * 0.22) * dal + 0.6);
+      ctx.stroke();
+      var dcoreR = Math.max(1, (drad < 2.6 ? 1.1 : drad * 0.42));
+      var dcg = ctx.createRadialGradient(dcx, dcy, 0, dcx, dcy, dcoreR * 1.6);
+      dcg.addColorStop(0, hexToRgba(dcl.core || dcl.color, 0.9 * dal));
+      dcg.addColorStop(0.55, hexToRgba(dcl.color, 0.55 * dal));
+      dcg.addColorStop(1, hexToRgba(dcl.color, 0));
+      ctx.fillStyle = dcg; ctx.beginPath(); ctx.arc(dcx, dcy, dcoreR * 1.6, 0, 6.3); ctx.fill();
     }
     ctx.restore();
 

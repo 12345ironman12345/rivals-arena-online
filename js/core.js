@@ -164,13 +164,15 @@ window.RA = window.RA || {};
       var pv = get('avpre_' + pi);
       s['avpre_' + pi] = (pv && pv.length < 2000) ? pv : '';
     });
-    /* v23.0 — per-weapon skin presets (ra_skin_preset_1..3 JSON { wid: skinId }) + active preset slot */
-    [1, 2, 3].forEach(function (pi) {
+    /* v24.0 — 5 per-weapon skin presets (ra_skin_preset_1..5 JSON { wid: skinId }) + custom preset names (max 12 chars) */
+    [1, 2, 3, 4, 5].forEach(function (pi) {
       var spv = get('skin_preset_' + pi);
       s['skin_preset_' + pi] = (spv && spv.length < 6000) ? spv : '';
+      var spn = get('skin_preset_name_' + pi);
+      s['skin_preset_name_' + pi] = (spn && typeof spn === 'string') ? String(spn).slice(0, 12) : '';
     });
     var spc = parseInt(get('skin_preset_cur'), 10);
-    s.skin_preset_cur = (spc >= 1 && spc <= 3) ? spc : 1;
+    s.skin_preset_cur = (spc >= 1 && spc <= 5) ? spc : 1;
     return s;
   }
   Core.saveSet = function (key, val) {
@@ -1617,7 +1619,7 @@ window.RA = window.RA || {};
     if (attacker) { attacker.damage = (attacker.damage || 0) + amount; if (attacker.isPlayer) G.pstats.damage += amount; }
     if (attacker && attacker.team === 0 && !target.isPlayer) target.revealT = Math.max(target.revealT || 0, 1.6);
     if (attacker && attacker.isPlayer) {
-      Core.showHitmarker(isHead, target.hp <= 0, !!isBackstab);
+      Core.showHitmarker(isHead, target.hp <= 0, !!isBackstab, weaponId);
       RA.Sfx.play(isHead ? 'hsDing' : 'hitTick', 0.85);
       var burnHit = (weaponId === 'flare' || weaponId === 'flamethrower');
       /* v22.0 — crit popup: headshots read "-52!" (gold, enlarged), lethal hits flare red */
@@ -1717,11 +1719,21 @@ window.RA = window.RA || {};
     var wicon = wspec ? wspec.icon : (wid || 'ar');
     addKillfeed(kName || 'PLAYER', kTeam || 0, vName || 'PLAYER', vTeam || 1, wid || 'ar', wicon, wspec ? wspec.label : 'AR', !!isHead, !!isMe, !!isBackstab);
   };
-  Core.showHitmarker = function (head, kill, backstab) {
+  Core.showHitmarker = function (head, kill, backstab, weaponId) {
     if (!hitmarkerEl) return;
     hitmarkerEl.className = '';
     void hitmarkerEl.offsetWidth;
     hitmarkerEl.className = 'show' + (head ? ' hs' : '') + (kill ? ' kill' : '') + (backstab ? ' bs' : '');
+    /* v24.0 — normal hits take the weapon skin's hitmarker colour (prism cycles its hue);
+       headshots / kills keep gold / red emphasis for readability. */
+    try {
+      var hfx = (RA.FPS && RA.FPS.fxOf && weaponId) ? RA.FPS.fxOf(weaponId) : null;
+      var hcol = hfx && (hfx.hm || hfx.spark);
+      if (hcol) {
+        hitmarkerEl.style.setProperty('--hmc', hcol);
+        hitmarkerEl.classList.toggle('sk', !head && !kill && !backstab);
+      } else hitmarkerEl.classList.remove('sk');
+    } catch (eHm) { hitmarkerEl.classList.remove('sk'); }
     var kf = document.getElementById('killFlash');
     if (kf && (head || kill || backstab)) {
       kf.className = 'layer ' + (backstab ? 'bs' : (kill && !head ? 'kill' : 'hs')) + ' on';
@@ -2700,10 +2712,12 @@ window.RA = window.RA || {};
   }
 
   /* ============================================================
-     v23.0 — ARMORY SKIN TOOLS: filter chips (전체/보유/미보유) + per-weapon skin presets (P1~P3) + apply-to-all
-     Presets are stored as JSON maps { weaponId: skinId } in ra_skin_preset_1..3 (same save → cloud sync).
+     v23.0 — ARMORY SKIN TOOLS: filter chips (전체/보유/미보유) + per-weapon skin presets + apply-to-all
+     v24.0 — presets expanded to P1~P5 + custom preset names (max 12 chars, e.g. 랭크용 · 갤럭시)
+     Presets are stored as JSON maps { weaponId: skinId } in ra_skin_preset_1..5 (same save → cloud sync).
      ============================================================ */
   function skinOwnedBy(s, sk) { return !!sk && (sk.id === 'classic' || !!s['skin_own_' + sk.id]); }
+  function sktEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function skinPresetMap(slot) {
     try {
       var raw = G.save['skin_preset_' + slot];
@@ -2713,8 +2727,14 @@ window.RA = window.RA || {};
       return m;
     } catch (e) { return null; }
   }
+  Core.skinPresetName = function (slot, name) {
+    slot = clamp(parseInt(slot, 10) || 1, 1, 5);
+    var nm = String(name == null ? '' : name).replace(/\s+/g, ' ').trim().slice(0, 12);
+    Core.saveSet('skin_preset_name_' + slot, nm);
+    return nm;
+  };
   Core.skinPresetSave = function (slot) {
-    slot = clamp(parseInt(slot, 10) || 1, 1, 3);
+    slot = clamp(parseInt(slot, 10) || 1, 1, 5);
     var s = G.save, map = {};
     RA.ALL_WEAPON_IDS.forEach(function (wid) { map[wid] = s['skin_' + wid] || 'classic'; });
     Core.saveSet('skin_preset_' + slot, JSON.stringify(map));
@@ -2723,7 +2743,7 @@ window.RA = window.RA || {};
     return Object.keys(map).length;
   };
   Core.skinPresetApply = function (slot) {
-    slot = clamp(parseInt(slot, 10) || 1, 1, 3);
+    slot = clamp(parseInt(slot, 10) || 1, 1, 5);
     var s = G.save, m = skinPresetMap(slot);
     if (!m) return -1;
     var n = 0;
@@ -2768,13 +2788,20 @@ window.RA = window.RA || {};
       '</div>';
     h += '<div class="skt-row skt-presets" role="group" aria-label="스킨 프리셋">' +
       '<span class="skt-lbl">프리셋</span>';
-    for (var i = 1; i <= 3; i++) {
+    for (var i = 1; i <= 5; i++) {
       var has = !!skinPresetMap(i);
-      h += '<button type="button" class="skt-chip skt-p' + (cur === i ? ' on' : '') + (has ? ' has' : '') + '" data-skp="' + i + '" aria-pressed="' + (cur === i) + '">P' + i + (has ? ' <i class="skt-dot"></i>' : '') + '</button>';
+      var pnm = s['skin_preset_name_' + i] || '';
+      h += '<button type="button" class="skt-chip skt-p' + (cur === i ? ' on' : '') + (has ? ' has' : '') + '" data-skp="' + i + '" aria-pressed="' + (cur === i) + '">P' + i + (pnm ? ' <span class="skt-pn">' + sktEsc(pnm) + '</span>' : '') + (has ? ' <i class="skt-dot"></i>' : '') + '</button>';
     }
     h += '<button type="button" class="skt-btn" id="skinPresetSave" title="현재 스킨 구성을 프리셋에 저장">💾 저장</button>' +
       '<button type="button" class="skt-btn" id="skinPresetApply" title="프리셋을 모든 무기에 적용">✓ 적용</button>' +
       '<button type="button" class="skt-btn acc" id="skinApplyAll" data-wid="' + wid + '" title="현재 무기 스킨을 모든 무기에 일괄 적용">⚡ 전체 무기 일괄 적용</button>' +
+      '</div>';
+    var curName = s['skin_preset_name_' + cur] || '';
+    h += '<div class="skt-row skt-name-row">' +
+      '<span class="skt-lbl">이름</span>' +
+      '<input type="text" id="skinPresetName" class="skt-name-in" maxlength="12" placeholder="P' + cur + ' 이름 (최대 12자)" value="' + sktEsc(curName) + '" aria-label="프리셋 이름 (최대 12자)" autocomplete="off">' +
+      '<button type="button" class="skt-btn" id="skinPresetRename" title="프리셋 이름 저장">✎ 이름 저장</button>' +
       '</div>';
     return h;
   }
@@ -2788,7 +2815,7 @@ window.RA = window.RA || {};
     });
     Array.prototype.forEach.call(el.querySelectorAll('[data-skp]'), function (b) {
       b.addEventListener('click', function () {
-        var slot = clamp(parseInt(b.getAttribute('data-skp'), 10) || 1, 1, 3);
+        var slot = clamp(parseInt(b.getAttribute('data-skp'), 10) || 1, 1, 5);
         G.armorySkinPreset = slot;
         Core.saveSet('skin_preset_cur', slot);
         var n = Core.skinPresetApply(slot);
@@ -2798,6 +2825,17 @@ window.RA = window.RA || {};
         renderArmory(); drawShowcase();
       });
     });
+    var nameIn = el.querySelector('#skinPresetName');
+    var nameBtn = el.querySelector('#skinPresetRename');
+    function doRename() {
+      var slot = G.armorySkinPreset || 1;
+      var nm = Core.skinPresetName(slot, nameIn ? nameIn.value : '');
+      RA.Sfx.play('equip');
+      toast(nm ? ('프리셋 ' + slot + ' 이름 저장 · ' + nm) : ('프리셋 ' + slot + ' 이름 지움'));
+      renderArmory();
+    }
+    if (nameBtn) nameBtn.addEventListener('click', doRename);
+    if (nameIn) nameIn.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); doRename(); } });
     var bsv = el.querySelector('#skinPresetSave');
     if (bsv) bsv.addEventListener('click', function () {
       var slot = G.armorySkinPreset || 1;
@@ -4084,9 +4122,10 @@ window.RA = window.RA || {};
     var ov = $('crateOverlay'), strip = $('crStrip'), win = ov ? ov.querySelector('.cr-window') : null;
     if (!ov || !strip || !win) { G.crateBusy = false; return; }
     var c = RA.CRATES[kind];
+    var isPattern = (kind === 'pattern');
     $('crTitle').textContent = c.name + ' · ' + c.sub;
     $('crOdds').textContent = c.odds.map(function (o) { return o.label + ' ' + o.w + '%'; }).join(' · ');
-    var N = 26, WIN = 21;
+    var N = isPattern ? 36 : 26, WIN = isPattern ? 29 : 21;
     var tiles = [];
     var wlist = ['ar', 'sniper', 'shotgun', 'smg', 'revolver', 'minigun', 'rpg', 'katana', 'ak', 'p90'];
     for (var i = 0; i < N; i++) {
@@ -4110,7 +4149,11 @@ window.RA = window.RA || {};
     var rv = $('crateReveal'); if (rv) rv.classList.add('hidden');
     ov.classList.remove('hidden');
     ov.classList.toggle('keycrate', kind === 'key');
+    ov.classList.toggle('patterncrate', isPattern);
+    win.classList.remove('landing');
     strip.scrollLeft = 0;
+    /* v24.0 — PATTERN CRATE dedicated draw show: warp-speed slide → long deceleration → landing glow + stinger */
+    if (isPattern) RA.Sfx.play('patternOpen', 0.95);
     // layout measure
     var winRect = win.getBoundingClientRect();
     var t0 = strip.children[0], tWin = strip.children[WIN];
@@ -4118,43 +4161,77 @@ window.RA = window.RA || {};
     var step = t0.getBoundingClientRect().width + 8;
     var targetX = tWin.offsetLeft + tWin.offsetWidth / 2 - winRect.width / 2 + (Math.random() - 0.5) * step * 0.34;
     targetX = Math.max(step, targetX);
-    var dur = 2850 + Math.random() * 300;
+    var dur = isPattern ? (3250 + Math.random() * 220) : (2850 + Math.random() * 300);
     var start = performance.now(), lastIdx = -1;
     function tick(now) {
       var p = Math.min(1, (now - start) / dur);
-      var e = 1 - Math.pow(1 - p, 4);
+      var e;
+      if (isPattern) {
+        /* spin-up (0→12%) → fast cruise → long cubic-out deceleration to the winning tile */
+        if (p < 0.12) e = 0.1 * (p / 0.12) * (p / 0.12);
+        else if (p < 0.42) e = 0.1 + 0.42 * ((p - 0.12) / 0.3);
+        else { var q = (p - 0.42) / 0.58; e = 0.52 + 0.48 * (1 - Math.pow(1 - q, 3.6)); }
+      } else {
+        e = 1 - Math.pow(1 - p, 4);
+      }
       var x = targetX * e;
       strip.style.transform = 'translateX(' + (-x).toFixed(1) + 'px)';
       var idx = Math.floor((x + winRect.width / 2) / step);
-      if (idx !== lastIdx) { lastIdx = idx; RA.Sfx.play('tick', clamp(0.35 + p * 0.45, 0.3, 0.8)); }
+      if (idx !== lastIdx) {
+        lastIdx = idx;
+        if (isPattern) RA.Sfx.play('tick', clamp(0.32 + p * 0.55, 0.3, 0.86));
+        else RA.Sfx.play('tick', clamp(0.35 + p * 0.45, 0.3, 0.8));
+      }
+      if (isPattern && p > 0.82 && !win.classList.contains('landing')) win.classList.add('landing');
       if (p < 1) { requestAnimationFrame(tick); }
-      else { revealCrate(kind, reward); }
+      else { win.classList.remove('landing'); revealCrate(kind, reward, isPattern); }
     }
     requestAnimationFrame(tick);
   }
-  function revealCrate(kind, reward) {
+  function revealCrate(kind, reward, isPattern) {
     var rv = $('crateReveal'); if (!rv) return;
     var rarId = reward.rarity || 'common';
     var rar = RA.RARITIES[rarId] || RA.RARITIES.common;
-    rv.className = 'crate-reveal rar-' + rarId;
+    var pat = !!isPattern;
+    rv.className = 'crate-reveal rar-' + rarId + (pat ? ' pattern' : '') + (reward.dup ? ' dup' : '');
     rv.style.setProperty('--rc', rar.color);
     rv.style.setProperty('--rglow', rar.glow);
+    /* v24.0 — pattern crate rarity flash colours: rare cyan · epic purple · legendary gold */
+    var pfCol = rarId === 'legendary' ? '#ffd23f' : (rarId === 'epic' ? '#a06bff' : (rarId === 'rare' ? '#3fe3ff' : '#cfe6ff'));
+    rv.style.setProperty('--pf', pfCol);
     $('crvBadge').textContent = rar.name + ' · ' + rar.en;
     var use = $('crvIconUse'); if (use) use.setAttribute('href', '#' + (reward.icon || (reward.skin ? 'i-ar' : 'i-crate')));
     $('crvName').textContent = reward.name;
     $('crvSub').textContent = reward.sub || (reward.skin ? reward.skin.sub : '');
     $('crvNote').textContent = reward.note || '';
+    /* v24.0 — duplicate refund (+1 🔑) callout chip, shown clearly on reveal */
+    var dupEl = $('crvDup');
+    if (dupEl) {
+      dupEl.classList.toggle('hidden', !reward.dup);
+      var dupAmt = $('crvDupAmt'); if (dupAmt) dupAmt.textContent = '+' + (reward.refund || 1) + ' 🔑';
+    }
     var btn = $('crvClose'); if (btn) btn.classList.remove('hidden');
     rv.classList.remove('hidden');
-    RA.Sfx.play('crateReveal', 0.9);
-    if (rarId === 'legendary') RA.Sfx.play('crateLegend', 1);
-    else if (rarId === 'epic') RA.Sfx.play('crateEpic', 0.9);
-    confettiBurst(rarId);
+    void rv.offsetWidth; // restart reveal / flash / aura animations
+    if (pat) {
+      if (rarId === 'legendary') RA.Sfx.play('patternLegend', 1);
+      else if (rarId === 'epic') RA.Sfx.play('patternEpic', 0.95);
+      else if (rarId === 'rare') RA.Sfx.play('patternRare', 0.9);
+      else RA.Sfx.play('crateReveal', 0.9);
+    } else {
+      RA.Sfx.play('crateReveal', 0.9);
+      if (rarId === 'legendary') RA.Sfx.play('crateLegend', 1);
+      else if (rarId === 'epic') RA.Sfx.play('crateEpic', 0.9);
+    }
+    if (reward.dup) setTimeout(function () { try { RA.Sfx.play('dupRefund', 0.95); } catch (eD) {} }, 260);
+    confettiBurst(rarId, pat);
   }
   function closeCrateReveal() {
     var ov = $('crateOverlay'); if (!ov) return;
     ov.classList.add('hidden');
+    ov.classList.remove('patterncrate');
     var rv = $('crateReveal'); if (rv) rv.classList.add('hidden');
+    var wl = ov.querySelector('.cr-window'); if (wl) wl.classList.remove('landing');
     G.crateBusy = false;
     RA.Sfx.play('ui');
     paintWallets();
@@ -4163,14 +4240,22 @@ window.RA = window.RA || {};
   }
   Core.closeCrateReveal = closeCrateReveal;
   var confRaf = 0;
-  function confettiBurst(rarId) {
+  function confettiBurst(rarId, isPattern, density) {
     var cv = $('confetti'); if (!cv || !cv.getContext) return;
     var ctx = cv.getContext('2d'); if (!ctx) return;
     var W = cv.width = window.innerWidth || 390, H = cv.height = window.innerHeight || 844;
-    var cols = rarId === 'legendary' ? ['#ffd23f', '#ffe98a', '#ffffff', '#ffb300'] : (rarId === 'epic' ? ['#9d6bff', '#d7bcff', '#ffffff', '#5ee6ff'] : (rarId === 'rare' ? ['#2f8bff', '#8fd0ff', '#ffffff', '#ffd23f'] : ['#ffd23f', '#ffffff', '#a7b8cd', '#ff4655']));
+    var cols;
+    if (isPattern) {
+      cols = rarId === 'legendary' ? ['#ffd23f', '#ffe98a', '#ffffff', '#ffb300'] : (rarId === 'epic' ? ['#a06bff', '#d7bcff', '#ffffff', '#ff8af0'] : (rarId === 'rare' ? ['#3fe3ff', '#9df3ff', '#ffffff', '#2f8bff'] : ['#cfe6ff', '#ffffff', '#9df3ff', '#8a9bb2']));
+    } else {
+      cols = rarId === 'legendary' ? ['#ffd23f', '#ffe98a', '#ffffff', '#ffb300'] : (rarId === 'epic' ? ['#9d6bff', '#d7bcff', '#ffffff', '#5ee6ff'] : (rarId === 'rare' ? ['#2f8bff', '#8fd0ff', '#ffffff', '#ffd23f'] : ['#ffd23f', '#ffffff', '#a7b8cd', '#ff4655']));
+    }
+    var count = Math.round((isPattern ? 210 : 140) * (density || 1));
     var ps = [];
-    for (var i = 0; i < 140; i++) {
-      ps.push({ x: W / 2 + (Math.random() - 0.5) * 60, y: H * 0.42 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 13, vy: -Math.random() * 12 - 3, g: 22 + Math.random() * 12, w: 5 + Math.random() * 5, h: 8 + Math.random() * 7, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * 12, col: cols[i % cols.length], life: 1.3 + Math.random() * 0.6 });
+    for (var i = 0; i < count; i++) {
+      /* v24.0 — pattern crate bursts in two waves: every third particle is delayed 0.3s */
+      var dl = (isPattern && i % 3 === 0) ? 0.3 : 0;
+      ps.push({ x: W / 2 + (Math.random() - 0.5) * 60, y: H * 0.42 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 13 * (density || 1), vy: -Math.random() * 12 * (density || 1) - 3, g: 22 + Math.random() * 12, w: 5 + Math.random() * 5, h: 8 + Math.random() * 7, rot: Math.random() * 6.3, vr: (Math.random() - 0.5) * 12, col: cols[i % cols.length], dl: dl, life: 1.3 + Math.random() * 0.6 });
     }
     cancelAnimationFrame(confRaf);
     var st = performance.now(), last = st;
@@ -4180,12 +4265,15 @@ window.RA = window.RA || {};
       ctx.clearRect(0, 0, W, H);
       var alive = 0;
       for (var i = 0; i < ps.length; i++) {
-        var p = ps[i]; if (el > p.life) continue; alive++;
+        var p = ps[i];
+        if (el < p.dl) { alive++; continue; }
+        var pe = el - p.dl;
+        if (pe > p.life) continue; alive++;
         p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
-        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = Math.max(0, 1 - el / p.life);
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = Math.max(0, 1 - pe / p.life);
         ctx.fillStyle = p.col; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
       }
-      if (alive > 0 && el < 2.4) confRaf = requestAnimationFrame(frame);
+      if (alive > 0 && el < 2.8) confRaf = requestAnimationFrame(frame);
       else ctx.clearRect(0, 0, W, H);
     }
     confRaf = requestAnimationFrame(frame);
@@ -4987,6 +5075,15 @@ window.RA = window.RA || {};
       crateState: function () {
         var c = G.crateLast; if (!c) return null;
         return { kind: c.kind, reward: { kind: c.reward.kind, name: c.reward.name, rarity: c.reward.rarity, dup: !!c.reward.dup, refund: c.reward.refund || 0, skinId: c.reward.skin ? c.reward.skin.id : null, amount: c.reward.amount || 0 } };
+      },
+      /* v24.0 — test hook: open the reveal card directly for a given crate kind / rarity / duplicate flag */
+      revealPreview: function (kind, rarity, dup) {
+        var sk = RA.SKINS.filter(function (x) { return x.rarity === rarity && x.id !== 'classic' && (kind !== 'pattern' || (x.pat | 0) > 0); })[0] || RA.SKINS[1];
+        var reward = { kind: 'skin', skin: sk, rarity: rarity, name: sk.name + ' 스킨', sub: sk.sub, icon: 'i-ar', wid: 'ar', dup: !!dup, refund: 1, note: dup ? '이미 보유 중인 스킨! 중복 보상 +1 🔑!' : 'NEW! AR에 자동 장착됐습니다.' };
+        G.crateLast = { kind: kind, reward: reward };
+        var ov = $('crateOverlay'); if (ov) { ov.classList.remove('hidden'); ov.classList.toggle('patterncrate', kind === 'pattern'); }
+        revealCrate(kind, reward, kind === 'pattern');
+        return RA.test.crateState();
       }
     };
     requestAnimationFrame(loop);

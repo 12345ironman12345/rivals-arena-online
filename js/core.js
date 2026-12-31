@@ -164,6 +164,13 @@ window.RA = window.RA || {};
       var pv = get('avpre_' + pi);
       s['avpre_' + pi] = (pv && pv.length < 2000) ? pv : '';
     });
+    /* v23.0 — per-weapon skin presets (ra_skin_preset_1..3 JSON { wid: skinId }) + active preset slot */
+    [1, 2, 3].forEach(function (pi) {
+      var spv = get('skin_preset_' + pi);
+      s['skin_preset_' + pi] = (spv && spv.length < 6000) ? spv : '';
+    });
+    var spc = parseInt(get('skin_preset_cur'), 10);
+    s.skin_preset_cur = (spc >= 1 && spc <= 3) ? spc : 1;
     return s;
   }
   Core.saveSet = function (key, val) {
@@ -1658,7 +1665,7 @@ window.RA = window.RA || {};
       RA.Sfx.play('killChime', 0.9);
       /* v22.0 — hard-hitting kill feedback: single-kill confirm toast + hit-stop punch */
       if (!target.isPlayer) {
-        Core.showElim(target.name, !!isHead, wname || '', false);
+        Core.showElim(target.name, !!isHead, wname || '', false, weaponId);
         if (RA.FPS && RA.FPS.killImpact) { try { RA.FPS.killImpact(!!isHead); } catch (eKi) {} }
       }
       try { Core.trackWeaponKill(weaponId); } catch (eTw) {}
@@ -1691,6 +1698,14 @@ window.RA = window.RA || {};
     d.innerHTML = '<span class="kf-name ' + (kTeam === 0 ? 't0' : 't1') + '">' + kName + '</span>' +
       '<span class="kf-weap"><svg class="ic"><use href="#i-' + (wicon || 'ar') + '"></use></svg></span>' + badge +
       '<span class="kf-name ' + (vTeam === 0 ? 't0' : 't1') + '">' + vName + '</span>';
+    if (isMe) {
+      /* v23.0 — killfeed accent takes the killer's skin firing colour */
+      try {
+        var ksk = RA.SKIN_BY_ID[G.save['skin_' + wid] || 'classic'] || RA.SKINS[0];
+        var kfx = (RA.FPS && RA.FPS.skinFx) ? RA.FPS.skinFx(ksk) : ksk.fx;
+        if (kfx && kfx.feed) { d.style.setProperty('--kf', kfx.feed); d.style.setProperty('--kfglow', kfx.feed + '70'); }
+      } catch (eKf) {}
+    }
     killfeedEl.appendChild(d);
     while (killfeedEl.children.length > 3) killfeedEl.removeChild(killfeedEl.firstChild);
     setTimeout(function () { d.classList.add('out'); }, 4000);
@@ -1723,8 +1738,15 @@ window.RA = window.RA || {};
     hmTimer = setTimeout(function () { if (hitmarkerEl) hitmarkerEl.className = ''; }, 140);
   };
   /* ---- v22.0 sleek ELIMINATED confirm toast (single kills) ---- */
-  Core.showElim = function (victim, isHead, wname, isMe) {
+  Core.showElim = function (victim, isHead, wname, isMe, weaponId) {
     var el = $('elimBanner'); if (!el) return;
+    try {
+      if (weaponId) {
+        var eksk = RA.SKIN_BY_ID[G.save['skin_' + weaponId] || 'classic'] || RA.SKINS[0];
+        var ekfx = (RA.FPS && RA.FPS.skinFx) ? RA.FPS.skinFx(eksk) : eksk.fx;
+        if (ekfx && ekfx.feed) el.style.setProperty('--kf', ekfx.feed);
+      }
+    } catch (eEk) {}
     var nm = $('elimName'), sb = $('elimSub');
     if (nm) nm.textContent = victim || 'ENEMY';
     if (sb) sb.textContent = (isHead ? 'HEADSHOT' : 'ELIMINATED') + (wname ? ' · ' + wname : '');
@@ -2677,6 +2699,134 @@ window.RA = window.RA || {};
     if (note) note.textContent = G.armorySlot ? ('필터 · ' + Core.slotMeta(G.armorySlot).name + ' · 다시 탭하면 해제') : '4-SLOT LOADOUT · 슬롯을 탭하면 필터';
   }
 
+  /* ============================================================
+     v23.0 — ARMORY SKIN TOOLS: filter chips (전체/보유/미보유) + per-weapon skin presets (P1~P3) + apply-to-all
+     Presets are stored as JSON maps { weaponId: skinId } in ra_skin_preset_1..3 (same save → cloud sync).
+     ============================================================ */
+  function skinOwnedBy(s, sk) { return !!sk && (sk.id === 'classic' || !!s['skin_own_' + sk.id]); }
+  function skinPresetMap(slot) {
+    try {
+      var raw = G.save['skin_preset_' + slot];
+      if (!raw) return null;
+      var m = JSON.parse(raw);
+      if (!m || typeof m !== 'object') return null;
+      return m;
+    } catch (e) { return null; }
+  }
+  Core.skinPresetSave = function (slot) {
+    slot = clamp(parseInt(slot, 10) || 1, 1, 3);
+    var s = G.save, map = {};
+    RA.ALL_WEAPON_IDS.forEach(function (wid) { map[wid] = s['skin_' + wid] || 'classic'; });
+    Core.saveSet('skin_preset_' + slot, JSON.stringify(map));
+    Core.saveSet('skin_preset_cur', slot);
+    G.armorySkinPreset = slot;
+    return Object.keys(map).length;
+  };
+  Core.skinPresetApply = function (slot) {
+    slot = clamp(parseInt(slot, 10) || 1, 1, 3);
+    var s = G.save, m = skinPresetMap(slot);
+    if (!m) return -1;
+    var n = 0;
+    RA.ALL_WEAPON_IDS.forEach(function (wid) {
+      var sid = m[wid];
+      if (!sid) return;
+      var sk = RA.SKIN_BY_ID[sid];
+      if (!sk || !skinOwnedBy(s, sk)) return;
+      if ((s['skin_' + wid] || 'classic') !== sid) n++;
+      s['skin_' + wid] = sid;
+      try { localStorage.setItem('ra_skin_' + wid, sid); } catch (e1) {}
+    });
+    Core.saveSet('skin_preset_cur', slot);
+    G.armorySkinPreset = slot;
+    if (RA.Auth && RA.Auth.markDirty) RA.Auth.markDirty();
+    return n;
+  };
+  Core.skinApplyAll = function (skinId) {
+    var s = G.save, sk = RA.SKIN_BY_ID[skinId];
+    if (!sk) return -1;
+    if (!skinOwnedBy(s, sk)) return -2;
+    var n = 0;
+    RA.ALL_WEAPON_IDS.forEach(function (wid) {
+      if ((s['skin_' + wid] || 'classic') !== skinId) n++;
+      s['skin_' + wid] = skinId;
+      try { localStorage.setItem('ra_skin_' + wid, skinId); } catch (e1) {}
+    });
+    if (RA.Auth && RA.Auth.markDirty) RA.Auth.markDirty();
+    return n;
+  };
+  function skinToolsHtml(s, wid) {
+    var total = RA.SKINS.length;
+    var ownedN = 0;
+    RA.SKINS.forEach(function (sk) { if (skinOwnedBy(s, sk)) ownedN++; });
+    var f = G.armorySkinFilter || 'all';
+    var cur = G.armorySkinPreset || 1;
+    var h = '<div class="skt-row skt-filters" role="tablist" aria-label="스킨 필터">' +
+      '<span class="skt-lbl">스킨 필터</span>' +
+      '<button type="button" class="skt-chip' + (f === 'all' ? ' on' : '') + '" data-skf="all" role="tab" aria-selected="' + (f === 'all') + '">전체<span class="skt-n">' + total + '</span></button>' +
+      '<button type="button" class="skt-chip' + (f === 'owned' ? ' on' : '') + '" data-skf="owned" role="tab" aria-selected="' + (f === 'owned') + '">보유<span class="skt-n">' + ownedN + '</span></button>' +
+      '<button type="button" class="skt-chip' + (f === 'unowned' ? ' on' : '') + '" data-skf="unowned" role="tab" aria-selected="' + (f === 'unowned') + '">미보유<span class="skt-n">' + (total - ownedN) + '</span></button>' +
+      '</div>';
+    h += '<div class="skt-row skt-presets" role="group" aria-label="스킨 프리셋">' +
+      '<span class="skt-lbl">프리셋</span>';
+    for (var i = 1; i <= 3; i++) {
+      var has = !!skinPresetMap(i);
+      h += '<button type="button" class="skt-chip skt-p' + (cur === i ? ' on' : '') + (has ? ' has' : '') + '" data-skp="' + i + '" aria-pressed="' + (cur === i) + '">P' + i + (has ? ' <i class="skt-dot"></i>' : '') + '</button>';
+    }
+    h += '<button type="button" class="skt-btn" id="skinPresetSave" title="현재 스킨 구성을 프리셋에 저장">💾 저장</button>' +
+      '<button type="button" class="skt-btn" id="skinPresetApply" title="프리셋을 모든 무기에 적용">✓ 적용</button>' +
+      '<button type="button" class="skt-btn acc" id="skinApplyAll" data-wid="' + wid + '" title="현재 무기 스킨을 모든 무기에 일괄 적용">⚡ 전체 무기 일괄 적용</button>' +
+      '</div>';
+    return h;
+  }
+  function bindSkinTools(el, wid) {
+    Array.prototype.forEach.call(el.querySelectorAll('[data-skf]'), function (b) {
+      b.addEventListener('click', function () {
+        G.armorySkinFilter = b.getAttribute('data-skf') || 'all';
+        RA.Sfx.play('ui');
+        renderArmory();
+      });
+    });
+    Array.prototype.forEach.call(el.querySelectorAll('[data-skp]'), function (b) {
+      b.addEventListener('click', function () {
+        var slot = clamp(parseInt(b.getAttribute('data-skp'), 10) || 1, 1, 3);
+        G.armorySkinPreset = slot;
+        Core.saveSet('skin_preset_cur', slot);
+        var n = Core.skinPresetApply(slot);
+        if (n < 0) { RA.Sfx.play('ui'); toast('프리셋 ' + slot + '이 비어 있습니다 · 💾 저장으로 현재 구성을 저장하세요'); renderArmory(); return; }
+        RA.Sfx.play('equip');
+        toast('프리셋 ' + slot + ' 적용 · ' + n + '개 무기 스킨 변경');
+        renderArmory(); drawShowcase();
+      });
+    });
+    var bsv = el.querySelector('#skinPresetSave');
+    if (bsv) bsv.addEventListener('click', function () {
+      var slot = G.armorySkinPreset || 1;
+      var n = Core.skinPresetSave(slot);
+      RA.Sfx.play('buy');
+      toast('프리셋 ' + slot + ' 저장 완료 · ' + n + '개 무기 스킨');
+      renderArmory();
+    });
+    var bap = el.querySelector('#skinPresetApply');
+    if (bap) bap.addEventListener('click', function () {
+      var slot = G.armorySkinPreset || 1;
+      var n = Core.skinPresetApply(slot);
+      if (n < 0) { RA.Sfx.play('deny'); toast('프리셋 ' + slot + '이 비어 있습니다 · 💾 저장으로 현재 구성을 저장하세요'); return; }
+      RA.Sfx.play('equip');
+      toast('프리셋 ' + slot + ' 적용 · ' + n + '개 무기 스킨 변경');
+      renderArmory(); drawShowcase();
+    });
+    var bal = el.querySelector('#skinApplyAll');
+    if (bal) bal.addEventListener('click', function () {
+      var s = G.save, sk = RA.SKIN_BY_ID[s['skin_' + wid]] || RA.SKINS[0];
+      var n = Core.skinApplyAll(sk.id);
+      if (n === -2) { RA.Sfx.play('deny'); toast('이 스킨은 아직 보유하지 않았습니다 · 🔑 로 해금하세요'); return; }
+      if (n < 0) return;
+      RA.Sfx.play('equip');
+      toast('전체 무기 ' + n + '개에 ' + sk.name + ' 스킨 일괄 적용!');
+      renderArmory(); drawShowcase();
+    });
+  }
+
   function renderArmory() {
     var s = G.save;
     paintAnnouncement();
@@ -2743,6 +2893,8 @@ window.RA = window.RA || {};
       wt.appendChild(b);
     });
     var wid = G.armoryWeapon, w = RA.WEAPONS[wid], equippedId = s['skin_' + wid] || 'classic';
+    var stEl = $('skinTools');
+    if (stEl) { stEl.innerHTML = skinToolsHtml(s, wid); bindSkinTools(stEl, wid); }
     var lockEl = $('weaponLock'), grid = $('skinGrid');
     if (!Core.isWeaponUnlocked(wid)) {
       grid.classList.add('hidden'); grid.innerHTML = '';
@@ -2763,8 +2915,11 @@ window.RA = window.RA || {};
     }
     lockEl.classList.add('hidden'); lockEl.innerHTML = '';
     grid.classList.remove('hidden'); grid.innerHTML = '';
+    var skFilter = G.armorySkinFilter || 'all', skinCards = 0;
     RA.SKINS.forEach(function (sk) {
-      var owned = !!s['skin_own_' + sk.id];
+      var owned = skinOwnedBy(s, sk);
+      if (skFilter === 'owned' && !owned) return;
+      if (skFilter === 'unowned' && owned) return;
       var equipped = equippedId === sk.id;
       var rar = RA.RARITIES[sk.rarity] || RA.RARITIES.common;
       var card = document.createElement('div');
@@ -2824,7 +2979,9 @@ window.RA = window.RA || {};
         }
       });
       grid.appendChild(card);
+      skinCards++;
     });
+    if (!skinCards) grid.innerHTML = '<div class="skt-empty">' + (skFilter === 'unowned' ? '미보유 스킨이 없습니다 · 모든 스킨을 보유 중!' : '표시할 스킨이 없습니다') + '</div>';
   }
 
   /* ============================================================
@@ -3833,8 +3990,8 @@ window.RA = window.RA || {};
   /* ============================================================
      v3: SKIN & KEY CRATE UNBOXING
      ============================================================ */
-  function crateSkinPool(rarity) {
-    return RA.SKINS.filter(function (s) { return s.rarity === rarity && s.id !== 'classic'; });
+  function crateSkinPool(rarity, patternOnly) {
+    return RA.SKINS.filter(function (s) { return s.rarity === rarity && s.id !== 'classic' && (!patternOnly || (s.pat | 0) > 0); });
   }
   function rollWeighted(list) {
     var tot = 0, i; for (i = 0; i < list.length; i++) tot += list[i].w;
@@ -3846,10 +4003,14 @@ window.RA = window.RA || {};
     var grid = $('crateGrid'); if (!grid) return;
     var adm = Core.canCheat();
     var h = '';
-    ['skin', 'key'].forEach(function (kind) {
+    ['skin', 'key', 'pattern'].forEach(function (kind) {
       var c = RA.CRATES[kind];
+      if (!c) return;
       var isKey = c.currency === 'keys';
       var curIcon = isKey ? 'i-key' : 'i-pickles';
+      var pc = { rare: 0, epic: 0, legendary: 0 };
+      RA.SKINS.forEach(function (sk) { if (sk.id !== 'classic' && (!c.patternOnly || (sk.pat | 0) > 0) && pc[sk.rarity] != null) pc[sk.rarity]++; });
+      var poolTxt = (c.patternOnly ? '패턴 스킨' : '무기 스킨') + ' ' + (pc.rare + pc.epic + pc.legendary) + '종 · 희귀 ' + pc.rare + ' · 영웅 ' + pc.epic + ' · 전설 ' + pc.legendary;
       var oddsHtml = c.odds.map(function (o) {
         var rar = o.rarity ? RA.RARITIES[o.rarity] : null;
         var col = rar ? rar.color : (o.kind === 'coins' ? '#2ed573' : '#f2a900');
@@ -3860,6 +4021,7 @@ window.RA = window.RA || {};
         '<div class="cc-art"><div class="cc-box"><svg class="ic"><use href="#i-crate"></use></svg></div><span class="cc-glow"></span></div>' +
         '<div class="cc-body"><div class="cc-head"><b>' + c.name + '</b><em>' + c.sub + '</em></div>' +
         '<p class="cc-desc">' + c.tagline + '</p>' +
+        '<div class="cc-pool">' + poolTxt + '</div>' +
         '<div class="cc-odds"><span class="cc-odds-t">확률</span>' + oddsHtml + '</div>' +
         '<button class="crate-buy" data-buy="' + kind + '">' + priceHtml + '</button></div></section>';
     });
@@ -3888,7 +4050,7 @@ window.RA = window.RA || {};
       Core.addKeys(roll.amount);
       reward = { kind: 'keys', amount: roll.amount, rarity: 'epic', name: roll.label, sub: 'BONUS KEY', note: '+' + roll.amount + ' 열쇠 지급! 상자 한 번 더 가능!', icon: 'i-key' };
     } else {
-      var pool = crateSkinPool(roll.rarity);
+      var pool = crateSkinPool(roll.rarity, !!c.patternOnly);
       var sk = pool[Math.floor(Math.random() * pool.length)] || RA.SKINS[1];
       var owned = !!s['skin_own_' + sk.id];
       var wid = G.armoryWeapon || 'ar';
@@ -3936,7 +4098,7 @@ window.RA = window.RA || {};
       } else if (kind === 'key' && i % 7 === 3) {
         tiles.push(tileHtml('common', 'i-key', i % 2 ? '+2 🔑' : '+4 🔑'));
       } else {
-        var all = RA.SKINS.filter(function (x) { return x.id !== 'classic'; });
+        var all = RA.SKINS.filter(function (x) { return x.id !== 'classic' && (!c.patternOnly || (x.pat | 0) > 0); });
         var sk = all[Math.floor(Math.random() * all.length)];
         var wd = RA.WEAPONS[wlist[Math.floor(Math.random() * wlist.length)]];
         tiles.push(tileHtml(sk.rarity, 'i-' + wd.icon, sk.name));
@@ -4772,8 +4934,10 @@ window.RA = window.RA || {};
       mapId: 'arena', diff: 'normal', pstats: { kills: 0, deaths: 0, headshots: 0, damage: 0 },
       comboT: 0, comboN: 0, stateTimer: 0, countdown: 0, bannerT: 0, calloutT: 0, armoryWeapon: 'ar', armoryTab: 'skins', armoryCat: 'all', armorySlot: null, quests: null,
       crateBusy: false, crateLast: null, boardOpen: false, boardPinned: false, boardHeld: false,
+      armorySkinFilter: 'all', armorySkinPreset: 1,
       spectate: null
     };
+    G.armorySkinPreset = G.save.skin_preset_cur || 1;
     G.quests = loadQuests();
     G.achv = loadAchv();
     G.sel.mode = G.save.mode; G.sel.map = G.save.map; G.sel.diff = G.save.diff; G.sel.topSize = G.save.top_size; G.sel.teamSize = G.save.team_size;

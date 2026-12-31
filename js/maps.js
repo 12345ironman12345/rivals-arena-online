@@ -2600,7 +2600,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '22.2';
+  RA.VERSION = '23.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2786,7 +2786,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '22.2';
+  RA.VERSION = '23.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {
@@ -2932,28 +2932,33 @@ window.RA = window.RA || {};
            SVG <pattern> in the armory art (weaponart.js). 0 = plain classic paint.
      keyPrice : unlocked with 🔑 Keys (earned by play). 💠 Riva stays admin-granted only. */
   RA.SKINS = [
-    { id: 'classic', name: '클래식', sub: 'CLASSIC', price: 0, pat: 0, rarity: 'common', desc: '제식 기본 도색', dark: '#2b3444', body: '#4a596e', accent: '#93abc6', glow: '#cfe6ff', proj: '#ffffff' },
-    { id: 'neon', name: '네온 시안', sub: 'NEON CYAN', keyPrice: 2, pat: 1, rarity: 'rare', desc: '일렉트릭 시안 발광 격자', dark: '#0a2730', body: '#12414f', accent: '#00E5FF', glow: '#7ff8ff', proj: '#3df2ff', bg: 'repeating-linear-gradient(115deg, rgba(0,229,255,.85) 0 2px, transparent 2px 14px)' },
-    { id: 'crimson', name: '크림슨 퓨리', sub: 'CRIMSON FURY', keyPrice: 2, pat: 2, rarity: 'rare', desc: '핏빛 크림슨 에너지 핏줄', dark: '#360b14', body: '#5a1622', accent: '#FF3B5C', glow: '#ff8a9c', proj: '#ff4d68', bg: 'repeating-linear-gradient(120deg, rgba(255,59,92,.55) 0 3px, rgba(54,11,20,.1) 3px 12px)' },
-    { id: 'gold', name: '골드 다마스쿠스', sub: 'GOLD DAMASCUS', keyPrice: 3, pat: 3, rarity: 'epic', desc: '흐르는 황금 물결 무늬', dark: '#2a2210', body: '#4a3b17', accent: '#FFC93C', glow: '#ffe9a0', proj: '#ffd95a', bg: 'repeating-linear-gradient(100deg, rgba(255,201,60,.75) 0 4px, rgba(74,59,23,.5) 4px 10px)' },
-    { id: 'cyber', name: '사이버 회로', sub: 'CYBER CIRCUIT', keyPrice: 4, pat: 4, rarity: 'epic', desc: '발광 PCB 회로 네온', dark: '#1e0f36', body: '#33205c', accent: '#B15CFF', glow: '#e3b8ff', proj: '#c77dff', bg: 'linear-gradient(rgba(177,92,255,.30) 1px, transparent 1px) 0 0/12px 12px, linear-gradient(90deg, rgba(177,92,255,.30) 1px, transparent 1px) 0 0/12px 12px' },
-    { id: 'ice', name: '아이스 크리스탈', sub: 'ICE CRYSTAL', keyPrice: 5, pat: 5, rarity: 'legendary', desc: '빙결 결정 패싯 코팅', dark: '#0d263f', body: '#17456b', accent: '#9BE7FF', glow: '#ecfcff', proj: '#c8f5ff', bg: 'conic-gradient(from 45deg at 30% 30%, rgba(155,231,255,.5), transparent 25%, rgba(155,231,255,.4) 50%, transparent 75%, rgba(155,231,255,.5))' },
+    { id: 'classic', name: '클래식', sub: 'CLASSIC', price: 0, pat: 0, rarity: 'common', desc: '제식 기본 도색', dark: '#2b3444', body: '#4a596e', accent: '#93abc6', glow: '#cfe6ff', proj: '#ffffff' , fx: { tr:'#ffffff', tr2:'#dfe9ff', muzzle:'#ffe9c4', spark:'#ffe2b8', feed:'#cfe6ff' } },
+    { id: 'neon', name: '네온 시안', sub: 'NEON CYAN', keyPrice: 2, pat: 1, rarity: 'rare', desc: '일렉트릭 시안 발광 격자', dark: '#0a2730', body: '#12414f', accent: '#00E5FF', glow: '#7ff8ff', proj: '#3df2ff', bg: 'repeating-linear-gradient(115deg, rgba(0,229,255,.85) 0 2px, transparent 2px 14px)' , fx: { tr:'#2df3ff', tr2:'#b9fbff', muzzle:'#7ff8ff', spark:'#5ff6ff', feed:'#00e5ff' } },
+    { id: 'crimson', name: '크림슨 퓨리', sub: 'CRIMSON FURY', keyPrice: 2, pat: 2, rarity: 'rare', desc: '핏빛 크림슨 에너지 핏줄', dark: '#360b14', body: '#5a1622', accent: '#FF3B5C', glow: '#ff8a9c', proj: '#ff4d68', bg: 'repeating-linear-gradient(120deg, rgba(255,59,92,.55) 0 3px, rgba(54,11,20,.1) 3px 12px)' , fx: { tr:'#ff4d68', tr2:'#ffb3c0', muzzle:'#ff8a9c', spark:'#ff6b82', feed:'#ff3b5c' } },
+    { id: 'gold', name: '골드 다마스쿠스', sub: 'GOLD DAMASCUS', keyPrice: 3, pat: 3, rarity: 'epic', desc: '흐르는 황금 물결 무늬', dark: '#2a2210', body: '#4a3b17', accent: '#FFC93C', glow: '#ffe9a0', proj: '#ffd95a', bg: 'repeating-linear-gradient(100deg, rgba(255,201,60,.75) 0 4px, rgba(74,59,23,.5) 4px 10px)' , fx: { tr:'#ffd24a', tr2:'#fff2b8', muzzle:'#ffe9a0', spark:'#ffe066', feed:'#ffc93c' } },
+    { id: 'cyber', name: '사이버 회로', sub: 'CYBER CIRCUIT', keyPrice: 4, pat: 4, rarity: 'epic', desc: '발광 PCB 회로 네온', dark: '#1e0f36', body: '#33205c', accent: '#B15CFF', glow: '#e3b8ff', proj: '#c77dff', bg: 'linear-gradient(rgba(177,92,255,.30) 1px, transparent 1px) 0 0/12px 12px, linear-gradient(90deg, rgba(177,92,255,.30) 1px, transparent 1px) 0 0/12px 12px' , fx: { tr:'#c77dff', tr2:'#ecd6ff', muzzle:'#e3b8ff', spark:'#d09cff', feed:'#b15cff' } },
+    { id: 'ice', name: '아이스 크리스탈', sub: 'ICE CRYSTAL', keyPrice: 5, pat: 5, rarity: 'legendary', desc: '빙결 결정 패싯 코팅', dark: '#0d263f', body: '#17456b', accent: '#9BE7FF', glow: '#ecfcff', proj: '#c8f5ff', bg: 'conic-gradient(from 45deg at 30% 30%, rgba(155,231,255,.5), transparent 25%, rgba(155,231,255,.4) 50%, transparent 75%, rgba(155,231,255,.5))' , fx: { tr:'#9be7ff', tr2:'#ffffff', muzzle:'#d9f7ff', spark:'#c8f5ff', feed:'#7fd8ff' } },
     /* ---- v5.0 ---- */
-    { id: 'sunset', name: '선셋 오렌지', sub: 'SUNSET ORANGE', keyPrice: 2, pat: 6, rarity: 'rare', desc: '노을빛 오렌지 그라데이션', dark: '#3a1a0c', body: '#6b2f14', accent: '#FF8A3D', glow: '#ffd0a0', proj: '#ff9a4d', bg: 'linear-gradient(180deg, rgba(255,208,160,.7), rgba(255,138,61,.5) 45%, rgba(140,40,90,.55))' },
-    { id: 'emerald', name: '에메랄드 베놈', sub: 'EMERALD VENOM', keyPrice: 4, pat: 7, rarity: 'epic', desc: '보석 패싯 에메랄드 발광', dark: '#0a2a1a', body: '#145236', accent: '#2ee68a', glow: '#aaffd0', proj: '#4dff9e', bg: 'repeating-linear-gradient(60deg, rgba(46,230,138,.45) 0 6px, rgba(10,42,26,.4) 6px 14px)' },
-    { id: 'midnight', name: '미드나잇 카본', sub: 'MIDNIGHT CARBON', keyPrice: 2, pat: 8, rarity: 'rare', desc: '심야 전술 카본 위브', dark: '#0b0f1a', body: '#1b2438', accent: '#5c7cff', glow: '#a0b8ff', proj: '#8aa4ff', bg: 'repeating-linear-gradient(45deg, rgba(92,124,255,.18) 0 3px, rgba(11,15,26,.6) 3px 6px)' },
-    { id: 'prism', name: '크로마 프리즘', sub: 'CHROMA PRISM', keyPrice: 6, pat: 9, rarity: 'legendary', desc: '무지개빛 프리즘 순환 코팅', dark: '#1a0f2e', body: '#2e2466', accent: '#ff5cf0', glow: '#7df9ff', proj: '#ffe45c', bg: 'linear-gradient(115deg, #ff5cf0, #ffe45c, #7df9ff, #8f7bff, #ff5cf0)' },
+    { id: 'sunset', name: '선셋 오렌지', sub: 'SUNSET ORANGE', keyPrice: 2, pat: 6, rarity: 'rare', desc: '노을빛 오렌지 그라데이션', dark: '#3a1a0c', body: '#6b2f14', accent: '#FF8A3D', glow: '#ffd0a0', proj: '#ff9a4d', bg: 'linear-gradient(180deg, rgba(255,208,160,.7), rgba(255,138,61,.5) 45%, rgba(140,40,90,.55))' , fx: { tr:'#ff9a4d', tr2:'#ffd9a8', muzzle:'#ffc07a', spark:'#ffb066', feed:'#ff8a3d' } },
+    { id: 'emerald', name: '에메랄드 베놈', sub: 'EMERALD VENOM', keyPrice: 4, pat: 7, rarity: 'epic', desc: '보석 패싯 에메랄드 발광', dark: '#0a2a1a', body: '#145236', accent: '#2ee68a', glow: '#aaffd0', proj: '#4dff9e', bg: 'repeating-linear-gradient(60deg, rgba(46,230,138,.45) 0 6px, rgba(10,42,26,.4) 6px 14px)' , fx: { tr:'#4dff9e', tr2:'#c6ffe0', muzzle:'#aaffd0', spark:'#6bffab', feed:'#2ee68a' } },
+    { id: 'midnight', name: '미드나잇 카본', sub: 'MIDNIGHT CARBON', keyPrice: 2, pat: 8, rarity: 'rare', desc: '심야 전술 카본 위브', dark: '#0b0f1a', body: '#1b2438', accent: '#5c7cff', glow: '#a0b8ff', proj: '#8aa4ff', bg: 'repeating-linear-gradient(45deg, rgba(92,124,255,.18) 0 3px, rgba(11,15,26,.6) 3px 6px)' , fx: { tr:'#8aa4ff', tr2:'#d0dcff', muzzle:'#a0b8ff', spark:'#9db4ff', feed:'#5c7cff' } },
+    { id: 'prism', name: '크로마 프리즘', sub: 'CHROMA PRISM', keyPrice: 6, pat: 9, rarity: 'legendary', desc: '무지개빛 프리즘 순환 코팅', dark: '#1a0f2e', body: '#2e2466', accent: '#ff5cf0', glow: '#7df9ff', proj: '#ffe45c', bg: 'linear-gradient(115deg, #ff5cf0, #ffe45c, #7df9ff, #8f7bff, #ff5cf0)' , fx: { tr:'#ff5cf0', tr2:'#7df9ff', muzzle:'#ffe45c', spark:'#7df9ff', feed:'#ff5cf0', rainbow:true } },
     /* ---- v22.2 new patterned skins ---- */
-    { id: 'carbon', name: '카본 파이버', sub: 'CARBON FIBER', keyPrice: 3, pat: 10, rarity: 'rare', desc: '대각선 우븐 카본 + 실버 스레드', dark: '#14171d', body: '#232830', accent: '#aeb9c6', glow: '#e6eef7', proj: '#dfe9f5', bg: 'repeating-linear-gradient(45deg, #14171d 0 5px, #2c333d 5px 10px), repeating-linear-gradient(-45deg, rgba(174,185,198,.25) 0 2px, transparent 2px 10px)' },
-    { id: 'galaxy', name: '갤럭시 성운', sub: 'GALAXY NEBULA', keyPrice: 5, pat: 11, rarity: 'legendary', desc: '별빛과 성운이 흐르는 우주', dark: '#120a2e', body: '#2b1c5e', accent: '#b388ff', glow: '#8fe3ff', proj: '#c69dff', bg: 'radial-gradient(circle at 30% 30%, #b388ff 0 3%, transparent 25%), radial-gradient(circle at 70% 65%, #8fe3ff 0 3%, transparent 28%), linear-gradient(140deg, #120a2e, #2b1c5e 55%, #0a1030)' },
-    { id: 'magma', name: '용암 크랙', sub: 'MAGMA CRACK', keyPrice: 5, pat: 12, rarity: 'legendary', desc: '흑요석을 가르는 발광 균열', dark: '#1a0e0a', body: '#3a1a10', accent: '#ff6a1a', glow: '#ffd05a', proj: '#ff7a2e', bg: 'radial-gradient(circle at 30% 40%, rgba(255,106,26,.8), transparent 35%), radial-gradient(circle at 75% 70%, rgba(255,208,90,.55), transparent 30%), linear-gradient(160deg, #1a0e0a, #3a1a10)' },
-    { id: 'tiger', name: '타이거 스트라이프', sub: 'TIGER STRIPE', keyPrice: 3, pat: 13, rarity: 'epic', desc: '호랑이 줄무늬 오렌지', dark: '#241a08', body: '#c9761a', accent: '#ffb52e', glow: '#ffe08a', proj: '#ffc84d', bg: 'repeating-linear-gradient(100deg, #c9761a 0 10px, #1a1206 10px 18px)' },
-    { id: 'pixel_camo', name: '디지털 카모', sub: 'DIGITAL CAMO', keyPrice: 3, pat: 14, rarity: 'epic', desc: '픽셀 블록 디지털 위장', dark: '#20261c', body: '#55603f', accent: '#97a86b', glow: '#d7e6a8', proj: '#b9d07a', bg: 'conic-gradient(#55603f 25%, #97a86b 0 50%, #20261c 0 75%, #97a86b 0) 0 0/16px 16px' },
-    { id: 'holo', name: '홀로그램', sub: 'HOLOGRAM', keyPrice: 6, pat: 15, rarity: 'legendary', desc: '무지갯빛 스캔라인 홀로그램', dark: '#0b1c2a', body: '#1f4a5e', accent: '#62f0ff', glow: '#ff9df5', proj: '#8ff6ff', bg: 'linear-gradient(115deg, rgba(98,240,255,.7), rgba(255,157,245,.6), rgba(255,228,92,.6), rgba(98,240,255,.7))' },
-    { id: 'sakura', name: '사쿠라 에디션', sub: 'SAKURA EDITION', keyPrice: 5, pat: 16, rarity: 'legendary', desc: '파스텔 벚꽃잎 + 골드 포인트', dark: '#3a1f2c', body: '#d76a8f', accent: '#ffc0d6', glow: '#fff1f6', proj: '#ffb3cf', bg: 'radial-gradient(circle at 25% 30%, rgba(255,192,214,.95) 0 8%, transparent 9%), radial-gradient(circle at 70% 70%, rgba(255,241,246,.9) 0 7%, transparent 8%), linear-gradient(150deg, #ffd9e6, #d76a8f)' },
-    { id: 'void', name: '보이드 글로우', sub: 'VOID GLOW', keyPrice: 7, pat: 17, rarity: 'legendary', desc: '심연의 보랏빛 소용돌이', dark: '#08060f', body: '#1a1230', accent: '#8d4dff', glow: '#c9a6ff', proj: '#a76bff', bg: 'radial-gradient(circle at 50% 55%, rgba(141,77,255,.8), rgba(8,6,15,.9) 70%)' },
-    { id: 'crimson_dragon', name: '크림슨 드래곤', sub: 'CRIMSON DRAGON', keyPrice: 6, pat: 18, rarity: 'legendary', desc: '용비늘 크림슨 + 골드 엣지', dark: '#2a0609', body: '#6e1017', accent: '#ff3b30', glow: '#ffcf6b', proj: '#ff5a4a', bg: 'repeating-radial-gradient(circle at 0 0, #6e1017 0 8px, #ffcf6b 8px 9px, transparent 9px 12px)' }
+    { id: 'carbon', name: '카본 파이버', sub: 'CARBON FIBER', keyPrice: 3, pat: 10, rarity: 'rare', desc: '대각선 우븐 카본 + 실버 스레드', dark: '#14171d', body: '#232830', accent: '#aeb9c6', glow: '#e6eef7', proj: '#dfe9f5', bg: 'repeating-linear-gradient(45deg, #14171d 0 5px, #2c333d 5px 10px), repeating-linear-gradient(-45deg, rgba(174,185,198,.25) 0 2px, transparent 2px 10px)' , fx: { tr:'#dfe9f5', tr2:'#ffffff', muzzle:'#e6eef7', spark:'#cfdbe8', feed:'#aeb9c6' } },
+    { id: 'galaxy', name: '갤럭시 성운', sub: 'GALAXY NEBULA', keyPrice: 5, pat: 11, rarity: 'legendary', desc: '별빛과 성운이 흐르는 우주', dark: '#120a2e', body: '#2b1c5e', accent: '#b388ff', glow: '#8fe3ff', proj: '#c69dff', bg: 'radial-gradient(circle at 30% 30%, #b388ff 0 3%, transparent 25%), radial-gradient(circle at 70% 65%, #8fe3ff 0 3%, transparent 28%), linear-gradient(140deg, #120a2e, #2b1c5e 55%, #0a1030)' , fx: { tr:'#c69dff', tr2:'#8fe3ff', muzzle:'#b388ff', spark:'#9fd8ff', feed:'#b388ff' } },
+    { id: 'magma', name: '용암 크랙', sub: 'MAGMA CRACK', keyPrice: 5, pat: 12, rarity: 'legendary', desc: '흑요석을 가르는 발광 균열', dark: '#1a0e0a', body: '#3a1a10', accent: '#ff6a1a', glow: '#ffd05a', proj: '#ff7a2e', bg: 'radial-gradient(circle at 30% 40%, rgba(255,106,26,.8), transparent 35%), radial-gradient(circle at 75% 70%, rgba(255,208,90,.55), transparent 30%), linear-gradient(160deg, #1a0e0a, #3a1a10)' , fx: { tr:'#ff7a2e', tr2:'#ffd05a', muzzle:'#ffb04a', spark:'#ff9a3c', feed:'#ff6a1a' } },
+    { id: 'tiger', name: '타이거 스트라이프', sub: 'TIGER STRIPE', keyPrice: 3, pat: 13, rarity: 'epic', desc: '호랑이 줄무늬 오렌지', dark: '#241a08', body: '#c9761a', accent: '#ffb52e', glow: '#ffe08a', proj: '#ffc84d', bg: 'repeating-linear-gradient(100deg, #c9761a 0 10px, #1a1206 10px 18px)' , fx: { tr:'#ffc84d', tr2:'#ffe9a8', muzzle:'#ffe08a', spark:'#ffd166', feed:'#ffb52e' } },
+    { id: 'pixel_camo', name: '디지털 카모', sub: 'DIGITAL CAMO', keyPrice: 3, pat: 14, rarity: 'epic', desc: '픽셀 블록 디지털 위장', dark: '#20261c', body: '#55603f', accent: '#97a86b', glow: '#d7e6a8', proj: '#b9d07a', bg: 'conic-gradient(#55603f 25%, #97a86b 0 50%, #20261c 0 75%, #97a86b 0) 0 0/16px 16px' , fx: { tr:'#b9d07a', tr2:'#e2f0b8', muzzle:'#d7e6a8', spark:'#c8dd8e', feed:'#97a86b' } },
+    { id: 'holo', name: '홀로그램', sub: 'HOLOGRAM', keyPrice: 6, pat: 15, rarity: 'legendary', desc: '무지갯빛 스캔라인 홀로그램', dark: '#0b1c2a', body: '#1f4a5e', accent: '#62f0ff', glow: '#ff9df5', proj: '#8ff6ff', bg: 'linear-gradient(115deg, rgba(98,240,255,.7), rgba(255,157,245,.6), rgba(255,228,92,.6), rgba(98,240,255,.7))' , fx: { tr:'#8ff6ff', tr2:'#ff9df5', muzzle:'#62f0ff', spark:'#a6f8ff', feed:'#62f0ff' } },
+    { id: 'sakura', name: '사쿠라 에디션', sub: 'SAKURA EDITION', keyPrice: 5, pat: 16, rarity: 'legendary', desc: '파스텔 벚꽃잎 + 골드 포인트', dark: '#3a1f2c', body: '#d76a8f', accent: '#ffc0d6', glow: '#fff1f6', proj: '#ffb3cf', bg: 'radial-gradient(circle at 25% 30%, rgba(255,192,214,.95) 0 8%, transparent 9%), radial-gradient(circle at 70% 70%, rgba(255,241,246,.9) 0 7%, transparent 8%), linear-gradient(150deg, #ffd9e6, #d76a8f)' , fx: { tr:'#ffb3cf', tr2:'#fff1f6', muzzle:'#ffc0d6', spark:'#ffd0e2', feed:'#ff8ab5' } },
+    { id: 'void', name: '보이드 글로우', sub: 'VOID GLOW', keyPrice: 7, pat: 17, rarity: 'legendary', desc: '심연의 보랏빛 소용돌이', dark: '#08060f', body: '#1a1230', accent: '#8d4dff', glow: '#c9a6ff', proj: '#a76bff', bg: 'radial-gradient(circle at 50% 55%, rgba(141,77,255,.8), rgba(8,6,15,.9) 70%)' , fx: { tr:'#a76bff', tr2:'#d9bfff', muzzle:'#c9a6ff', spark:'#b98aff', feed:'#8d4dff' } },
+    { id: 'crimson_dragon', name: '크림슨 드래곤', sub: 'CRIMSON DRAGON', keyPrice: 6, pat: 18, rarity: 'legendary', desc: '용비늘 크림슨 + 골드 엣지', dark: '#2a0609', body: '#6e1017', accent: '#ff3b30', glow: '#ffcf6b', proj: '#ff5a4a', bg: 'repeating-radial-gradient(circle at 0 0, #6e1017 0 8px, #ffcf6b 8px 9px, transparent 9px 12px)' , fx: { tr:'#ff5a4a', tr2:'#ffcf6b', muzzle:'#ff8a5a', spark:'#ffb04a', feed:'#ff3b30' } }
   ];
+  /* v23.0 — every skin carries a firing-effect palette (fx): tracer ribbon, tracer core, muzzle flash,
+     impact spark and killfeed accent. Prism cycles the hue over time (rainbow: true). */
+  RA.SKINS.forEach(function (s) {
+    if (!s.fx) s.fx = { tr: s.proj || '#ffffff', tr2: '#ffffff', muzzle: s.glow || '#ffffff', spark: s.proj || '#ffffff', feed: s.accent || '#ffffff' };
+  });
   RA.SKIN_BY_ID = {};
   RA.SKINS.forEach(function (s) { RA.SKIN_BY_ID[s.id] = s; });
 
@@ -3294,7 +3299,7 @@ window.RA = window.RA || {};
   RA.CRATES = {
     skin: {
       id: 'skin', name: '스킨 상자', sub: 'SKIN CRATE', price: 150, currency: 'coins',
-      tagline: '무기 스킨 1종 확정! 희귀 · 영웅 · 전설 등급이 들어 있습니다.',
+      tagline: '무기 스킨 1종 확정! 희귀 · 영웅 · 전설 등급 + 패턴 스킨 18종(클래식 제외)이 들어 있습니다.',
       odds: [
         { rarity: 'rare', label: '희귀 스킨', w: 62 },
         { rarity: 'epic', label: '영웅 스킨', w: 30 },
@@ -3304,7 +3309,7 @@ window.RA = window.RA || {};
     },
     key: {
       id: 'key', name: '열쇠 상자', sub: 'KEY CRATE', price: 3, currency: 'keys',
-      tagline: '무기 스킨 또는 보너스 열쇠까지 한 번에! (리바는 나오지 않습니다)',
+      tagline: '무기 스킨(패턴 18종 포함) 또는 보너스 열쇠까지 한 번에! (리바는 나오지 않습니다)',
       odds: [
         { kind: 'skin', rarity: 'rare', label: '희귀 스킨', w: 38 },
         { kind: 'skin', rarity: 'epic', label: '영웅 스킨', w: 14 },
@@ -3312,6 +3317,17 @@ window.RA = window.RA || {};
         { kind: 'keys', amount: 2, label: '열쇠 +2', w: 20 },
         { kind: 'keys', amount: 4, label: '열쇠 +4', w: 14 },
         { kind: 'keys', amount: 3, label: '열쇠 +3', w: 10 }
+      ],
+      dupRefund: { rare: 1, epic: 1, legendary: 1 }
+    },
+    /* v23.0 — pattern skin crate: 🔑 Keys only, always a procedural pattern skin (classic excluded) */
+    pattern: {
+      id: 'pattern', name: '패턴 스킨 상자', sub: 'PATTERN CRATE', price: 4, currency: 'keys', patternOnly: true,
+      tagline: '패턴·재질 스킨 18종(클래식 제외) 중 1종 확정! 중복 보유 시 +1 🔑로 환급됩니다.',
+      odds: [
+        { rarity: 'rare', label: '희귀 패턴', w: 50 },
+        { rarity: 'epic', label: '영웅 패턴', w: 32 },
+        { rarity: 'legendary', label: '전설 패턴', w: 18 }
       ],
       dupRefund: { rare: 1, epic: 1, legendary: 1 }
     }

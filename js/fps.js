@@ -92,9 +92,31 @@ window.RA = window.RA || {};
     if (w && w.opSkin) return w.opSkin;
     return RA.SKIN_BY_ID[G.save['skin_' + wid] || 'classic'] || RA.SKINS[0];
   }
+  /* v23.0 — skin-driven firing FX palette: tracer ribbon (tr) + core (tr2) · muzzle flash tint · impact spark · killfeed accent.
+     Prism (rainbow:true) cycles its hue over time so every shot is a different rainbow band. */
+  function hslHex(h, sat, l) {
+    h = ((h % 1) + 1) % 1;
+    function hue2rgb(p2, q2, t) { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1 / 6) return p2 + (q2 - p2) * 6 * t; if (t < 1 / 2) return q2; if (t < 2 / 3) return p2 + (q2 - p2) * (2 / 3 - t) * 6; return p2; }
+    var q = l < 0.5 ? l * (1 + sat) : l + sat - l * sat, p2 = 2 * l - q;
+    var r = hue2rgb(p2, q, h + 1 / 3), g = hue2rgb(p2, q, h), b = hue2rgb(p2, q, h - 1 / 3);
+    function hx(v) { var n = Math.round(Math.max(0, Math.min(255, v * 255))); return (n < 16 ? '0' : '') + n.toString(16); }
+    return '#' + hx(r) + hx(g) + hx(b);
+  }
+  function skinFx(skin) {
+    var fx = skin && skin.fx;
+    if (!fx) return { tr: (skin && skin.proj) || '#ffffff', tr2: '#ffffff', muzzle: (skin && skin.glow) || '#ffffff', spark: (skin && skin.proj) || '#ffffff', feed: (skin && skin.accent) || '#ffffff' };
+    if (fx.rainbow) {
+      var t = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) / 1000;
+      var h1 = (t * 0.85) % 1;
+      return { tr: hslHex(h1, 1, 0.62), tr2: hslHex(h1 + 0.33, 1, 0.74), muzzle: hslHex(h1 + 0.66, 1, 0.70), spark: hslHex(h1 + 0.45, 1, 0.70), feed: hslHex(h1, 1, 0.62), rainbow: true };
+    }
+    return fx;
+  }
+  function fxOf(wid) { return skinFx(skinOf(wid)); }
   function col4(hex, em) { var c = Geo.hexRGB(hex); return [c[0], c[1], c[2], em ? (em > 1 ? 2 : 1) : 0]; }
 
   var FPS = RA.FPS = {};
+  FPS.skinFx = skinFx; FPS.fxOf = fxOf;
   FPS.IN = IN; FPS.FX = FX;
   FPS.vmMuzzle = vmMuzzle;
   FPS.view = { fov: 80, scoped: false, eyeH: EYE, danceY: 0 };
@@ -807,9 +829,9 @@ window.RA = window.RA || {};
     });
     if (FX.shells.length > 22) FX.shells.shift();
   }
-  function addTracer(x1, y1, z1, x2, y2, z2, color, life, w) {
+  function addTracer(x1, y1, z1, x2, y2, z2, color, life, w, c2) {
     if (FX.tracers.length > 70) FX.tracers.shift();
-    FX.tracers.push({ x1: x1, y1: y1, z1: z1, x2: x2, y2: y2, z2: z2, t: 0, life: life || 0.08, color: color || '#fff', w: w || 1.6 });
+    FX.tracers.push({ x1: x1, y1: y1, z1: z1, x2: x2, y2: y2, z2: z2, t: 0, life: life || 0.08, color: color || '#fff', c2: c2 || '#ffffff', w: w || 1.6 });
   }
   function addParts(x, y, z, n, color, speed, life, size, grav) {
     if (FX.parts.length > 240) n = Math.min(n, 4);
@@ -1233,7 +1255,7 @@ window.RA = window.RA || {};
   }
 
   function shootGun(p, w, fromBurst) {
-    var skin = skinOf(w.id);
+    var skin = skinOf(w.id), fx = skinFx(skin);
     if (cheatInfAmmo()) { if (w.mag !== Infinity) p.ammo[w.id] = w.mag; } else p.ammo[w.id]--;
     p.fireCd = (w.burst && w.burst > 1) ? (w.burstGap || 0.06) : w.interval;
     kickViewmodel(p, w);
@@ -1253,7 +1275,7 @@ window.RA = window.RA || {};
       p.dualSide = p.dualSide ? 0 : 1;
     }
     var flSize = (w.pellets || 1) > 1 ? 0.55 : (w.scope ? 0.5 : ((w.id === 'rpg' || w.id === 'plasma_rpg') ? 0.55 : (w.flame ? 0.38 : 0.32)));
-    addFlash(mw[0], mw[1], mw[2], flSize, skin.proj, 0.055);
+    addFlash(mw[0], mw[1], mw[2], flSize, fx.muzzle, 0.055);
     if (w.flame) {
       var fdir0 = aimDir(p.yaw, p.pitch);
       for (var fpi = 0; fpi < 3; fpi++) {
@@ -1272,7 +1294,7 @@ window.RA = window.RA || {};
     var up = [-Math.sin(p.yaw) * Math.sin(p.pitch), Math.cos(p.pitch), -Math.cos(p.yaw) * Math.sin(p.pitch)];
     var map = G.map, hitAny = false;
     var pellets = w.pellets || 1;
-    var projCol = w.fxColor || skin.proj || '#fff';
+    var projCol = fx.tr, projCore = fx.tr2, sparkCol = fx.spark;
 
     for (var i = 0; i < pellets; i++) {
       var rr = Math.sqrt(Math.random()) * spread, th = Math.random() * Math.PI * 2;
@@ -1300,7 +1322,7 @@ window.RA = window.RA || {};
         }
       }
       var ex = mw[0] + dx * bestT, ey = mw[1] + dy * bestT, ez = mw[2] + dz * bestT;
-      addTracer(mw[0], mw[1], mw[2], ex, ey, ez, projCol, 0.085, pellets > 1 ? 1.4 : 2.1);
+      addTracer(mw[0], mw[1], mw[2], ex, ey, ez, projCol, 0.085, pellets > 1 ? 1.4 : 2.1, projCore);
 
       if (hitEnt) {
         hitAny = true;
@@ -1310,7 +1332,8 @@ window.RA = window.RA || {};
           mult = bestT <= f0 ? 1 : (bestT >= f1 ? fm : lerp(1, fm, (bestT - f0) / (f1 - f0)));
         }
         var dmg = w.dmg * mult * (hitHead ? w.headMul : 1);
-        FPS.fxHitSpark(ex, ey, ez, hexCol('#ff9d6e'), hitHead);
+        FPS.fxHitSpark(ex, ey, ez, hexCol(sparkCol), hitHead);
+        addFlash(ex, ey, ez, 0.15, sparkCol, 0.05);
         RA.Core.damageEnt(hitEnt, dmg, p, hitHead, w.id, ex, ey, ez);
         if (w.burn) RA.Core.applyBurn(hitEnt, p, w.id, w.burn);
         if (w.slow) RA.Core.applySlow(hitEnt, w.slow.mul, w.slow.time);
@@ -1321,10 +1344,12 @@ window.RA = window.RA || {};
           var f02 = w.falloff[0], f12 = w.falloff[1], fm2 = w.falloff[2];
           tmult = bestT <= f02 ? 1 : (bestT >= f12 ? fm2 : lerp(1, fm2, (bestT - f02) / (f12 - f02)));
         }
-        FPS.fxHitSpark(ex, ey, ez, hexCol('#ffb347'), hitHead);
+        FPS.fxHitSpark(ex, ey, ez, hexCol(sparkCol), hitHead);
+        addFlash(ex, ey, ez, 0.15, sparkCol, 0.05);
         FPS.hitTarget(hitTarget, w.dmg * tmult * (hitHead ? w.headMul : 1), hitHead, ex, ey, ez);
       } else if (wh) {
-        FPS.fxHitSpark(ex, ey, ez, hexCol('#cfd8e3'), false);
+        FPS.fxHitSpark(ex, ey, ez, hexCol(sparkCol), false);
+        addFlash(ex, ey, ez, 0.13, sparkCol, 0.045);
       }
     }
     if (G.match && G.match.training) { G.train.shots++; if (hitAny) G.train.hits++; }
@@ -1352,7 +1377,7 @@ window.RA = window.RA || {};
   function doSlash(p, w) {
     var isKnife = w.id === 'knife';
     var heavy = (w.id === 'hammer' || w.id === 'axe' || w.id === 'baseball');
-    var skin = skinOf(w.id);
+    var skin = skinOf(w.id), fx = skinFx(skin), slSpark = fx.spark;
     p.fireCd = w.interval * 0.9;
     p.vmSlash = 1;
     p.vmSpin = 0; // LMB slash/stab cancels a knife spin flourish
@@ -1377,8 +1402,8 @@ window.RA = window.RA || {};
       hitAny = true;
       var back = isKnife && backstabbed(e, p);
       var dmg = back ? (w.backstab || 150) : w.dmg;
-      FPS.fxHitSpark(p.pos.x + dx * 0.8, e.pos.y + 1.2, p.pos.z + dz * 0.8, hexCol(back ? '#ffd34d' : skin.proj), back);
-      addParts(e.pos.x, e.pos.y + 1.2, e.pos.z, back ? 18 : (heavy ? 16 : 10), hexCol(back ? '#ff4d6a' : skin.proj), 6, 0.35, 0.06, 6);
+      FPS.fxHitSpark(p.pos.x + dx * 0.8, e.pos.y + 1.2, p.pos.z + dz * 0.8, hexCol(back ? '#ffd34d' : slSpark), back);
+      addParts(e.pos.x, e.pos.y + 1.2, e.pos.z, back ? 18 : (heavy ? 16 : 10), hexCol(back ? '#ff4d6a' : fx.tr), 6, 0.35, 0.06, 6);
       if (back) {
         RA.Core.showCallout('BACKSTAB!', '칼찌!', 1.6);
         RA.Sfx.play('backstab');
@@ -1396,7 +1421,7 @@ window.RA = window.RA || {};
         var tang = Math.acos(clamp((tdx * fwd[0] + tdz * fwd[2]) / td, -1, 1));
         if (tang > w.arc) continue;
         hitAny = true;
-        FPS.fxHitSpark(tg.x, 1.2, tg.z, hexCol(skin.proj), false);
+        FPS.fxHitSpark(tg.x, 1.2, tg.z, hexCol(slSpark), false);
         FPS.hitTarget(tg, w.dmg, false, tg.x, 1.2, tg.z);
       }
     }
@@ -1457,7 +1482,7 @@ window.RA = window.RA || {};
   };
 
   function fireProjectile(p, w) {
-    var skin = skinOf(w.id);
+    var skin = skinOf(w.id), fx = skinFx(skin);
     if (cheatInfAmmo()) { if (w.mag !== Infinity) p.ammo[w.id] = w.mag; } else p.ammo[w.id]--; // Infinity stays Infinity (bow)
     p.fireCd = w.interval;
     kickViewmodel(p, w);
@@ -1478,12 +1503,12 @@ window.RA = window.RA || {};
     var dz = fwd[2] + right[2] * Math.cos(th) * rr + up[2] * Math.sin(th) * rr;
     var dl = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= dl; dy /= dl; dz /= dl;
     var isRocketKind = (w.projectile === 'rocket' || w.projectile === 'plasma_rpg');
-    addFlash(mw[0], mw[1], mw[2], isRocketKind ? 0.55 : ((w.projectile === 'plasma' || w.projectile === 'flare' || w.projectile === 'frost') ? 0.3 : 0.24), (w.fxColor || skin.proj), 0.055);
+    addFlash(mw[0], mw[1], mw[2], isRocketKind ? 0.55 : ((w.projectile === 'plasma' || w.projectile === 'flare' || w.projectile === 'frost') ? 0.3 : 0.24), fx.muzzle, 0.055);
     var spd = w.projSpeed || 40;
     G.projectiles.push({
       kind: w.projectile, x: mw[0], y: mw[1], z: mw[2],
       vx: dx * spd + p.vel.x * 0.35, vy: dy * spd + (isRocketKind ? 0 : p.vel.y * 0.2), vz: dz * spd + p.vel.z * 0.35,
-      owner: p, team: p.team, weapon: w.id, color: (w.fxColor || skin.proj || '#fff'), glow: (w.fxGlow || skin.glow || '#fff'), trail: [],
+      owner: p, team: p.team, weapon: w.id, color: (w.fxColor || fx.tr), glow: (w.fxGlow || fx.tr2), trail: [],
       life: w.projLife || 3.0, spin: 0, dmg: w.dmg, headMul: w.headMul || 1, splash: w.splash || 0,
       grav: w.projGrav || 0, radius: isRocketKind ? 0.16 : (w.projectile === 'plasma' ? 0.11 : (w.projectile === 'star' ? 0.13 : 0.07)),
       burn: w.burn || null, slow: w.slow || null, slowRadius: w.slowRadius || 0, burnRadius: w.burnRadius || 0,
@@ -1497,7 +1522,7 @@ window.RA = window.RA || {};
   }
 
   function shootBeam(p, w) {
-    var skin = skinOf(w.id);
+    var skin = skinOf(w.id), fx = skinFx(skin);
     if (cheatInfAmmo()) { if (w.mag !== Infinity) p.ammo[w.id] = w.mag; } else p.ammo[w.id]--;
     p.fireCd = w.interval;
     kickViewmodel(p, w);
@@ -1534,16 +1559,17 @@ window.RA = window.RA || {};
       var h = hits[hi];
       var hx = mw[0] + fwd[0] * h.t, hy = mw[1] + fwd[1] * h.t, hz = mw[2] + fwd[2] * h.t;
       var dmg = w.dmg * (h.head ? w.headMul : 1) * ((w.pierceFull || hi === 0) ? 1 : 0.7);
-      FPS.fxHitSpark(hx, hy, hz, hexCol(w.fxGlow || skin.glow || '#9df6ff'), h.head);
+      FPS.fxHitSpark(hx, hy, hz, hexCol(fx.spark), h.head);
+      addFlash(hx, hy, hz, 0.16, fx.spark, 0.05);
       if (h.ent) RA.Core.damageEnt(h.ent, dmg, p, h.head, w.id, hx, hy, hz);
       else if (h.target) FPS.hitTarget(h.target, dmg, h.head, hx, hy, hz);
       far = Math.min(bestT, h.t + 0.6);
     }
     var ex = mw[0] + fwd[0] * far, ey = mw[1] + fwd[1] * far, ez = mw[2] + fwd[2] * far;
-    addTracer(mw[0], mw[1], mw[2], ex, ey, ez, w.fxGlow || skin.glow || '#9df6ff', 0.24, 4.6);
-    addTracer(mw[0], mw[1], mw[2], ex, ey, ez, '#ffffff', 0.2, 1.8);
-    if (w.lightning) lightningBolt3D(mw[0], mw[1], mw[2], ex, ey, ez, w.fxColor || '#6ee7ff', w.fxGlow || '#ffe45c');
-    addFlash(mw[0], mw[1], mw[2], 0.5, w.fxColor || skin.proj, 0.08);
+    addTracer(mw[0], mw[1], mw[2], ex, ey, ez, fx.tr, 0.24, 4.6, fx.tr2);
+    addTracer(mw[0], mw[1], mw[2], ex, ey, ez, fx.tr2, 0.2, 1.8, fx.tr2);
+    if (w.lightning) lightningBolt3D(mw[0], mw[1], mw[2], ex, ey, ez, w.fxColor || fx.tr, w.fxGlow || fx.tr2);
+    addFlash(mw[0], mw[1], mw[2], 0.5, fx.muzzle, 0.08);
     if (G.match && G.match.training) { G.train.shots++; if (hitAny) G.train.hits++; }
     p.shotsFired = (p.shotsFired || 0) + 1;
     if (p.ammo[w.id] <= 0) p.autoReloadT = 0.28;
@@ -3569,7 +3595,7 @@ window.RA = window.RA || {};
       var g2 = ctx.createRadialGradient(tmpP.x, tmpP.y, 0, tmpP.x, tmpP.y, fr * 2.6);
       g2.addColorStop(0, 'rgba(255,250,230,' + (fk * 0.95) + ')');
       g2.addColorStop(0.3, hexToRgba(fl.color, fk * 0.8));
-      g2.addColorStop(1, 'rgba(255,200,120,0)');
+      g2.addColorStop(1, hexToRgba(fl.color, 0));
       ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(tmpP.x, tmpP.y, fr * 2.6, 0, 6.3); ctx.fill();
     }
     // ---- v22.0 bullet tracers: hot ribbon, faded at the muzzle → bright at impact + glowing head ----
@@ -3597,15 +3623,15 @@ window.RA = window.RA || {};
       ctx.lineTo(x1 - tnx * w0, y1 - tny * w0);
       ctx.closePath(); ctx.fill();
       ctx.shadowColor = tr.color; ctx.shadowBlur = 12;
-      ctx.strokeStyle = 'rgba(255,255,255,' + (ta * 0.9).toFixed(3) + ')';
+      ctx.strokeStyle = hexToRgba(tr.c2 || '#ffffff', ta * 0.92);
       ctx.lineWidth = Math.max(0.7, tr.w * 0.5);
       ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(x1 + tux * tdl * 0.25, y1 + tuy * tdl * 0.25); ctx.lineTo(x2p, y2p); ctx.stroke();
       ctx.shadowBlur = 0;
       var hr = Math.max(1.6, tr.w * 1.5);
       var hg = ctx.createRadialGradient(x2p, y2p, 0, x2p, y2p, hr * 3.2);
-      hg.addColorStop(0, 'rgba(255,255,255,' + (ta * 0.95).toFixed(3) + ')');
-      hg.addColorStop(0.35, hexToRgba(tr.color, ta * 0.7));
+      hg.addColorStop(0, hexToRgba(tr.c2 || '#ffffff', ta * 0.95));
+      hg.addColorStop(0.45, hexToRgba(tr.color, ta * 0.78));
       hg.addColorStop(1, hexToRgba(tr.color, 0));
       ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(x2p, y2p, hr * 3.2, 0, 6.3); ctx.fill();
     }
@@ -3772,7 +3798,7 @@ window.RA = window.RA || {};
     if (p.vmSlash > 0 && p.alive && RA.WEAPONS[p.weapon] && RA.WEAPONS[p.weapon].melee) {
       var isKn2 = p.weapon === 'knife';
       var heavyArc = (p.weapon === 'hammer' || p.weapon === 'axe' || p.weapon === 'baseball');
-      var sk = skinOf(p.weapon);
+      var sk = skinOf(p.weapon), skfx = skinFx(sk);
       var q3 = 1 - p.vmSlash;
       var ccx = isKn2 ? W * 0.5 : W * 0.56, ccy = isKn2 ? H * 0.56 : H * 0.60, rad = Math.min(W, H) * (isKn2 ? 0.34 : (heavyArc ? 0.56 : 0.50));
       var a0 = (isKn2 ? -1.9 : -2.15) + q3 * (isKn2 ? 1.5 : 2.0);
@@ -3780,9 +3806,9 @@ window.RA = window.RA || {};
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
-      ctx.strokeStyle = hexToRgba(sk.glow || '#fff', Math.sin(q3 * Math.PI) * 0.92);
+      ctx.strokeStyle = hexToRgba(skfx.tr2 || '#fff', Math.sin(q3 * Math.PI) * 0.92);
       ctx.lineWidth = (isKn2 ? 8 : (heavyArc ? 20 : 15)) * (1 - q3 * 0.5);
-      ctx.shadowColor = sk.proj || '#fff'; ctx.shadowBlur = isKn2 ? 14 : (heavyArc ? 32 : 26);
+      ctx.shadowColor = skfx.tr || '#fff'; ctx.shadowBlur = isKn2 ? 14 : (heavyArc ? 32 : 26);
       ctx.beginPath(); ctx.arc(ccx, ccy, rad, a0, a0 + arcSpan * (0.5 + q3 * 0.6)); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,' + (Math.sin(q3 * Math.PI) * 0.95) + ')';
       ctx.lineWidth = isKn2 ? 2.5 : (heavyArc ? 5 : 4);
@@ -3827,21 +3853,21 @@ window.RA = window.RA || {};
       var wk = RA.WEAPONS[p.weapon];
       if (!wk.melee && !wk.grenade) {
         if (M4.project(r.proj, W, H, vmMuzzle[0], vmMuzzle[1], vmMuzzle[2], tmpP)) {
-          var sk2 = skinOf(p.weapon);
+          var sk2 = skinOf(p.weapon), fx2 = skinFx(sk2);
           var mk = clamp(p.muzzleT / 0.06, 0, 1.2) * (0.78 + Math.random() * 0.34);
           var mr = ((wk.pellets || 1) > 1 ? 54 : (wk.scope ? 52 : ((wk.id === 'rpg' || wk.id === 'plasma_rpg') ? 66 : (wk.flame ? 48 : (wk.beam ? 44 : 34))))) * (0.55 + mk * 0.6) * (H / 700 + 0.35) * 0.62;
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           var mg = ctx.createRadialGradient(tmpP.x, tmpP.y, 0, tmpP.x, tmpP.y, mr * 1.25);
-          mg.addColorStop(0, 'rgba(255,255,245,' + (0.95 * mk) + ')');
-          mg.addColorStop(0.32, hexToRgba(sk2.glow || '#fff', 0.85 * mk));
-          mg.addColorStop(1, 'rgba(255,180,80,0)');
+          mg.addColorStop(0, hexToRgba(fx2.tr2 || '#ffffff', 0.96 * mk));
+          mg.addColorStop(0.32, hexToRgba(fx2.muzzle || '#fff', 0.88 * mk));
+          mg.addColorStop(1, hexToRgba(fx2.muzzle || '#fff', 0));
           ctx.fillStyle = mg;
           ctx.beginPath(); ctx.arc(tmpP.x, tmpP.y, mr * 1.25, 0, 6.3); ctx.fill();
           ctx.translate(tmpP.x, tmpP.y);
           ctx.rotate(Math.random() * 6.3);
           var spikes = 8;
-          ctx.fillStyle = 'rgba(255,246,214,' + (0.93 * mk) + ')';
+          ctx.fillStyle = hexToRgba(fx2.tr2 || '#ffe9c4', 0.93 * mk);
           ctx.beginPath();
           for (var sp = 0; sp < spikes; sp++) {
             var aOut = sp * Math.PI * 2 / spikes, lenO = mr * (sp % 2 === 0 ? 1.7 : 1.05);
@@ -3852,7 +3878,7 @@ window.RA = window.RA || {};
           ctx.closePath(); ctx.fill();
           ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * mk) + ')';
           ctx.beginPath(); ctx.arc(0, 0, mr * 0.42, 0, 6.3); ctx.fill();
-          ctx.strokeStyle = hexToRgba(sk2.glow || '#fff', 0.85 * mk);
+          ctx.strokeStyle = hexToRgba(fx2.tr || '#fff', 0.88 * mk);
           ctx.lineWidth = 2.2; ctx.lineCap = 'round';
           for (var sj = 0; sj < 4; sj++) {
             var sa = sj * Math.PI / 2 + 0.4;

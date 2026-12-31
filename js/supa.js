@@ -34,7 +34,7 @@ window.RA = window.RA || {};
     players: null, stats: null, settingsDraft: null,
     playerQuery: '', editId: null, confirm: null, searchTimer: 0,
     audit: null, auditFilter: 'all', auditQuery: '', auditErr: false,
-    visits: null,
+    visits: null, visitDays: 7, visitsCache: {},
     dash: { q: '', filter: 'all', sort: 'rp', sel: null, draft: null, confirm: null }
   };
 
@@ -399,6 +399,34 @@ window.RA = window.RA || {};
     } catch (e) { return Promise.resolve(null); }
   };
   Supa.adminVisitStats = function () { return rpc('admin_visit_stats', { p_auth: authArg() }); };
+  /* v23.0 — range stats: p_days 7 / 30 (SQL: work/supabase_rivals_v23_visits30.sql). Falls back to the
+     v22.2 7-day RPC when the new function has not been deployed yet. */
+  Supa.adminVisitStatsDays = function (days) { return rpc('admin_visit_stats_days', { p_auth: authArg(), p_days: days || 7 }); };
+  Supa.loadVisitStats = function (days) {
+    if (!Supa.isOwner()) { Supa.ui.visits = { ok: false, error: '방문 통계는 최고관리자 전용입니다' }; return Promise.resolve(Supa.ui.visits); }
+    var d = (Number(days) === 30) ? 30 : 7;
+    Supa.ui.visitDays = d;
+    var cache = Supa.ui.visitsCache || (Supa.ui.visitsCache = {});
+    if (cache[d]) { Supa.ui.visits = cache[d]; return Promise.resolve(cache[d]); }
+    return Supa.adminVisitStatsDays(d).then(function (r) {
+      if (r && r.ok) {
+        r.range = d;
+        r.period = r.period || visitPeriod(r);
+        cache[d] = r;
+        if (Supa.ui.visitDays === d) Supa.ui.visits = r;
+        return r;
+      }
+      if (d === 7 && r && !r.offline) {
+        return Supa.adminVisitStats().then(function (r2) {
+          if (r2 && r2.ok) { r2.range = 7; r2.period = visitPeriod(r2); cache[7] = r2; if (Supa.ui.visitDays === 7) Supa.ui.visits = r2; return r2; }
+          if (Supa.ui.visitDays === 7) Supa.ui.visits = (r2 && typeof r2 === 'object') ? r2 : { ok: false };
+          return Supa.ui.visits;
+        });
+      }
+      if (Supa.ui.visitDays === d) Supa.ui.visits = (r && typeof r === 'object') ? r : { ok: false };
+      return Supa.ui.visits;
+    });
+  };
   Supa.adminListPlayers = function (search) {
     return rpc('admin_list_players', { p_auth: authArg(), p_limit: 200, p_search: (search && String(search).trim()) ? String(search).trim() : null });
   };
@@ -869,23 +897,43 @@ window.RA = window.RA || {};
     return h;
   }
 
-  /* ============================================================ v22.2 — VISITOR PANEL (total · today · live presence · 7-day chart) */
+  /* ============================================================ v22.2 — VISITOR PANEL (total · today · live presence · 7-day chart)
+     v23.0 — 7일 / 30일 range toggle · period totals · best day · daily average */
+  function visitPeriod(v) {
+    var days = (v && v.days) || [];
+    var sum = 0, hits = 0, best = { day: '', n: 0, h: 0 };
+    days.forEach(function (d) { var n = d.n | 0, h = d.h | 0; sum += n; hits += h; if (n > best.n || (n === best.n && h > (best.h | 0))) best = { day: d.day, n: n, h: h }; });
+    var len = days.length || 1;
+    return { days: len, visitors: sum, unique: null, hits: hits, avg: Math.round(sum / len * 10) / 10, best: best };
+  }
   function visitDaysHtml(v) {
     var days = (v && v.days) || [];
     var maxN = 1; days.forEach(function (d) { if ((d.n | 0) > maxN) maxN = d.n | 0; });
     var dow = ['일', '월', '화', '수', '목', '금', '토'];
-    var h = '<div class="adm-cols visit-cols">';
+    var many = days.length > 10;
+    var h = '<div class="adm-cols visit-cols' + (many ? ' v30' : '') + '">';
     for (var i = 0; i < days.length; i++) {
       var d = days[i] || {}, n = d.n | 0, hits = d.h | 0;
       var dt = new Date(String(d.day || '') + 'T00:00:00+09:00');
-      var lbl = isNaN(dt.getTime()) ? '-' : dow[dt.getDay()];
+      var lbl = isNaN(dt.getTime()) ? '-' : (many ? String(dt.getDate()) : dow[dt.getDay()]);
       var pct = n ? Math.max(14, Math.round(n / maxN * 100)) : 4;
-      h += '<div class="ac-col vc-col' + (i === days.length - 1 ? ' today' : '') + '" title="' + esc(d.day || '') + ' · 👥 ' + n + ' · 👣 ' + hits + '">' +
+      var noLbl = many && (i % 5 !== 4) && i !== days.length - 1;
+      h += '<div class="ac-col vc-col' + (i === days.length - 1 ? ' today' : '') + (noLbl ? ' vc-nolbl' : '') + '" title="' + esc(d.day || '') + ' · 👥 ' + n + ' · 👣 ' + hits + '">' +
         '<div class="ac-stack"><i class="ac-vis" style="height:' + pct + '%"></i></div>' +
         '<span class="ac-v">' + n + '</span><em>' + lbl + '</em></div>';
     }
     h += '</div>';
     return h;
+  }
+  function visitSummaryHtml(v) {
+    var pd = (v && v.period) || visitPeriod(v);
+    var best = pd.best || { day: '', n: 0, h: 0 };
+    var avg = (pd.avg == null) ? 0 : pd.avg;
+    return '<div class="visit-sum" id="visitSummary">' +
+      '<div class="vs-item"><span>기간 합계</span><b id="visitSumVal">' + fmt(pd.visitors) + '명</b><small id="visitSumSub">고유 ' + (pd.unique == null ? '-' : fmt(pd.unique)) + '명 · 방문 ' + fmt(pd.hits) + '회</small></div>' +
+      '<div class="vs-item hot"><span>최고 일 방문</span><b id="visitBestVal">' + fmt(best.n || 0) + '명</b><small id="visitBestSub">' + esc(String(best.day || '-')) + ' · ' + fmt(best.h || 0) + '회</small></div>' +
+      '<div class="vs-item"><span>일평균</span><b id="visitAvgVal">' + avg + '명</b><small>하루 평균 방문자</small></div>' +
+      '</div>';
   }
   function visitOnlineTxt() {
     var ol = Mod.onlineList(), lobbyN = 0, roomN = 0;
@@ -894,18 +942,27 @@ window.RA = window.RA || {};
   }
   function sacVisitHtml() {
     var v = Supa.ui.visits, on = visitOnlineTxt();
+    var dN = (Supa.ui.visitDays === 30) ? 30 : 7;
+    var loaded = !!(v && v.ok && ((v.range | 0) === dN || (dN === 7 && !v.range)));
     var h = '<div class="adm-stats adm-visits" id="admVisits">';
-    h += '<div class="adm-stats-head"><b>👣 방문자 현황</b><em>' + (v && v.ok ? ('오늘 ' + esc(String(v.day || '')) + ' · KST 기준') : '불러오는 중...') + '</em></div>';
+    h += '<div class="adm-stats-head"><b>👣 방문자 현황</b><em>' + (v && v.ok ? ('오늘 ' + esc(String(v.day || '')) + ' · KST 기준') : '불러오는 중...') + '</em>' +
+      '<span class="visit-toggle" role="tablist" aria-label="방문자 기간">' +
+      '<button type="button" class="vt-btn' + (dN === 7 ? ' on' : '') + '" data-vdays="7" role="tab" aria-selected="' + (dN === 7) + '">7일</button>' +
+      '<button type="button" class="vt-btn' + (dN === 30 ? ' on' : '') + '" data-vdays="30" role="tab" aria-selected="' + (dN === 30) + '">30일</button>' +
+      '</span></div>';
     h += '<div class="sac-kpis visit-kpis">' +
       '<div class="sac-kpi blue visit-kpi"><span>👥 총 방문</span><b id="visitTotalVal">' + (v && v.ok ? fmt(v.total) : '-') + '</b><small>누적 방문 ' + (v && v.ok ? fmt(v.total_hits) : '-') + '회</small></div>' +
       '<div class="sac-kpi green visit-kpi"><span>📅 오늘 방문</span><b id="visitTodayVal">' + (v && v.ok ? fmt(v.today) : '-') + '</b><small>오늘 ' + (v && v.ok ? fmt(v.today_hits) : '-') + '회</small></div>' +
       '<div class="sac-kpi gold visit-kpi"><span>🟢 실시간 동접</span><b id="visitOnlineVal">' + fmt(on.n) + '</b><small id="visitOnlineSub">' + on.sub + '</small></div>' +
       '</div>';
-    if (v && v.ok) {
-      h += '<section class="adm-chart adm-week visit-week"><h5>📈 최근 7일 방문자 추이</h5>' + visitDaysHtml(v) +
-        '<div class="adm-legend"><span><i class="lg vis"></i>일별 방문자</span><span>막대 위 숫자 = 그날 방문자 수</span></div></section>';
+    if (loaded) {
+      h += '<section class="adm-chart adm-week visit-week"><h5>' + (dN === 30 ? '📈 최근 30일 방문자 추이' : '📈 최근 7일 방문자 추이') + '</h5>' + visitDaysHtml(v) +
+        '<div class="adm-legend"><span><i class="lg vis"></i>일별 방문자</span><span>막대 위 숫자 = 그날 방문자 수</span></div></section>' +
+        visitSummaryHtml(v);
     } else if (v && !v.ok) {
       h += '<div class="auth-note">방문 통계를 불러오지 못했어요' + (v.error ? ' · ' + esc(String(v.error)) : '') + '</div>';
+    } else {
+      h += '<div class="auth-note">방문 통계 불러오는 중...</div>';
     }
     h += '</div>';
     return h;
@@ -1453,8 +1510,7 @@ window.RA = window.RA || {};
       } else sessionLost(r);
     });
     if (Supa.isOwner()) {
-      Supa.adminVisitStats().then(function (r) {
-        Supa.ui.visits = (r && typeof r === 'object') ? r : { ok: false };
+      Supa.loadVisitStats(Supa.ui.visitDays || 7).then(function () {
         if (Supa.ui.view === 'admin' && (Supa.ui.adminTab === 'stats' || Supa.ui.adminTab === 'players')) Supa.rerender();
       });
     } else {
@@ -1502,7 +1558,7 @@ window.RA = window.RA || {};
       Supa.ui.busy = false;
       if (r && r.ok && r.token) {
         setAdminSession({ token: r.token, role: r.role || 'owner', label: r.label || '최고관리자' });
-        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null;
+        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null; Supa.ui.visitDays = 7; Supa.ui.visitsCache = {};
         Supa.ui.settingsDraft = null; Supa.ui.msg = ''; Supa.ui.msgCls = '';
         Supa.ui.view = 'admin';
         Supa.rerender();
@@ -1522,7 +1578,7 @@ window.RA = window.RA || {};
       Supa.ui.busy = false;
       if (r && r.ok && r.token) {
         setAdminSession({ token: r.token, role: 'sub', label: r.label || IDN.nickname });
-        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null;
+        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null; Supa.ui.visitDays = 7; Supa.ui.visitsCache = {};
         Supa.ui.settingsDraft = null; Supa.ui.msg = ''; Supa.ui.msgCls = '';
         Supa.ui.view = 'admin';
         Supa.rerender();
@@ -2135,6 +2191,21 @@ window.RA = window.RA || {};
         if (Supa.ui.adminTab === 'players' && Supa.ui.players === null) reloadPlayers();
         if (Supa.ui.adminTab === 'stats' && Supa.ui.stats === null) loadAdminData();
         if (Supa.ui.adminTab === 'audit') loadAudit();
+      });
+    });
+
+    /* v23.0 — visitor stats range toggle (7일 / 30일) */
+    Array.prototype.forEach.call(document.querySelectorAll('#authCard [data-vdays]'), function (b) {
+      b.addEventListener('click', function () {
+        sfx('ui');
+        var d = Number(b.getAttribute('data-vdays')) === 30 ? 30 : 7;
+        if (Supa.ui.visitDays === d && Supa.ui.visits && ((Supa.ui.visits.range | 0) === d)) return;
+        Supa.ui.visitDays = d;
+        Supa.ui.visits = null;
+        Supa.rerender();
+        Supa.loadVisitStats(d).then(function () {
+          if (Supa.ui.view === 'admin' && Supa.ui.adminTab === 'stats') Supa.rerender();
+        });
       });
     });
 

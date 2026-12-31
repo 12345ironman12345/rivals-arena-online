@@ -20,10 +20,11 @@ window.RA = window.RA || {};
   var mousePX = null, mousePY = null; // last non-locked mouse position (PC camera always follows the mouse)
   var FX = { tracers: [], parts: [], nums: [], rings: [], flashes: [], arcs: [], shells: [], decals: [] };
   /* v24.0 — bullet decal pool: a fixed 48-slot ring buffer (pre-allocated objects, zero GC per shot).
-     Each slot holds one surface mark: position · surface normal · skin colours · age/life. */
+     Each slot holds one surface mark: position · surface normal · skin colours · age/life.
+     v25.0 — each slot also carries a skin-family glyph (shape) + random tangent rotation (rot). */
   var DECAL_MAX = 48, DECAL_POOL = [], decalCursor = 0;
   for (var decalInit = 0; decalInit < DECAL_MAX; decalInit++) {
-    DECAL_POOL.push({ active: false, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, t: 0, life: 0, r: 0.1, color: '#ffffff', core: '#ffffff' });
+    DECAL_POOL.push({ active: false, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, t: 0, life: 0, r: 0.1, color: '#ffffff', core: '#ffffff', shape: 'ring', rot: 0 });
   }
   FX.decals = DECAL_POOL; FX.decalMax = DECAL_MAX;
   var vmMuzzle = [0, 0, -1];
@@ -111,17 +112,20 @@ window.RA = window.RA || {};
   }
   function skinFx(skin) {
     var fx = skin && skin.fx;
+    /* v25.0 — skin family glyph for decals + sound nuance tint for hit/kill feedback */
+    var shp = (RA.skinDecalShape ? RA.skinDecalShape(skin) : 'ring');
+    var tnt = (RA.skinTint ? RA.skinTint(skin) : '');
     if (!fx) {
       var pcol = (skin && skin.proj) || '#ffffff', gcol = (skin && skin.glow) || '#ffffff';
-      return { tr: pcol, tr2: '#ffffff', muzzle: gcol, spark: pcol, feed: (skin && skin.accent) || '#ffffff', hm: pcol, ring: pcol, decal: pcol };
+      return { tr: pcol, tr2: '#ffffff', muzzle: gcol, spark: pcol, feed: (skin && skin.accent) || '#ffffff', hm: pcol, ring: pcol, decal: pcol, shape: shp, tint: tnt };
     }
     if (fx.rainbow) {
       var t = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) / 1000;
       var h1 = (t * 0.85) % 1;
       var hmc = hslHex(h1 + 0.45, 1, 0.70);
-      return { tr: hslHex(h1, 1, 0.62), tr2: hslHex(h1 + 0.33, 1, 0.74), muzzle: hslHex(h1 + 0.66, 1, 0.70), spark: hmc, feed: hslHex(h1, 1, 0.62), hm: hmc, ring: hslHex(h1 + 0.55, 1, 0.72), decal: hslHex(h1 + 0.33, 1, 0.74), rainbow: true };
+      return { tr: hslHex(h1, 1, 0.62), tr2: hslHex(h1 + 0.33, 1, 0.74), muzzle: hslHex(h1 + 0.66, 1, 0.70), spark: hmc, feed: hslHex(h1, 1, 0.62), hm: hmc, ring: hslHex(h1 + 0.55, 1, 0.72), decal: hslHex(h1 + 0.33, 1, 0.74), shape: shp, tint: tnt, rainbow: true };
     }
-    return fx;
+    return { tr: fx.tr, tr2: fx.tr2, muzzle: fx.muzzle, spark: fx.spark, feed: fx.feed, hm: fx.hm, ring: fx.ring, decal: fx.decal, shape: shp, tint: tnt, rainbow: false };
   }
   function fxOf(wid) { return skinFx(skinOf(wid)); }
   function col4(hex, em) { var c = Geo.hexRGB(hex); return [c[0], c[1], c[2], em ? (em > 1 ? 2 : 1) : 0]; }
@@ -884,13 +888,14 @@ window.RA = window.RA || {};
     if (m === dz0) return [0, 0, -1];
     return [0, 0, 1];
   }
-  function addDecal(x, y, z, nx, ny, nz, color, core, life, dist) {
+  function addDecal(x, y, z, nx, ny, nz, color, core, life, dist, shape) {
     var d = DECAL_POOL[decalCursor];
     decalCursor = (decalCursor + 1) % DECAL_MAX;
     d.active = true; d.x = x; d.y = y; d.z = z; d.nx = nx; d.ny = ny; d.nz = nz; d.t = 0;
     d.life = life || 3.2;
     d.r = clamp(0.075 + (dist || 8) * 0.0045, 0.075, 0.26);
     d.color = color || '#ffffff'; d.core = core || color || '#ffffff';
+    d.shape = shape || 'ring'; d.rot = Math.random() * 6.2832;
     return d;
   }
   FPS.addTracer = addTracer; FPS.addParts = addParts; FPS.addNumber = addNumber; FPS.addRing = addRing; FPS.addFlash = addFlash;
@@ -1394,7 +1399,7 @@ window.RA = window.RA || {};
         var wn = boxNormal(wh.box, ex, ey, ez);
         addImpactRing(ex, ey, ez, fx.ring || sparkCol, 0.62 + Math.min(0.45, bestT * 0.02), 0.26, 0.07);
         addFlash(ex, ey, ez, 0.26, fx.decal || sparkCol, 0.07);
-        addDecal(ex + wn[0] * 0.012, ey + wn[1] * 0.012, ez + wn[2] * 0.012, wn[0], wn[1], wn[2], fx.decal || fx.ring || sparkCol, fx.tr2 || '#ffffff', 3.4, bestT);
+        addDecal(ex + wn[0] * 0.012, ey + wn[1] * 0.012, ez + wn[2] * 0.012, wn[0], wn[1], wn[2], fx.decal || fx.ring || sparkCol, fx.tr2 || '#ffffff', 3.4, bestT, fx.shape || 'ring');
       }
     }
     if (G.match && G.match.training) { G.train.shots++; if (hitAny) G.train.hits++; }
@@ -1514,7 +1519,8 @@ window.RA = window.RA || {};
     tr.score += pts;
     addNumber(x, y + 0.35, z, '+' + pts + (head ? (' HS' + (tr.hsCombo >= 2 ? ' ×' + tr.hsCombo : '')) : ''), head ? '#FFD34D' : '#ffffff', head);
     RA.Core.showHitmarker(head, false, false, wid);
-    RA.Sfx.play(head ? 'hsDing' : 'hitTick', 0.8);
+    var htint = (RA.skinTint ? RA.skinTint(skinOf(wid)) : '');
+    RA.Sfx.play(head ? 'hsDing' : 'hitTick', 0.8, htint);
     if (head && tr.hsCombo === 4) { try { RA.Core.showCallout('HEADSHOT COMBO!', '헤드샷 4연속! 보너스 점수 폭발', 1.4, 's3'); } catch (eC) {} }
     if (tg.hp <= 0 && tg.alive) {
       tg.alive = false; tg.respawnT = 1.05; tg.hp = tg.maxHp;
@@ -1522,7 +1528,7 @@ window.RA = window.RA || {};
       addParts(tg.x, 1.2, tg.z, 20, [255, 170, 70], 7, 0.6, 0.08, 8);
       addRing(tg.x, 1.1, tg.z, 1.8, [255, 180, 80], 0.3, 'shock');
       addNumber(tg.x, 1.8, tg.z, 'DESTROY +100', '#FFD34D', true);
-      RA.Sfx.play('killChime', 0.8);
+      RA.Sfx.play('killChime', 0.8, htint);
     }
   };
 
@@ -1621,7 +1627,7 @@ window.RA = window.RA || {};
       var bn = boxNormal(wh.box, ex, ey, ez);
       addImpactRing(ex, ey, ez, fx.ring || fx.spark, 0.68, 0.26, 0.07);
       addFlash(ex, ey, ez, 0.3, fx.decal || fx.spark, 0.08);
-      addDecal(ex + bn[0] * 0.012, ey + bn[1] * 0.012, ez + bn[2] * 0.012, bn[0], bn[1], bn[2], fx.decal || fx.ring || fx.spark, fx.tr2 || '#ffffff', 3.4, bestT);
+      addDecal(ex + bn[0] * 0.012, ey + bn[1] * 0.012, ez + bn[2] * 0.012, bn[0], bn[1], bn[2], fx.decal || fx.ring || fx.spark, fx.tr2 || '#ffffff', 3.4, bestT, fx.shape || 'ring');
     }
     if (G.match && G.match.training) { G.train.shots++; if (hitAny) G.train.hits++; }
     p.shotsFired = (p.shotsFired || 0) + 1;
@@ -3513,6 +3519,87 @@ window.RA = window.RA || {};
     return 68;
   }
 
+  /* v25.0 — skin-family bullet decal glyphs, cached once per shape (unit tangent-plane coordinates).
+     galaxy=star/nebula · magma=crack · ice=snowflake · sakura=petal · cyber/holo=hex circuit ·
+     crimson_dragon/tiger=claw scratch. 'ring' keeps the v24 scorch ring path. */
+  var DECAL_PATHS = {};
+  function decalBasePaths(shape) {
+    if (DECAL_PATHS[shape]) return DECAL_PATHS[shape];
+    var paths = [], i, a;
+    if (shape === 'star') {
+      var st = [];
+      for (i = 0; i < 8; i++) { a = i / 8 * 6.2832; var rr = (i % 2) ? 0.36 : 1.0; st.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
+      st.push(st[0]); paths.push(st);
+      [[0.98, 0.42, 0.3], [-0.86, -0.55, 0.22], [-0.35, 0.92, 0.16]].forEach(function (s2) {
+        paths.push([[s2[0] - s2[2], s2[1]], [s2[0] + s2[2], s2[1]]]);
+        paths.push([[s2[0], s2[1] - s2[2]], [s2[0], s2[1] + s2[2]]]);
+      });
+    } else if (shape === 'crack') {
+      for (i = 0; i < 6; i++) {
+        a = i / 6 * 6.2832 + (i % 2 ? 0.24 : -0.14);
+        var ln = [], len = (i % 2) ? 0.82 : 1.0;
+        var ca = Math.cos(a), sa = Math.sin(a);
+        for (var j = 0; j <= 4; j++) {
+          var t = 0.1 + j / 4 * (len - 0.1);
+          var jw = (j === 0 || j === 4) ? 0 : (j % 2 ? 0.11 : -0.1);
+          ln.push([ca * t - sa * jw, sa * t + ca * jw]);
+        }
+        paths.push(ln);
+      }
+      var c0 = []; for (i = 0; i < 5; i++) { a = i / 5 * 6.2832; c0.push([Math.cos(a) * 0.16, Math.sin(a) * 0.16]); } paths.push(c0);
+    } else if (shape === 'snow') {
+      for (i = 0; i < 6; i++) {
+        a = i / 6 * 6.2832;
+        var ca2 = Math.cos(a), sa2 = Math.sin(a);
+        paths.push([[ca2 * 0.1, sa2 * 0.1], [ca2, sa2]]);
+        [0.48, 0.72].forEach(function (bt) {
+          var bl = 0.3 * (1 - bt * 0.42);
+          var bx = ca2 * bt, by = sa2 * bt;
+          paths.push([[bx, by], [bx + Math.cos(a + 0.62) * bl, by + Math.sin(a + 0.62) * bl]]);
+          paths.push([[bx, by], [bx + Math.cos(a - 0.62) * bl, by + Math.sin(a - 0.62) * bl]]);
+        });
+      }
+      var hx = []; for (i = 0; i <= 6; i++) { a = i / 6 * 6.2832; hx.push([Math.cos(a) * 0.18, Math.sin(a) * 0.18]); } paths.push(hx);
+    } else if (shape === 'petal') {
+      for (i = 0; i < 5; i++) {
+        a = i / 5 * 6.2832;
+        var ca3 = Math.cos(a), sa3 = Math.sin(a);
+        var pet = [];
+        for (var k2 = 0; k2 <= 10; k2++) {
+          var ang = k2 / 10 * 6.2832;
+          var pu = 0.56 + Math.cos(ang) * 0.33, pv = Math.sin(ang) * 0.19;
+          pet.push([ca3 * pu - sa3 * pv, sa3 * pu + ca3 * pv]);
+        }
+        paths.push(pet);
+      }
+      var pc = []; for (i = 0; i <= 6; i++) { a = i / 6 * 6.2832; pc.push([Math.cos(a) * 0.14, Math.sin(a) * 0.14]); } paths.push(pc);
+    } else if (shape === 'hex') {
+      for (var hi = 0; hi < 2; hi++) {
+        var hr = hi ? 0.52 : 0.98, hp = [];
+        for (i = 0; i <= 6; i++) { a = i / 6 * 6.2832 + 0.5236; hp.push([Math.cos(a) * hr, Math.sin(a) * hr]); }
+        paths.push(hp);
+      }
+      for (i = 0; i < 6; i++) {
+        a = i / 6 * 6.2832 + 0.5236;
+        paths.push([[Math.cos(a) * 0.52, Math.sin(a) * 0.52], [Math.cos(a) * 0.98, Math.sin(a) * 0.98]]);
+        if (i % 2 === 0) paths.push([[Math.cos(a) * 0.98, Math.sin(a) * 0.98], [Math.cos(a) * 1.34, Math.sin(a) * 1.34]]);
+      }
+    } else if (shape === 'claw') {
+      for (i = -1; i <= 1; i++) {
+        var cl = [];
+        for (var k3 = 0; k3 <= 6; k3++) {
+          var u3 = -0.95 + k3 / 6 * 1.9;
+          var v3 = i * 0.44 + Math.sin((u3 + 1) * 1.6 + i * 0.8) * 0.1 + (0.36 - u3 * u3) * 0.3;
+          cl.push([u3, v3 - 0.18]);
+        }
+        paths.push(cl);
+      }
+    }
+    DECAL_PATHS[shape] = paths;
+    return paths;
+  }
+  FPS.decalBasePaths = decalBasePaths;
+
   function drawFX(time) {
     if (!ctx) return;
     ctx.clearRect(0, 0, W, H);
@@ -3755,6 +3842,8 @@ window.RA = window.RA || {};
         for (var pi = 2; pi < 16; pi += 2) ctx.lineTo(dpts[pi], dpts[pi + 1]);
         ctx.closePath();
       }
+      var dshape = dcl.shape || 'ring';
+      if (dshape === 'ring') {
       ctx.globalCompositeOperation = 'source-over';
       decalPath();
       ctx.fillStyle = 'rgba(8,7,6,' + (0.52 * dal).toFixed(3) + ')';
@@ -3770,6 +3859,42 @@ window.RA = window.RA || {};
       dcg.addColorStop(0.55, hexToRgba(dcl.color, 0.55 * dal));
       dcg.addColorStop(1, hexToRgba(dcl.color, 0));
       ctx.fillStyle = dcg; ctx.beginPath(); ctx.arc(dcx, dcy, dcoreR * 1.6, 0, 6.3); ctx.fill();
+      continue;
+      }
+      /* v25.0 — skin-family glyph: dark scorch blot + glowing glyph strokes projected on the surface plane */
+      var dcr = Math.cos(dcl.rot || 0), dsr = Math.sin(dcl.rot || 0);
+      ctx.globalCompositeOperation = 'source-over';
+      var blotR = Math.max(2.6, drad * 1.05);
+      var dbl = ctx.createRadialGradient(dcx, dcy, 0, dcx, dcy, blotR);
+      dbl.addColorStop(0, 'rgba(8,7,6,' + (0.55 * dal).toFixed(3) + ')');
+      dbl.addColorStop(0.7, 'rgba(8,7,6,' + (0.32 * dal).toFixed(3) + ')');
+      dbl.addColorStop(1, 'rgba(8,7,6,0)');
+      ctx.fillStyle = dbl; ctx.beginPath(); ctx.arc(dcx, dcy, blotR, 0, 6.3); ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.strokeStyle = hexToRgba(dcl.color, 0.95 * dal);
+      ctx.shadowColor = dcl.color; ctx.shadowBlur = Math.max(2, drad * 0.55);
+      ctx.lineWidth = Math.max(1, drad * 0.13);
+      var dpaths = decalBasePaths(dshape);
+      for (var dpi = 0; dpi < dpaths.length; dpi++) {
+        var pl = dpaths[dpi];
+        ctx.beginPath();
+        var pok = true;
+        for (var dq = 0; dq < pl.length; dq++) {
+          var uu = pl[dq][0], vv = pl[dq][1];
+          var ru = (uu * dcr - vv * dsr) * dcl.r, rv = (uu * dsr + vv * dcr) * dcl.r;
+          if (!M4.project(r.vp, W, H, dcl.x + t1x * ru + t2x * rv, dcl.y + t1y * ru + t2y * rv, dcl.z + t1z * ru + t2z * rv, tmpP)) { pok = false; break; }
+          if (dq === 0) ctx.moveTo(tmpP.x, tmpP.y); else ctx.lineTo(tmpP.x, tmpP.y);
+        }
+        if (pok) ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+      var dcoreR2 = Math.max(1.4, drad * 0.34);
+      var dcg2 = ctx.createRadialGradient(dcx, dcy, 0, dcx, dcy, dcoreR2 * 1.8);
+      dcg2.addColorStop(0, hexToRgba(dcl.core || dcl.color, 0.95 * dal));
+      dcg2.addColorStop(0.5, hexToRgba(dcl.color, 0.6 * dal));
+      dcg2.addColorStop(1, hexToRgba(dcl.color, 0));
+      ctx.fillStyle = dcg2; ctx.beginPath(); ctx.arc(dcx, dcy, dcoreR2 * 1.8, 0, 6.3); ctx.fill();
     }
     ctx.restore();
 

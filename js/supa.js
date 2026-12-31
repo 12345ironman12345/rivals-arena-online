@@ -35,6 +35,8 @@ window.RA = window.RA || {};
     playerQuery: '', editId: null, confirm: null, searchTimer: 0,
     audit: null, auditFilter: 'all', auditQuery: '', auditErr: false,
     visits: null, visitDays: 7, visitsCache: {}, visitMeta: null,
+    /* v25.0 — hourly activity heatmap (today / last 7 days, 0~23h KST) */
+    visitHours: null, visitHourMode: 'today',
     dash: { q: '', filter: 'all', sort: 'rp', sel: null, draft: null, confirm: null }
   };
 
@@ -412,14 +414,19 @@ window.RA = window.RA || {};
       if (!force && sent === kst) return Promise.resolve(Supa.visits || { ok: true, skipped: true });
       var dev = Supa.visitDevice(), lng = Supa.visitLang();
       return rpc('record_visit_meta', { p_anon_id: IDN.id, p_device: dev, p_lang: lng }).then(function (r) {
-        if (r && r.ok) { Supa.visits = r; try { sessionStorage.setItem('ra_visit_sent_v1', kst); } catch (e1) {} return r; }
+        if (r && r.ok) { Supa.visits = r; try { sessionStorage.setItem('ra_visit_sent_v1', kst); } catch (e1) {} Supa.recordVisitHour(); return r; }
         /* v24.0 RPC not deployed yet (or rejected) → quietly fall back to the v22.2 record_visit(p_anon_id) */
         return rpc('record_visit', { p_anon_id: IDN.id }).then(function (r2) {
-          if (r2 && r2.ok) { Supa.visits = r2; try { sessionStorage.setItem('ra_visit_sent_v1', kst); } catch (e2) {} }
+          if (r2 && r2.ok) { Supa.visits = r2; try { sessionStorage.setItem('ra_visit_sent_v1', kst); } catch (e2) {} Supa.recordVisitHour(); }
           return r2;
         }).catch(function () { return r; });
       }).catch(function () { return null; });
     } catch (e) { return Promise.resolve(null); }
+  };
+  /* v25.0 — hourly activity bucket (SQL: work/supabase_rivals_v25_visits_hour.sql). Additive RPC that only
+     touches private.visit_hourly; existing record_visit / record_visit_meta are untouched. Failures are ignored. */
+  Supa.recordVisitHour = function () {
+    try { return rpc('record_visit_hour', { p_anon_id: IDN.id }).catch(function () { return null; }); } catch (e) { return Promise.resolve(null); }
   };
   Supa.adminVisitStats = function () { return rpc('admin_visit_stats', { p_auth: authArg() }); };
   /* v24.0 — device/lang distribution + 4-week + 6-month visitor trends (SQL: work/supabase_rivals_v24_visits_meta.sql) */
@@ -432,6 +439,16 @@ window.RA = window.RA || {};
       return Supa.ui.visitMeta;
     }).catch(function () { Supa.ui.visitMeta = { ok: false }; return Supa.ui.visitMeta; });
   };
+  /* v25.0 — 24-hour activity buckets: today + last 7 days by KST hour (admin_visit_hours) */
+  Supa.adminVisitHours = function () { return rpc('admin_visit_hours', { p_auth: authArg() }); };
+  Supa.loadVisitHours = function (force) {
+    if (!Supa.isOwner()) return Promise.resolve(null);
+    if (Supa.ui.visitHours && !force) return Promise.resolve(Supa.ui.visitHours);
+    return Supa.adminVisitHours().then(function (r) {
+      Supa.ui.visitHours = (r && typeof r === 'object') ? r : { ok: false };
+      return Supa.ui.visitHours;
+    }).catch(function () { Supa.ui.visitHours = { ok: false }; return Supa.ui.visitHours; });
+  };
   /* v23.0 — range stats: p_days 7 / 30 (SQL: work/supabase_rivals_v23_visits30.sql). Falls back to the
      v22.2 7-day RPC when the new function has not been deployed yet. */
   Supa.adminVisitStatsDays = function (days) { return rpc('admin_visit_stats_days', { p_auth: authArg(), p_days: days || 7 }); };
@@ -440,7 +457,7 @@ window.RA = window.RA || {};
     var d = (Number(days) === 30) ? 30 : 7;
     Supa.ui.visitDays = d;
     var cache = Supa.ui.visitsCache || (Supa.ui.visitsCache = {});
-    function withMeta(res) { return Supa.loadVisitMeta().then(function () { return res; }); }
+    function withMeta(res) { return Supa.loadVisitMeta().then(function () { return Supa.loadVisitHours(); }).then(function () { return res; }); }
     if (cache[d]) { Supa.ui.visits = cache[d]; return withMeta(cache[d]); }
     return Supa.adminVisitStatsDays(d).then(function (r) {
       if (r && r.ok) {
@@ -1031,6 +1048,46 @@ window.RA = window.RA || {};
     h += '</div></div></section>';
     return h;
   }
+  /* ============================================================ v25.0 — 24-HOUR ACTIVITY HEATMAP (0~23h KST)
+     Today / last 7 days hourly visitor buckets from admin_visit_hours(auth) (private.visit_hourly). */
+  function visitHoursHtml() {
+    var hs = Supa.ui.visitHours;
+    var head = '<div class="vh-head"><h5>🕒 시간대별 활동 (0~23시)</h5>';
+    if (!hs) return '<section class="adm-chart adm-vhours" id="admVisitHours">' + head + '</div><div class="auth-note">시간대 통계 불러오는 중...</div></section>';
+    if (!hs.ok) return '<section class="adm-chart adm-vhours" id="admVisitHours">' + head + '</div><div class="auth-note">시간대 통계를 불러오지 못했어요' + (hs.error ? ' · ' + esc(String(hs.error)) : '') + '</div></section>';
+    var mode = (Supa.ui.visitHourMode === 'week') ? 'week' : 'today';
+    var arr = (mode === 'week' ? hs.week : hs.today) || [];
+    var maxN = 0, tot = 0, totHits = 0, bestH = 0, bestN = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var n = arr[i].n | 0, hh = arr[i].hits | 0;
+      if (n > maxN) maxN = n;
+      tot += n; totHits += hh;
+      if (n > bestN) { bestN = n; bestH = i; }
+    }
+    var h = '<section class="adm-chart adm-vhours" id="admVisitHours">';
+    h += head + '<span class="vh-toggle" role="tablist" aria-label="시간대 범위">' +
+      '<button type="button" class="vt-btn' + (mode === 'today' ? ' on' : '') + '" data-vhour="today" role="tab" aria-selected="' + (mode === 'today') + '">오늘</button>' +
+      '<button type="button" class="vt-btn' + (mode === 'week' ? ' on' : '') + '" data-vhour="week" role="tab" aria-selected="' + (mode === 'week') + '">최근 7일</button>' +
+      '</span></div>';
+    if (!tot && !totHits) {
+      h += '<div class="vm-empty">' + (mode === 'today' ? '오늘은 아직 시간대 기록이 없습니다' : '최근 7일 시간대 기록이 없습니다') + ' · v25.0 이후 방문부터 자동 집계</div>';
+    }
+    h += '<div class="vh-grid" data-mode="' + mode + '">';
+    for (var j = 0; j < 24; j++) {
+      var d = arr[j] || { h: j, n: 0, hits: 0 };
+      var dn = d.n | 0, dh = d.hits | 0;
+      var pct = maxN ? Math.max(dn ? 12 : 3, Math.round(dn / maxN * 100)) : 3;
+      var cls = 'vh-cell' + (dn ? '' : ' zero') + (dn && dn === maxN ? ' hot' : '') + (dn && j === bestH ? ' best' : '');
+      h += '<div class="' + cls + '" data-h="' + j + '" title="' + j + '시 · 👥 ' + dn + '명 · 👣 ' + dh + '회">' +
+        '<div class="vh-stack"><i style="height:' + pct + '%"></i></div><span>' + ((j % 3 === 0 || j === 23) ? j : '') + '</span></div>';
+    }
+    h += '</div>';
+    h += '<div class="vh-sum" id="visitHourSum">' +
+      (mode === 'today' ? ('오늘 시간대 방문 합계 <b>' + tot + '</b>명 · <b>' + totHits + '</b>회') : ('최근 7일 시간대 방문 합계 <b>' + tot + '</b>명 · <b>' + totHits + '</b>회')) +
+      (bestN ? (' · 가장 활발한 시간대 <b>' + bestH + '시</b> (' + bestN + '명)') : '') + '</div>';
+    h += '</section>';
+    return h;
+  }
   function sacVisitHtml() {
     var v = Supa.ui.visits, on = visitOnlineTxt();
     var dN = (Supa.ui.visitDays === 30) ? 30 : 7;
@@ -1056,6 +1113,7 @@ window.RA = window.RA || {};
       h += '<div class="auth-note">방문 통계 불러오는 중...</div>';
     }
     h += visitMetaHtml();
+    h += visitHoursHtml();
     h += '</div>';
     return h;
   }
@@ -1650,7 +1708,7 @@ window.RA = window.RA || {};
       Supa.ui.busy = false;
       if (r && r.ok && r.token) {
         setAdminSession({ token: r.token, role: r.role || 'owner', label: r.label || '최고관리자' });
-        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null; Supa.ui.visitDays = 7; Supa.ui.visitsCache = {}; Supa.ui.visitMeta = null;
+        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null; Supa.ui.visitDays = 7; Supa.ui.visitsCache = {}; Supa.ui.visitMeta = null; Supa.ui.visitHours = null; Supa.ui.visitHourMode = 'today';
         Supa.ui.settingsDraft = null; Supa.ui.msg = ''; Supa.ui.msgCls = '';
         Supa.ui.view = 'admin';
         Supa.rerender();
@@ -1670,7 +1728,7 @@ window.RA = window.RA || {};
       Supa.ui.busy = false;
       if (r && r.ok && r.token) {
         setAdminSession({ token: r.token, role: 'sub', label: r.label || IDN.nickname });
-        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null; Supa.ui.visitDays = 7; Supa.ui.visitsCache = {}; Supa.ui.visitMeta = null;
+        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null; Supa.ui.visitDays = 7; Supa.ui.visitsCache = {}; Supa.ui.visitMeta = null; Supa.ui.visitHours = null; Supa.ui.visitHourMode = 'today';
         Supa.ui.settingsDraft = null; Supa.ui.msg = ''; Supa.ui.msgCls = '';
         Supa.ui.view = 'admin';
         Supa.rerender();
@@ -1693,7 +1751,7 @@ window.RA = window.RA || {};
       Supa.ui.view = 'player'; Supa.ui.adminTab = 'stats';
       Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.editId = null; Supa.ui.confirm = null;
       Supa.ui.audit = null; Supa.ui.auditFilter = 'all'; Supa.ui.auditQuery = '';
-      Supa.ui.visits = null; Supa.ui.visitsCache = {}; Supa.ui.visitMeta = null; Supa.ui.visitDays = 7;
+      Supa.ui.visits = null; Supa.ui.visitsCache = {}; Supa.ui.visitMeta = null; Supa.ui.visitHours = null; Supa.ui.visitHourMode = 'today'; Supa.ui.visitDays = 7;
       Supa.ui.dash.sel = null; Supa.ui.dash.confirm = null; Supa.ui.dash.draft = null; Supa.ui.dash.q = ''; Supa.ui.dash.filter = 'all';
       Supa.ui.msg = ''; Supa.ui.msgCls = '';
       Supa.rerender();
@@ -2299,6 +2357,16 @@ window.RA = window.RA || {};
         Supa.loadVisitStats(d).then(function () {
           if (Supa.ui.view === 'admin' && Supa.ui.adminTab === 'stats') Supa.rerender();
         });      });
+    });
+    /* v25.0 — hourly activity heatmap toggle (오늘 / 최근 7일) */
+    Array.prototype.forEach.call(document.querySelectorAll('#authCard [data-vhour]'), function (b) {
+      b.addEventListener('click', function () {
+        sfx('ui');
+        var hmode = b.getAttribute('data-vhour') === 'week' ? 'week' : 'today';
+        if ((Supa.ui.visitHourMode || 'today') === hmode) return;
+        Supa.ui.visitHourMode = hmode;
+        Supa.rerender();
+      });
     });
 
     bindPacts(document);

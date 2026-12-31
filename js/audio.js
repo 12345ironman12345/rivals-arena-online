@@ -77,13 +77,42 @@ window.RA = window.RA || {};
     hunting: [66, 0.3, 0.27], gl: [100, 0.2, 0.19], tesla: [280, 0.07, 0.06], op_orbital_laser: [180, 0.16, 0.17], op_star_blaster: [210, 0.06, 0.09]
   };
 
+  /* v25.0 — skin-family nuance tint layer for hitmarker · headshot · kill confirm sounds.
+     Layers a subtle texture on top of the existing cue without changing its readability:
+     ice = crystal ping · magma = low sizzle · cyber = digital tick · sakura = soft chime · dragon = deep punch. */
+  var SKIN_TINTS = {
+    ice: function (v) {
+      tone({ freq: 5274, dur: 0.085, type: 'sine', gain: 0.05 * v });
+      tone({ freq: 3951, dur: 0.055, type: 'sine', gain: 0.03 * v, delay: 0.02 });
+    },
+    magma: function (v) {
+      noise({ dur: 0.1, gain: 0.065 * v, freq: 430, to: 130, q: 0.9, type: 'bandpass' });
+      tone({ freq: 74, to: 44, dur: 0.13, type: 'sawtooth', gain: 0.055 * v });
+    },
+    cyber: function (v) {
+      tone({ freq: 2816, dur: 0.018, type: 'square', gain: 0.04 * v });
+      tone({ freq: 4224, dur: 0.012, type: 'square', gain: 0.028 * v, delay: 0.014 });
+    },
+    sakura: function (v) {
+      tone({ freq: 1568, to: 2093, dur: 0.12, type: 'sine', gain: 0.055 * v });
+      tone({ freq: 2637, dur: 0.1, type: 'sine', gain: 0.028 * v, delay: 0.05 });
+    },
+    dragon: function (v) {
+      tone({ freq: 92, to: 48, dur: 0.13, type: 'sine', gain: 0.16 * v });
+      noise({ dur: 0.05, gain: 0.05 * v, freq: 320, to: 120, q: 1.0 });
+      noise({ dur: 0.032, gain: 0.045 * v, freq: 2400, to: 900, q: 1.4, type: 'bandpass' });
+    }
+  };
+
   var SFX = {
     init: function () { ensure(); },
     setEnabled: function (v) { enabled = !!v; },
-    play: function (name, vol) {
+    last: { name: '', tint: '' },
+    play: function (name, vol, tint) {
       if (!enabled) return;
       if (!ready && !ensure()) return;
       var v = vol == null ? 1 : vol;
+      SFX.last = { name: name, tint: tint || '' };
       switch (name) {
         case 'ar':
           noise({ dur: 0.075, gain: 0.3 * v, freq: 2600, to: 600, q: 0.8 });
@@ -614,6 +643,10 @@ window.RA = window.RA || {};
         tone({ freq: lowF * 2.3, to: lowF * 0.6, dur: lowD * 0.8, type: 'triangle', gain: 0.10 * v });                  // growl
         noise({ dur: lowD * 2.4, gain: 0.075 * v, freq: 850, to: 110, q: 0.5, delay: 0.035 });                          // room tail
         noise({ dur: 0.03, gain: 0.06 * v, freq: 3600, to: 1200, q: 1.6, type: 'bandpass', delay: 0.055 });              // bolt tick
+      }
+      /* v25.0 — skin nuance layer on hit / headshot / kill confirm cues */
+      if (tint && SKIN_TINTS[tint] && (name === 'hitTick' || name === 'hsDing' || name === 'killChime')) {
+        try { SKIN_TINTS[tint](v * (name === 'killChime' ? 0.9 : 1)); } catch (eT) {}
       }
     }
   };

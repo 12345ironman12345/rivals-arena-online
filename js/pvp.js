@@ -1056,7 +1056,7 @@ window.RA = window.RA || {};
     if (m.by === ctx.myCid && m.victim !== ctx.mySlot.key) {
       ctx.myKills++;
       if (G.pstats) { G.pstats.kills = (G.pstats.kills || 0) + 1; if (m.head) G.pstats.headshots = (G.pstats.headshots || 0) + 1; }
-      try { RA.Sfx.play('killChime', 0.9); } catch (e1) {}
+      try { RA.Sfx.play('killChime', 0.9, (RA.FPS && RA.FPS.fxOf) ? RA.FPS.fxOf(m.w || 'ar').tint : ''); } catch (e1) {}
       try { if (RA.Core && RA.Core.showCallout) RA.Core.showCallout('처치!', (m.name || 'ENEMY') + ' 격파', 1.5, 's2'); } catch (e2) {}
     }
     S.killsLog.push({ at: Date.now(), victim: m.victim, by: m.by, name: m.name || '', w: m.w || 'ar', head: !!m.head });
@@ -1128,7 +1128,7 @@ window.RA = window.RA || {};
     if (attacker && attacker.isPlayer) {
       try {
         if (RA.Core && RA.Core.showHitmarker) RA.Core.showHitmarker(!!isHead, false, false, weaponId);
-        if (RA.Sfx && RA.Sfx.play) RA.Sfx.play(isHead ? 'hsDing' : 'hitTick', 0.85);
+        if (RA.Sfx && RA.Sfx.play) RA.Sfx.play(isHead ? 'hsDing' : 'hitTick', 0.85, (RA.FPS && RA.FPS.fxOf) ? RA.FPS.fxOf(weaponId).tint : '');
         if (RA.FPS && RA.FPS.addNumber) RA.FPS.addNumber(hx, (Number(hy) || 0) + 0.25, hz, '-' + dmg, isHead ? '#FFD34D' : '#ffffff', isHead);
         if (G.pstats) G.pstats.damage = (G.pstats.damage || 0) + dmg;
       } catch (e1) {}

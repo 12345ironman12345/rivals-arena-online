@@ -2600,7 +2600,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '24.0';
+  RA.VERSION = '25.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2786,7 +2786,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '24.0';
+  RA.VERSION = '25.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {
@@ -2970,6 +2970,19 @@ window.RA = window.RA || {};
   });
   RA.SKIN_BY_ID = {};
   RA.SKINS.forEach(function (s) { RA.SKIN_BY_ID[s.id] = s; });
+  /* v25.0 — skin-family decal glyphs + hitmarker/kill sound nuance tint.
+     decal shapes: galaxy=star/nebula · magma=crack · ice=snowflake · sakura=petal · cyber/holo=hex circuit ·
+     crimson_dragon/tiger=claw scratch · everything else = classic scorch ring. */
+  RA.SKIN_DECAL_SHAPE = { galaxy: 'star', magma: 'crack', ice: 'snow', sakura: 'petal', cyber: 'hex', holo: 'hex', crimson_dragon: 'claw', tiger: 'claw' };
+  RA.skinDecalShape = function (skin) {
+    var id = (skin && typeof skin === 'object') ? skin.id : skin;
+    return RA.SKIN_DECAL_SHAPE[id] || 'ring';
+  };
+  RA.SKIN_TINT = { ice: 'ice', magma: 'magma', cyber: 'cyber', holo: 'cyber', sakura: 'sakura', crimson_dragon: 'dragon' };
+  RA.skinTint = function (skin) {
+    var id = (skin && typeof skin === 'object') ? skin.id : skin;
+    return RA.SKIN_TINT[id] || '';
+  };
 
   /* ============================== AVATAR CATALOG (v7.0 expanded cosmetics) ==============================
      price: 리바(💠 · 관리자 지급 전용) / keyPrice: 열쇠(🔑 · 플레이로 획득) / 둘 다 없으면 기본 무료.
@@ -3332,7 +3345,9 @@ window.RA = window.RA || {};
     /* v23.0 — pattern skin crate: 🔑 Keys only, always a procedural pattern skin (classic excluded) */
     pattern: {
       id: 'pattern', name: '패턴 스킨 상자', sub: 'PATTERN CRATE', price: 4, currency: 'keys', patternOnly: true,
-      tagline: '패턴·재질 스킨 18종(클래식 제외) 중 1종 확정! 중복 보유 시 +1 🔑로 환급됩니다.',
+      /* v25.0 — 10-pull bundle: 36 🔑 (10% off 4×10 = 40) */
+      price10: 36,
+      tagline: '패턴·재질 스킨 18종(클래식 제외) 중 1종 확정! 10연 뽑기(36🔑)는 10% 할인 · 중복 보유 시 +1 🔑로 환급됩니다.',
       odds: [
         { rarity: 'rare', label: '희귀 패턴', w: 50 },
         { rarity: 'epic', label: '영웅 패턴', w: 32 },

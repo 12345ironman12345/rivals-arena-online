@@ -1620,7 +1620,7 @@ window.RA = window.RA || {};
     if (attacker && attacker.team === 0 && !target.isPlayer) target.revealT = Math.max(target.revealT || 0, 1.6);
     if (attacker && attacker.isPlayer) {
       Core.showHitmarker(isHead, target.hp <= 0, !!isBackstab, weaponId);
-      RA.Sfx.play(isHead ? 'hsDing' : 'hitTick', 0.85);
+      RA.Sfx.play(isHead ? 'hsDing' : 'hitTick', 0.85, (RA.FPS && RA.FPS.fxOf) ? RA.FPS.fxOf(weaponId).tint : '');
       var burnHit = (weaponId === 'flare' || weaponId === 'flamethrower');
       /* v22.0 — crit popup: headshots read "-52!" (gold, enlarged), lethal hits flare red */
       var willDie = target.hp <= 0;
@@ -1664,7 +1664,7 @@ window.RA = window.RA || {};
       G.pstats.kills++; if (isHead) G.pstats.headshots++;
       if (G.match && G.match.ffa) updateScoreboard(); // v5.0 — keep the FFA kill counter live
       if (G.match && G.match.gunGame && RA.FPS && RA.FPS.gunGameAdvance) { try { RA.FPS.gunGameAdvance(credit); } catch (eGg) {} }
-      RA.Sfx.play('killChime', 0.9);
+      RA.Sfx.play('killChime', 0.9, (RA.FPS && RA.FPS.fxOf) ? RA.FPS.fxOf(weaponId).tint : '');
       /* v22.0 — hard-hitting kill feedback: single-kill confirm toast + hit-stop punch */
       if (!target.isPlayer) {
         Core.showElim(target.name, !!isHead, wname || '', false, weaponId);
@@ -2774,6 +2774,62 @@ window.RA = window.RA || {};
     if (RA.Auth && RA.Auth.markDirty) RA.Auth.markDirty();
     return n;
   };
+  /* ============================================================
+     v25.0 — PRESET SHARE CODES: short RA-P{slot}:{base64url} strings (JSON payload v/n/s)
+     ============================================================ */
+  function sktB64Enc(str) {
+    try { return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); } catch (e) { return ''; }
+  }
+  function sktB64Dec(str) {
+    str = String(str).replace(/-/g, '+').replace(/_/g, '/');
+    while (str.length % 4) str += '=';
+    return decodeURIComponent(escape(atob(str)));
+  }
+  function sktLegacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    } catch (e2) {}
+  }
+  Core.skinPresetExport = function (slot) {
+    slot = clamp(parseInt(slot, 10) || 1, 1, 5);
+    var m = skinPresetMap(slot); if (!m) return '';
+    var compact = {};
+    RA.ALL_WEAPON_IDS.forEach(function (wid) {
+      var sid = m[wid];
+      if (sid && sid !== 'classic' && RA.SKIN_BY_ID[sid]) compact[wid] = sid;
+    });
+    var nm = String(G.save['skin_preset_name_' + slot] || '').slice(0, 12);
+    var code = sktB64Enc(JSON.stringify({ v: 1, n: nm, s: compact }));
+    return code ? ('RA-P' + slot + ':' + code) : '';
+  };
+  Core.skinPresetImport = function (code, slot) {
+    code = String(code == null ? '' : code).trim();
+    if (code.length < 10 || code.length > 4096) return { ok: false, error: 'BAD_CODE' };
+    var mm = /^RA-P([1-5]):([A-Za-z0-9_-]+)$/.exec(code);
+    if (!mm) return { ok: false, error: 'BAD_FORMAT' };
+    var srcSlot = parseInt(mm[1], 10);
+    var payload;
+    try { payload = JSON.parse(sktB64Dec(mm[2])); } catch (e) { return { ok: false, error: 'BAD_DATA' }; }
+    if (!payload || typeof payload !== 'object' || !payload.s || typeof payload.s !== 'object' || Array.isArray(payload.s)) return { ok: false, error: 'BAD_DATA' };
+    var target = (slot == null) ? srcSlot : clamp(parseInt(slot, 10) || srcSlot, 1, 5);
+    var map = {}, n = 0;
+    RA.ALL_WEAPON_IDS.forEach(function (wid) {
+      map[wid] = 'classic';
+      var sid = payload.s[wid];
+      if (typeof sid === 'string' && sid !== 'classic' && Object.prototype.hasOwnProperty.call(RA.SKIN_BY_ID, sid)) { map[wid] = sid; n++; }
+    });
+    Core.saveSet('skin_preset_' + target, JSON.stringify(map));
+    var nm = (typeof payload.n === 'string' ? payload.n : '').replace(/\s+/g, ' ').trim().slice(0, 12);
+    Core.saveSet('skin_preset_name_' + target, nm);
+    Core.saveSet('skin_preset_cur', target);
+    G.armorySkinPreset = target;
+    var applied = Core.skinPresetApply(target);
+    return { ok: true, slot: target, count: n, applied: applied < 0 ? 0 : applied, name: nm };
+  };
   function skinToolsHtml(s, wid) {
     var total = RA.SKINS.length;
     var ownedN = 0;
@@ -2802,6 +2858,12 @@ window.RA = window.RA || {};
       '<span class="skt-lbl">이름</span>' +
       '<input type="text" id="skinPresetName" class="skt-name-in" maxlength="12" placeholder="P' + cur + ' 이름 (최대 12자)" value="' + sktEsc(curName) + '" aria-label="프리셋 이름 (최대 12자)" autocomplete="off">' +
       '<button type="button" class="skt-btn" id="skinPresetRename" title="프리셋 이름 저장">✎ 이름 저장</button>' +
+      '</div>';
+    h += '<div class="skt-row skt-share-row">' +
+      '<span class="skt-lbl">공유</span>' +
+      '<button type="button" class="skt-btn" id="skinPresetExport" title="현재 프리셋을 공유 코드로 복사">📤 코드 복사</button>' +
+      '<input type="text" id="skinPresetCodeIn" class="skt-name-in skt-code-in" maxlength="2048" placeholder="공유 코드 붙여넣기 (RA-P1:...)" aria-label="프리셋 공유 코드" autocomplete="off">' +
+      '<button type="button" class="skt-btn" id="skinPresetImport" title="공유 코드를 불러와 프리셋에 저장">📥 코드 불러오기</button>' +
       '</div>';
     return h;
   }
@@ -2861,6 +2923,29 @@ window.RA = window.RA || {};
       if (n < 0) return;
       RA.Sfx.play('equip');
       toast('전체 무기 ' + n + '개에 ' + sk.name + ' 스킨 일괄 적용!');
+      renderArmory(); drawShowcase();
+    });
+    /* v25.0 — preset share code: export (clipboard + input) / import (validated RA-Pn: base64url) */
+    var bex = el.querySelector('#skinPresetExport');
+    if (bex) bex.addEventListener('click', function () {
+      var slot = G.armorySkinPreset || 1;
+      var code = Core.skinPresetExport(slot);
+      if (!code) { RA.Sfx.play('deny'); toast('프리셋 ' + slot + '이 비어 있습니다 · 먼저 💾 저장하세요'); return; }
+      var inp = el.querySelector('#skinPresetCodeIn'); if (inp) inp.value = code;
+      var done = function () { RA.Sfx.play('ui'); toast('프리셋 ' + slot + ' 공유 코드 복사 완료!'); };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(done).catch(function () { sktLegacyCopy(code); done(); });
+        } else { sktLegacyCopy(code); done(); }
+      } catch (eCopy) { sktLegacyCopy(code); done(); }
+    });
+    var bim = el.querySelector('#skinPresetImport');
+    if (bim) bim.addEventListener('click', function () {
+      var inp = el.querySelector('#skinPresetCodeIn');
+      var res = Core.skinPresetImport(inp ? inp.value : '');
+      if (!res.ok) { RA.Sfx.play('deny'); toast('공유 코드를 읽을 수 없습니다 · RA-P1:… 형식 확인'); return; }
+      RA.Sfx.play('equip');
+      toast('프리셋 ' + res.slot + ' 불러오기 완료 · ' + res.count + '개 무기 스킨');
       renderArmory(); drawShowcase();
     });
   }
@@ -4055,19 +4140,76 @@ window.RA = window.RA || {};
         return '<span class="odds-chip" style="--oc:' + col + '">' + o.label + ' <b>' + o.w + '%</b></span>';
       }).join('');
       var priceHtml = '<svg class="ic"><use href="#' + curIcon + '"></use></svg>' + Core.priceLabelHtml(c.price, adm) + '<span>열기</span>';
+      var actionHtml;
+      if (c.price10 != null) {
+        /* v25.0 — single draw + 10-pull bundle (36 🔑 = 10% off) + transparent odds popover */
+        actionHtml = '<div class="cc-actions">' +
+          '<button class="crate-buy" data-buy="' + kind + '">' + priceHtml + '</button>' +
+          '<button class="crate-buy c10" data-buy10="' + kind + '"><svg class="ic"><use href="#i-key"></use></svg>' + Core.priceLabelHtml(c.price10, adm) + '<span>10연 뽑기</span><i class="c10-off">10% 할인</i></button>' +
+          '<button type="button" class="crate-oddsbtn" data-odds="' + kind + '">📊 확률 보기</button>' +
+          '</div>';
+      } else {
+        actionHtml = '<button class="crate-buy" data-buy="' + kind + '">' + priceHtml + '</button>';
+      }
       h += '<section class="crate-card ' + kind + '" data-crate="' + kind + '">' +
         '<div class="cc-art"><div class="cc-box"><svg class="ic"><use href="#i-crate"></use></svg></div><span class="cc-glow"></span></div>' +
         '<div class="cc-body"><div class="cc-head"><b>' + c.name + '</b><em>' + c.sub + '</em></div>' +
         '<p class="cc-desc">' + c.tagline + '</p>' +
         '<div class="cc-pool">' + poolTxt + '</div>' +
         '<div class="cc-odds"><span class="cc-odds-t">확률</span>' + oddsHtml + '</div>' +
-        '<button class="crate-buy" data-buy="' + kind + '">' + priceHtml + '</button></div></section>';
+        '<div class="cc-actions-wrap">' + actionHtml + '</div></div></section>';
     });
     grid.innerHTML = h;
     Array.prototype.forEach.call(grid.querySelectorAll('[data-buy]'), function (b) {
       b.addEventListener('click', function () { openCrate(b.dataset.buy); });
     });
+    Array.prototype.forEach.call(grid.querySelectorAll('[data-buy10]'), function (b) {
+      b.addEventListener('click', function () { openCrate10(b.dataset.buy10); });
+    });
+    Array.prototype.forEach.call(grid.querySelectorAll('[data-odds]'), function (b) {
+      b.addEventListener('click', function () { openOddsPop(b.dataset.odds); });
+    });
+    if (!renderCrateShop._oddsBind) {
+      renderCrateShop._oddsBind = true;
+      var op = $('oddsPop');
+      if (op) op.addEventListener('click', function (ev) {
+        if (ev.target === op || (ev.target && ev.target.closest && ev.target.closest('#oddsClose'))) closeOddsPop();
+      });
+    }
   }
+  /* v25.0 — transparent pattern-crate odds popover: rarity split + every individual skin and its per-draw chance */
+  function openOddsPop(kind) {
+    var c = RA.CRATES[kind]; if (!c) return;
+    var body = $('oddsBody'), pop = $('oddsPop'); if (!body || !pop) return;
+    var sumW = 0; c.odds.forEach(function (o) { sumW += o.w; });
+    var h = '<div class="op-note">' + (c.patternOnly ? '패턴·재질 스킨 18종(클래식 제외) · 1회 뽑기 기준 확률 · 10연 뽑기는 각 뽑기가 독립적으로 같은 확률로 추첨됩니다.' : '1회 뽑기 기준 확률') + '</div>';
+    h += '<div class="op-rarity">';
+    c.odds.forEach(function (o) {
+      var rar = o.rarity ? RA.RARITIES[o.rarity] : null;
+      var col = rar ? rar.color : '#f2a900';
+      h += '<span class="odds-chip" style="--oc:' + col + '">' + o.label + ' <b>' + o.w + '%</b></span>';
+    });
+    h += '</div>';
+    ['legendary', 'epic', 'rare'].forEach(function (rarId) {
+      var pool = crateSkinPool(rarId, !!c.patternOnly);
+      if (!pool.length) return;
+      var ro = null; c.odds.forEach(function (o) { if (o.rarity === rarId) ro = o; });
+      if (!ro) return;
+      var rar = RA.RARITIES[rarId];
+      var each = Math.round((ro.w / sumW) * 100 / pool.length * 100) / 100;
+      h += '<div class="op-group rar-' + rarId + '" style="--rc:' + rar.color + '"><div class="op-ghead"><b>' + rar.name + ' ' + rar.en + '</b><em>' + pool.length + '종 · 합계 ' + ro.w + '% · 종당 ' + each + '%</em></div><div class="op-list">';
+      pool.forEach(function (sk) {
+        h += '<div class="op-row"><span class="op-dot" style="background:' + sk.accent + '"></span><b>' + sk.name + '</b><em>' + sk.sub + '</em><i>' + each + '%</i></div>';
+      });
+      h += '</div></div>';
+    });
+    h += '<div class="op-foot">중복 보유 스킨은 <b>+1 🔑</b> 열쇠로 환급 · 💠 리바는 등장하지 않습니다</div>';
+    body.innerHTML = h;
+    pop.classList.remove('hidden');
+    RA.Sfx.play('ui');
+  }
+  function closeOddsPop() { var pop = $('oddsPop'); if (pop) pop.classList.add('hidden'); }
+  Core.openOddsPop = openOddsPop; Core.closeOddsPop = closeOddsPop;
   function openCrate(kind) {
     if (!G || G.crateBusy) return;
     var c = RA.CRATES[kind]; if (!c) return;
@@ -4115,6 +4257,123 @@ window.RA = window.RA || {};
     startCrateRoulette(kind, reward);
   }
   Core.openCrate = openCrate;
+  /* ============================================================
+     v25.0 — PATTERN CRATE 10-PULL: 36 🔑 (10% off 4×10) · 10 sequential card reveals · summed duplicate refunds
+     ============================================================ */
+  function patternRollOne(c, s, wid) {
+    var roll = rollWeighted(c.odds);
+    var pool = crateSkinPool(roll.rarity, true);
+    var sk = pool[Math.floor(Math.random() * pool.length)] || RA.SKINS[1];
+    var owned = !!s['skin_own_' + sk.id];
+    var wdef = RA.WEAPONS[wid] || RA.WEAPONS.ar;
+    var reward = { kind: 'skin', skin: sk, rarity: sk.rarity, name: sk.name + ' 스킨', sub: sk.sub, icon: 'i-' + wdef.icon, wid: wid };
+    if (owned) {
+      var refund = 1;
+      Core.addKeys(refund);
+      reward.dup = true; reward.refund = refund;
+      reward.note = '이미 보유 중인 스킨! 중복 보상 +' + refund + ' 🔑!';
+    } else {
+      Core.saveSet('skin_own_' + sk.id, 1);
+      Core.saveSet('skin_' + wid, sk.id);
+      Core.questEvent('purchase', 1);
+      reward.dup = false;
+      reward.note = 'NEW! ' + wdef.name + '에 자동 장착됐습니다.';
+    }
+    return reward;
+  }
+  function summariseCrate10(list, kind) {
+    var newN = 0, dupN = 0, refund = 0, legN = 0, epicN = 0;
+    list.forEach(function (r) { if (r.dup) { dupN++; refund += (r.refund || 1); } else newN++; if (r.rarity === 'legendary') legN++; else if (r.rarity === 'epic') epicN++; });
+    return { kind: kind, count: list.length, newN: newN, dupN: dupN, refund: refund, legN: legN, epicN: epicN,
+      items: list.map(function (r) { return { rarity: r.rarity, name: r.name, skinId: r.skin ? r.skin.id : null, dup: !!r.dup, refund: r.refund || 0 }; }) };
+  }
+  function openCrate10(kind) {
+    if (!G || G.crateBusy) return;
+    var c = RA.CRATES[kind]; if (!c || c.price10 == null) return;
+    var s = G.save, adm = Core.canCheat();
+    var p10 = Core.priceOf(c.price10);
+    if (!adm) {
+      if ((s.keys || 0) < p10) { RA.Sfx.play('deny'); toast('열쇠가 부족합니다 · ' + (p10 - (s.keys || 0)) + '개 더 필요'); return; }
+      s.keys -= p10; Core.persistKeys();
+    }
+    var wid = G.armoryWeapon || 'ar';
+    var list = [], i;
+    for (i = 0; i < 10; i++) list.push(patternRollOne(c, s, wid));
+    var sum = summariseCrate10(list, kind);
+    G.crateLast10 = sum;
+    G.crateBusy = true;
+    paintWallets();
+    RA.Sfx.play('patternOpen', 0.95);
+    showCrate10(kind, list, sum);
+  }
+  Core.openCrate10 = openCrate10;
+  var c10Timers = [];
+  function clearC10Timers() { c10Timers.forEach(function (t) { clearTimeout(t); }); c10Timers = []; }
+  function showCrate10(kind, list, sum) {
+    var ov = $('crate10'), grid = $('c10Grid'); if (!ov || !grid) { G.crateBusy = false; return; }
+    clearC10Timers();
+    var c = RA.CRATES[kind] || { name: '패턴 스킨 상자', sub: 'PATTERN CRATE' };
+    var title = $('c10Title'); if (title) title.textContent = c.name + ' · 10연 뽑기';
+    var subEl = $('c10Sub'); if (subEl) subEl.textContent = c.sub + ' ×10';
+    ov.classList.remove('hidden', 'goldwave');
+    ov.classList.toggle('patterncrate', kind === 'pattern');
+    var h = '';
+    list.forEach(function (r, idx) {
+      var rarId = r.rarity || 'common';
+      var rar = RA.RARITIES[rarId] || RA.RARITIES.common;
+      var icon = r.icon || (r.skin ? 'i-' + (RA.WEAPONS[r.wid] || RA.WEAPONS.ar).icon : 'i-key');
+      h += '<div class="c10-item rar-' + rarId + ' pending" data-i="' + idx + '" data-rar="' + rarId + '" style="--rc:' + rar.color + ';--rglow:' + rar.glow + '">' +
+        '<div class="c10-back">?</div>' +
+        '<div class="c10-face"><span class="c10-rar">' + rar.name + '</span>' +
+        '<span class="c10-ic"><svg class="ic"><use href="#' + icon + '"></use></svg></span>' +
+        '<b class="c10-nm">' + (r.skin ? r.skin.name : String(r.name).replace(' 스킨', '')) + '</b>' +
+        '<em class="c10-sub">' + (r.sub || '') + '</em>' +
+        '<span class="c10-tag ' + (r.dup ? 'dup' : 'new') + '">' + (r.dup ? '+' + (r.refund || 1) + ' 🔑' : 'NEW') + '</span>' +
+        '</div></div>';
+    });
+    grid.innerHTML = h;
+    var sm = $('c10Summary');
+    if (sm) sm.innerHTML = '<span class="cs-new">NEW <b id="c10New">0</b></span><span class="cs-dup">중복 <b id="c10Dup">0</b></span><span class="cs-ref">중복 환급 합산 <b id="c10Refund">+0 🔑</b></span><span class="cs-leg">전설 <b id="c10Leg">0</b></span>';
+    var btn = $('c10Close'); if (btn) { btn.disabled = true; btn.classList.add('wait'); }
+    var items = grid.querySelectorAll('.c10-item');
+    var accN = 0, accD = 0, accR = 0, accL = 0;
+    var total = list.length;
+    list.forEach(function (r, idx) {
+      var t = setTimeout(function () {
+        var el = items[idx]; if (el) el.classList.remove('pending');
+        RA.Sfx.play('tick', Math.min(0.9, 0.45 + idx * 0.04));
+        if (r.rarity === 'legendary') { try { RA.Sfx.play('patternLegend', 0.95); } catch (eL) {} var ov2 = $('crate10'); if (ov2) ov2.classList.add('goldwave'); }
+        else if (r.dup) { try { RA.Sfx.play('dupRefund', 0.8); } catch (eD) {} }
+        if (r.dup) { accD++; accR += (r.refund || 1); } else accN++;
+        if (r.rarity === 'legendary') accL++;
+        var eN = $('c10New'); if (eN) eN.textContent = String(accN);
+        var eD = $('c10Dup'); if (eD) eD.textContent = String(accD);
+        var eR = $('c10Refund'); if (eR) eR.textContent = '+' + accR + ' 🔑';
+        var eL = $('c10Leg'); if (eL) eL.textContent = String(accL);
+      }, 140 + idx * 210);
+      c10Timers.push(t);
+      if (idx === total - 1) {
+        var tEnd = setTimeout(function () {
+          var b2 = $('c10Close'); if (b2) { b2.disabled = false; b2.classList.remove('wait'); }
+          if (sum.legN > 0) { try { RA.Sfx.play('patternLegend', 1); } catch (eP) {} confettiBurst('legendary', true, 1.25, 'confetti10'); }
+          else if (sum.epicN > 0) { try { RA.Sfx.play('patternEpic', 1); } catch (eP2) {} confettiBurst('epic', true, 1, 'confetti10'); }
+          else { try { RA.Sfx.play('patternRare', 0.95); } catch (eP3) {} confettiBurst('rare', true, 0.9, 'confetti10'); }
+        }, 140 + idx * 210 + 180);
+        c10Timers.push(tEnd);
+      }
+    });
+  }
+  function closeCrate10() {
+    var ov = $('crate10'); if (!ov || ov.classList.contains('hidden')) return;
+    clearC10Timers();
+    ov.classList.add('hidden'); ov.classList.remove('goldwave');
+    G.crateBusy = false;
+    RA.Sfx.play('ui');
+    paintWallets();
+    drawShowcase();
+    renderArmory();
+  }
+  Core.closeCrate10 = closeCrate10;
   function tileHtml(rar, icon, label) {
     return '<div class="cr-tile" data-rarity="' + rar + '"><span class="crt-bar"></span><svg class="ic"><use href="#' + icon + '"></use></svg><span class="crt-n">' + label + '</span></div>';
   }
@@ -4240,8 +4499,8 @@ window.RA = window.RA || {};
   }
   Core.closeCrateReveal = closeCrateReveal;
   var confRaf = 0;
-  function confettiBurst(rarId, isPattern, density) {
-    var cv = $('confetti'); if (!cv || !cv.getContext) return;
+  function confettiBurst(rarId, isPattern, density, canvasId) {
+    var cv = $(canvasId || 'confetti'); if (!cv || !cv.getContext) return;
     var ctx = cv.getContext('2d'); if (!ctx) return;
     var W = cv.width = window.innerWidth || 390, H = cv.height = window.innerHeight || 844;
     var cols;
@@ -4875,6 +5134,11 @@ window.RA = window.RA || {};
     if (crvClose) crvClose.addEventListener('click', function () { closeCrateReveal(); });
     var crOv = $('crateOverlay');
     if (crOv) crOv.addEventListener('click', function (e) { if (e.target === crOv) closeCrateReveal(); });
+    /* v25.0 — 10-pull result overlay close */
+    var c10Close = $('c10Close');
+    if (c10Close) c10Close.addEventListener('click', function () { closeCrate10(); });
+    var c10Ov = $('crate10');
+    if (c10Ov) c10Ov.addEventListener('click', function (e) { if (e.target === c10Ov) closeCrate10(); });
     Array.prototype.forEach.call(document.querySelectorAll('#tabbar .tab'), function (t) {
       t.addEventListener('click', function () { if (Core.openSheet) { var m = { play: 'lobby', armory: 'armory', quests: 'quests', online: 'online' }[t.dataset.tab]; if (m) { Core.openSheet(m); return; } } switchTab(t.dataset.tab); });
     });
@@ -5084,6 +5348,22 @@ window.RA = window.RA || {};
         var ov = $('crateOverlay'); if (ov) { ov.classList.remove('hidden'); ov.classList.toggle('patterncrate', kind === 'pattern'); }
         revealCrate(kind, reward, kind === 'pattern');
         return RA.test.crateState();
+      },
+      /* v25.0 — 10-pull test hooks: last real 10-pull summary + deterministic preview reveal */
+      crate10State: function () { return G.crateLast10 || null; },
+      crate10Preview: function (rarIds, dupIdx) {
+        var list = (rarIds && rarIds.length ? rarIds : ['rare', 'epic', 'legendary', 'rare', 'epic', 'rare', 'legendary', 'epic', 'rare', 'rare']).map(function (rar, i) {
+          var pool = crateSkinPool(rar, true);
+          var sk = pool[i % pool.length] || RA.SKINS[1];
+          var dup = Array.isArray(dupIdx) ? dupIdx.indexOf(i) >= 0 : (i % 3 === 0);
+          var wdef = RA.WEAPONS[G.armoryWeapon || 'ar'] || RA.WEAPONS.ar;
+          return { kind: 'skin', skin: sk, rarity: sk.rarity, name: sk.name + ' 스킨', sub: sk.sub, icon: 'i-' + wdef.icon, wid: G.armoryWeapon || 'ar', dup: dup, refund: dup ? 1 : 0 };
+        });
+        var sum = summariseCrate10(list, 'pattern');
+        G.crateBusy = true;
+        var ov = $('crateOverlay'); if (ov) ov.classList.add('hidden');
+        showCrate10('pattern', list, sum);
+        return sum;
       }
     };
     requestAnimationFrame(loop);

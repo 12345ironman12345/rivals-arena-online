@@ -212,9 +212,10 @@ window.RA = window.RA || {};
       id: 'arena', name: '아레나', sub: 'ARENA', tag: '대칭형 · 중앙 고지 · 확장 72m', biome: '스타디움',
       desc: '72m 스타디움. 양쪽 블루·레드 관중석 사이로 13m 챔피언십 무대와 중앙 타워, 네 모퉁이 조명탑이 자리한다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half, 4.2, 9.5),
-      sky: { top: '#3f9bff', horizon: '#eaf5ff', stars: 0, clouds: 1.0, sun: [0.5, 0.86], sunCol: '#ffffff', sunPow: 1.25 },
-      fog: { color: '#e6f1fc', density: 0.0008 }, light: [0.42, 0.92, 0.22],
-      mini: { floor: '#e8eef6', wall: '#3d8bff', pad: '#4fd8ff', accent: '#ff4d5c' }
+      /* v22.0 — crisp daytime arena: deeper azure sky, stronger key sun, thin clear haze for punchy contrast */
+      sky: { top: '#3f97f5', horizon: '#e6f3ff', stars: 0, clouds: 1.0, sun: [0.5, 0.86], sunCol: '#fff4d8', sunPow: 1.7 },
+      fog: { color: '#dcebfc', density: 0.0007 }, light: [0.55, 0.85, 0.35],
+      mini: { floor: '#7f96b8', wall: '#465d85', pad: '#4fd8ff', accent: '#ff4d5c' }
     };
   }
 
@@ -2599,7 +2600,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '21.0';
+  RA.VERSION = '22.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2785,7 +2786,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '21.0';
+  RA.VERSION = '22.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {

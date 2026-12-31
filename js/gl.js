@@ -462,27 +462,53 @@ window.RA = window.RA || {};
   var FS_WORLD = [
     FS_PREC,
     'varying vec3 vN; varying vec2 vUV; varying vec4 vCol; varying float vTile; varying float vFog; varying vec3 vWP;',
-    'uniform sampler2D uTex; uniform vec3 uFog; uniform vec3 uLight; uniform float uTime; uniform float uAlpha;',
+    'uniform sampler2D uTex; uniform vec3 uFog; uniform vec3 uLight; uniform float uTime; uniform float uAlpha; uniform vec3 uCam; uniform float uFlash;',
     'void main(){',
     '  vec2 cell = vec2(mod(vTile, 4.0), floor(vTile / 4.0));',
     '  vec2 f = fract(vUV) * 0.96 + 0.02;',
     '  vec3 t = texture2D(uTex, (cell + f) * vec2(0.25, 0.125)).rgb;',
-    '  t = clamp((t - 0.5) * 1.16 + 0.50, 0.0, 1.0);',
+    '  t = clamp((t - 0.5) * 1.26 + 0.50, 0.0, 1.0);',
     '  vec3 n = normalize(vN);',
     '  if (n.y < -0.35) n = -n;',            // v13.0 — deco floor quads/discs/rings are emitted with -y normals; light them as top surfaces
-    '  float diff = max(dot(n, normalize(uLight)), 0.0);',
+    '  vec3 L = normalize(uLight);',
+    '  vec3 V = normalize(uCam - vWP);',
     '  float gm = step(uAlpha, 0.99);',            // v12.0 — translucent glass pass (vCol.a = glass opacity)
-    // v13.0 — richer tonal range: lower ambient, stronger key light, ground-contact darkening, cool-shadow/warm-key split
-    '  float up = max(n.y, 0.0);',
-    '  float lit = 0.76 + 0.34 * diff * (1.0 - 0.30 * up) + 0.07 * up - 0.09 * (1.0 - smoothstep(0.0, 1.9, vWP.y));',
+    /* v22.0 — dimensional lighting: hemisphere sky/ground ambient · wrapped key sun · blinn specular · cool rim · ground-contact AO */
+    '  float ndl = dot(n, L);',
+    '  float diff = max(ndl, 0.0);',
+    '  float hemi = n.y * 0.5 + 0.5;',
+    '  vec3 ambSky = vec3(0.66, 0.72, 0.84);',
+    '  vec3 ambGnd = vec3(0.40, 0.39, 0.42);',
+    '  vec3 amb = mix(ambGnd, ambSky, hemi);',
+    '  float wrap = clamp(ndl * 0.5 + 0.5, 0.0, 1.0);',
+    '  float key = mix(diff, wrap * wrap, 0.30);',
+    '  vec3 sunCol = vec3(1.07, 1.00, 0.89);',
+    '  vec3 H = normalize(L + V);',
+    '  float spec = pow(max(dot(n, H), 0.0), 28.0);',
+    '  float rim = pow(1.0 - max(dot(n, V), 0.0), 3.0);',
+    '  float side = clamp(1.0 - abs(n.y), 0.0, 1.0);',
+    '  float ao = smoothstep(0.0, 2.3, vWP.y);',
+    '  float aoF = mix(1.0, mix(0.78, 1.0, ao), side * 0.86);',
+    '  aoF *= mix(1.0, mix(0.88, 1.0, smoothstep(5.0, 10.5, vWP.y)), side * 0.55);',
+    '  vec3 lit = (amb * 0.70 + sunCol * key * 0.56) * aoF;',
+    '  lit += vec3(1.0, 0.96, 0.88) * spec * 0.30 * (1.0 - side * 0.45);',
+    '  lit += ambSky * rim * 0.12;',
     '  float em = (1.0 - gm) * step(0.5, vCol.a);',
     '  float pulse = 1.0;',
-    '  if (vCol.a > 1.5 && gm < 0.5) pulse = 0.93 + 0.09 * sin(uTime * 5.0 + vWP.y * 2.0 + vWP.x * 0.7);',
-    '  float baseLit = mix(lit, 0.88 + 0.22 * diff + 0.08 * max(n.y, 0.0), gm);',
-    '  vec3 shade = mix(vec3(0.90, 0.95, 1.06), vec3(1.05, 1.01, 0.96), diff);',
-    '  vec3 base = min(vec3(1.0), t * vCol.rgb * mix(vec3(baseLit), vec3(1.16 * pulse), em) * mix(shade, vec3(1.0), em));',
+    '  if (vCol.a > 1.5 && gm < 0.5) pulse = 0.92 + 0.11 * sin(uTime * 5.0 + vWP.y * 2.0 + vWP.x * 0.7);',
+    '  vec3 base = clamp(t * vCol.rgb, 0.0, 1.0);',
+    '  base = clamp((base - 0.5) * 1.10 + 0.5, 0.0, 1.0);',
+    '  float luma = dot(base, vec3(0.299, 0.587, 0.114));',
+    '  base = clamp(mix(vec3(luma), base, 1.08), 0.0, 1.0);',
+    '  vec3 litC = base * lit;',
+    '  litC = litC / (1.0 + 0.22 * litC);',            // v22.0 — filmic highlight rolloff: bright whites keep texture + seams instead of clipping
+    '  vec3 col = mix(min(vec3(1.06), litC), min(vec3(1.30), base * vec3(1.24, 1.21, 1.16) * pulse), em);',
+    '  if (gm > 0.5) col = min(vec3(1.0), base * (0.55 + 0.45 * diff + 0.22 * rim) + vec3(0.07, 0.09, 0.12));',
+    /* muzzle flash light: warm pulse that briefly lights geometry around the camera */
+    '  float fd = length(vWP - uCam);',
+    '  col += vec3(1.0, 0.80, 0.50) * uFlash * (1.0 - em) * 0.24 * (1.0 - clamp(fd / 13.0, 0.0, 1.0));',
     '  float fogA = clamp(vFog, 0.0, 0.30) * (1.0 - em * 0.85) * (1.0 - 0.45 * gm);',
-    '  gl_FragColor = vec4(mix(base, uFog, fogA), mix(1.0, vCol.a, gm));',
+    '  gl_FragColor = vec4(clamp(mix(col, uFog, fogA), 0.0, 1.0), mix(1.0, vCol.a, gm));',
     '}'
   ].join('\n');
   var VS_SKY = [
@@ -556,6 +582,7 @@ window.RA = window.RA || {};
     this.dynArr = [];
     this.vmArr = [];
     this._bad = 0; this._f = 0;
+    this._flash = 0; // v22.0 — muzzle-flash light intensity (0..1) for the world shader
     this._init();
     if (!this.ok) this._init2D();
     if (!this.ok && !this.ctx2d) this.showGfxNotice();
@@ -627,7 +654,8 @@ window.RA = window.RA || {};
         uVP: gl.getUniformLocation(this.pWorld, 'uVP'), uCam: gl.getUniformLocation(this.pWorld, 'uCam'),
         uFogDensity: gl.getUniformLocation(this.pWorld, 'uFogDensity'), uTex: gl.getUniformLocation(this.pWorld, 'uTex'),
         uFog: gl.getUniformLocation(this.pWorld, 'uFog'), uLight: gl.getUniformLocation(this.pWorld, 'uLight'),
-        uTime: gl.getUniformLocation(this.pWorld, 'uTime'), uAlpha: gl.getUniformLocation(this.pWorld, 'uAlpha')
+        uTime: gl.getUniformLocation(this.pWorld, 'uTime'), uAlpha: gl.getUniformLocation(this.pWorld, 'uAlpha'),
+        uFlash: gl.getUniformLocation(this.pWorld, 'uFlash')
       };
       this.pSky = this._compile(VS_SKY, FS_SKY);
       if (!this.pSky) return;
@@ -686,6 +714,9 @@ window.RA = window.RA || {};
   };
 
   Renderer.prototype.isGL = function () { return this.ok && this.mode === 'webgl'; };
+
+  // v22.0 — muzzle flash light: the world shader brightens nearby surfaces for a few frames after each shot
+  Renderer.prototype.setMuzzleLight = function (v) { this._flash = v > 0 ? (v > 1 ? 1 : v) : 0; };
 
   Renderer.prototype.failWebGL = function (quiet) {
     if (this.mode !== 'webgl') return;
@@ -791,7 +822,7 @@ window.RA = window.RA || {};
     return true;
   };
 
-  Renderer.prototype.beginFrame = function (ex, ey, ez, yaw, pitch, fovDeg, time) {
+  Renderer.prototype.beginFrame = function (ex, ey, ez, yaw, pitch, fovDeg, time, roll) {
     this.time = time || 0;
     /* v17.0 — adaptive resolution guard: on touch GPUs that drop frames, trim the internal pixel scale
        (max 0.68×) and restore it when frames are fast again → keeps the lobby near 60fps without changing geometry. */
@@ -817,6 +848,14 @@ window.RA = window.RA || {};
     var cp = Math.cos(pitch), sp = Math.sin(pitch);
     var fx = Math.sin(yaw) * cp, fy = sp, fz = -Math.cos(yaw) * cp;
     M4.lookAt(this.view, ex, ey, ez, ex + fx, ey + fy, ez + fz, 0, 1, 0);
+    this._roll = 0;
+    if (roll) {
+      // v22.0 — camera roll (slide lean / strafe tilt): rotate the view around the forward axis
+      var cr = Math.cos(roll), sr = Math.sin(roll);
+      var rzm = new Float32Array([cr, sr, 0, 0, -sr, cr, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+      M4.mul(this.view, this.view, rzm);
+      this._roll = roll;
+    }
     M4.mul(this.vp, this.proj, this.view);
     this.cam[0] = ex; this.cam[1] = ey; this.cam[2] = ez;
     this.aspect = aspect;
@@ -877,6 +916,7 @@ window.RA = window.RA || {};
     gl.uniform3f(l.uLight, lt[0], lt[1], lt[2]);
     gl.uniform1f(l.uTime, this.time);
     gl.uniform1f(l.uAlpha, 1.0);
+    gl.uniform1f(l.uFlash, this._flash || 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vboWorld);
     this._bindWorldAttribs();
     gl.drawArrays(gl.TRIANGLES, 0, this.worldCount);
@@ -898,6 +938,7 @@ window.RA = window.RA || {};
     gl.uniform3f(l.uLight, lt[0], lt[1], lt[2]);
     gl.uniform1f(l.uTime, this.time);
     gl.uniform1f(l.uAlpha, 0.5);
+    gl.uniform1f(l.uFlash, this._flash || 0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
@@ -921,7 +962,9 @@ window.RA = window.RA || {};
       gl.uniform1f(l.uFogDensity, 0.0);
       gl.uniform3f(l.uFog, 0, 0, 0);
       gl.uniform3f(l.uLight, 0.25, 0.65, 1.0);
+      gl.uniform1f(l.uFlash, 0.0);
     } else {
+      gl.uniform1f(l.uFlash, this._flash || 0);
       gl.uniform3f(l.uCam, this.cam[0], this.cam[1], this.cam[2]);
       gl.uniform1f(l.uFogDensity, m.fog.density);
       var fc = this._cFog || hexRGB(m.fog.color), lt = this._light || m.light;
@@ -1178,8 +1221,12 @@ window.RA = window.RA || {};
       var ll = Math.sqrt(lx * lx + ly * ly + lz * lz) || 1;
       var dl = (nx * lx + ny * ly + nz * lz) / ll;
       if (dl < 0) dl = 0;
-      var lit = 0.80 + 0.28 * dl + 0.07 * (ny > 0 ? ny : 0);
-      rr = cr * lit; gg = cg * lit; bb = cb * lit;
+      // v22.0 — hemisphere ambient + directional sun + ground-contact AO (matches the WebGL shader)
+      var hemi2 = ny * 0.5 + 0.5, ao2 = cy < 2.3 ? (0.62 + 0.38 * Math.max(0, cy / 2.3)) : 1;
+      var side2 = 1 - Math.abs(ny);
+      var lit = (0.24 + 0.40 * hemi2 + 0.62 * dl) * (1 - side2 * (1 - ao2) * 0.86);
+      var rr0 = cr * lit * 1.0, gg0 = cg * lit * 1.02, bb0 = cb * lit * 1.06;
+      rr = rr0; gg = gg0; bb = bb0;
     }
     var depth;
     if (isVM) depth = -cz;

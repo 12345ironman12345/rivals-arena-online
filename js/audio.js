@@ -183,7 +183,16 @@ window.RA = window.RA || {};
           noise({ dur: 0.18, gain: 0.18 * v, freq: 500, to: 2400, q: 1.2, type: 'bandpass' });
           break;
         case 'slide':
-          noise({ dur: 0.32, gain: 0.16 * v, freq: 2200, to: 420, q: 1.0, type: 'bandpass' });
+          // v22.0 — gritty slide friction: bandpass scrape + low rolling rumble + fabric hiss
+          noise({ dur: 0.38, gain: 0.24 * v, freq: 3400, to: 320, q: 1.25, type: 'bandpass' });
+          noise({ dur: 0.42, gain: 0.20 * v, freq: 380, to: 90, q: 0.7, type: 'lowpass' });
+          noise({ dur: 0.20, gain: 0.09 * v, freq: 6200, to: 2400, q: 0.9, type: 'highpass', delay: 0.02 });
+          break;
+        case 'hop':
+          // v22.0 — slide-jump (bunny hop): snappy push-off whoosh with a light springy lift
+          noise({ dur: 0.16, gain: 0.20 * v, freq: 520, to: 2800, q: 1.1, type: 'bandpass' });
+          tone({ freq: 190, to: 520, dur: 0.14, type: 'triangle', gain: 0.12 * v });
+          tone({ freq: 760, to: 1480, dur: 0.10, type: 'sine', gain: 0.05 * v, delay: 0.01 });
           break;
         case 'jump':
           tone({ freq: 240, to: 430, dur: 0.11, type: 'sine', gain: 0.09 * v });
@@ -193,15 +202,22 @@ window.RA = window.RA || {};
           tone({ freq: 520, to: 1320, dur: 0.3, type: 'sine', gain: 0.08 * v, delay: 0.02 });
           break;
         case 'reload':
-          tone({ freq: 340, to: 220, dur: 0.06, type: 'square', gain: 0.07 * v });
-          noise({ dur: 0.05, gain: 0.12 * v, freq: 2600, to: 1200, q: 1.3, type: 'bandpass', delay: 0.02 });
-          noise({ dur: 0.06, gain: 0.14 * v, freq: 1600, to: 700, q: 1.1, type: 'bandpass', delay: 0.14 });
-          tone({ freq: 520, to: 300, dur: 0.05, type: 'square', gain: 0.05 * v, delay: 0.14 });
+          // v22.0 — click-clack reload: mag release click → mag slide-out → fresh mag seat → bolt rack
+          tone({ freq: 420, to: 240, dur: 0.045, type: 'square', gain: 0.075 * v });
+          noise({ dur: 0.035, gain: 0.14 * v, freq: 3600, to: 1500, q: 1.8, type: 'bandpass', delay: 0.015 });
+          noise({ dur: 0.12, gain: 0.10 * v, freq: 1200, to: 420, q: 1.0, type: 'bandpass', delay: 0.07 });
+          tone({ freq: 300, to: 190, dur: 0.05, type: 'triangle', gain: 0.06 * v, delay: 0.07 });
+          noise({ dur: 0.06, gain: 0.16 * v, freq: 1900, to: 700, q: 1.2, type: 'bandpass', delay: 0.22 });
+          tone({ freq: 560, to: 340, dur: 0.05, type: 'square', gain: 0.07 * v, delay: 0.22 });
+          noise({ dur: 0.05, gain: 0.13 * v, freq: 2800, to: 1000, q: 1.6, type: 'bandpass', delay: 0.30 });
           break;
         case 'reloadDone':
-          tone({ freq: 520, to: 760, dur: 0.07, type: 'square', gain: 0.08 * v });
-          noise({ dur: 0.06, gain: 0.16 * v, freq: 2400, to: 800, q: 1.2, type: 'bandpass', delay: 0.02 });
-          tone({ freq: 760, to: 1100, dur: 0.05, type: 'square', gain: 0.06 * v, delay: 0.05 });
+          // crisp bolt-rack clack then a tiny metallic ring
+          noise({ dur: 0.05, gain: 0.18 * v, freq: 2900, to: 900, q: 1.5, type: 'bandpass' });
+          tone({ freq: 620, to: 420, dur: 0.04, type: 'square', gain: 0.075 * v });
+          noise({ dur: 0.06, gain: 0.17 * v, freq: 2300, to: 800, q: 1.3, type: 'bandpass', delay: 0.06 });
+          tone({ freq: 880, to: 1240, dur: 0.05, type: 'square', gain: 0.06 * v, delay: 0.07 });
+          tone({ freq: 2200, dur: 0.10, type: 'sine', gain: 0.035 * v, delay: 0.08 });
           break;
         case 'empty':
           tone({ freq: 180, to: 140, dur: 0.05, type: 'square', gain: 0.07 * v });
@@ -499,11 +515,12 @@ window.RA = window.RA || {};
           break;
         /* ---- v8.0 combat juice & audio polish ---- */
         case 'hitTick':
-          // crisp hitmarker tick — v18.0: ±6% pitch jitter so rapid hits never sound identical
+          // v22.0 — meaty hitmarker tick: sharp transient + short tonal snap + tiny body knock (pitch jitter ±6%)
           (function () { var pv = 0.94 + Math.random() * 0.12;
-            tone({ freq: 1750 * pv, to: 1350 * pv, dur: 0.022, type: 'square', gain: 0.11 * v });
-            noise({ dur: 0.016, gain: 0.1 * v, freq: 5600 * pv, to: 3000 * pv, q: 1.6, type: 'bandpass' });
-            tone({ freq: 3200 * pv, dur: 0.012, type: 'triangle', gain: 0.035 * v, delay: 0.006 });
+            noise({ dur: 0.014, gain: 0.16 * v, freq: 6800 * pv, to: 3200 * pv, q: 1.4, type: 'bandpass' });
+            tone({ freq: 1850 * pv, to: 1250 * pv, dur: 0.028, type: 'square', gain: 0.13 * v });
+            tone({ freq: 320 * pv, to: 180 * pv, dur: 0.045, type: 'sine', gain: 0.10 * v });
+            tone({ freq: 3400 * pv, dur: 0.014, type: 'triangle', gain: 0.04 * v, delay: 0.006 });
           })();
           break;
         case 'inspectGlint':
@@ -514,17 +531,22 @@ window.RA = window.RA || {};
           noise({ dur: 0.06, gain: 0.03 * v, freq: 6200, to: 4200, q: 2.4, type: 'bandpass', delay: 0.05 });
           break;
         case 'hsDing':
-          // headshot — bright double chime
-          tone({ freq: 1980, dur: 0.06, type: 'sine', gain: 0.17 * v });
-          tone({ freq: 2960, dur: 0.14, type: 'sine', gain: 0.15 * v, delay: 0.055 });
-          tone({ freq: 3950, dur: 0.16, type: 'triangle', gain: 0.07 * v, delay: 0.055 });
-          noise({ dur: 0.04, gain: 0.08 * v, freq: 7000, to: 4200, q: 2.2, type: 'bandpass', delay: 0.01 });
+          // v22.0 — headshot: bright crystal bell with shimmering inharmonic partials + sparkle tail
+          noise({ dur: 0.018, gain: 0.14 * v, freq: 7800, to: 4200, q: 1.8, type: 'bandpass' });
+          tone({ freq: 2093, dur: 0.09, type: 'sine', gain: 0.20 * v });
+          tone({ freq: 3136, dur: 0.20, type: 'sine', gain: 0.16 * v, delay: 0.045 });
+          tone({ freq: 4186, dur: 0.26, type: 'sine', gain: 0.10 * v, delay: 0.085 });
+          tone({ freq: 6272, dur: 0.18, type: 'triangle', gain: 0.045 * v, delay: 0.088 });
+          tone({ freq: 1046, dur: 0.05, type: 'sine', gain: 0.10 * v });
           break;
         case 'killChime':
-          // kill confirm chime — warm rising 3-note confirm
-          [880, 1320, 1760].forEach(function (f, i) { tone({ freq: f, dur: 0.13, type: 'triangle', gain: 0.16 * v, delay: i * 0.055 }); });
-          tone({ freq: 2640, dur: 0.26, type: 'sine', gain: 0.1 * v, delay: 0.13 });
-          noise({ dur: 0.05, gain: 0.06 * v, freq: 5200, to: 2600, q: 1.6, type: 'bandpass', delay: 0.02 });
+          // v22.0 — kill confirm: punchy sub thump + bright rising confirm chime with a shimmer tail
+          tone({ freq: 150, to: 52, dur: 0.16, type: 'sine', gain: 0.26 * v });
+          noise({ dur: 0.07, gain: 0.14 * v, freq: 2400, to: 500, q: 0.8 });
+          [880, 1320, 1760].forEach(function (f, i) { tone({ freq: f, dur: 0.14, type: 'triangle', gain: 0.17 * v, delay: i * 0.05 }); });
+          tone({ freq: 2637, dur: 0.30, type: 'sine', gain: 0.12 * v, delay: 0.12 });
+          tone({ freq: 3520, dur: 0.24, type: 'sine', gain: 0.06 * v, delay: 0.16 });
+          noise({ dur: 0.06, gain: 0.07 * v, freq: 6200, to: 2800, q: 1.6, type: 'bandpass', delay: 0.02 });
           break;
         case 'roundFanfare':
           // round win fanfare — bright brass-like call
@@ -549,11 +571,15 @@ window.RA = window.RA || {};
           tone({ freq: 500, dur: 0.05, type: 'sine', gain: 0.06 * v });
       }
       if (GUN_LAYER[name]) {
+        /* v22.0 — layered gunshot: sharp high transient crack → mid body noise → sub punch → room tail → bolt-metal tick */
         var gl2 = GUN_LAYER[name];
-        tone({ freq: gl2[0], to: gl2[0] * 0.45, dur: gl2[1], type: 'sine', gain: 0.18 * v * (gl2[2] / 0.12) });
-        noise({ dur: 0.03, gain: 0.08 * v, freq: 4200, to: 1800, q: 1.4, type: 'bandpass', delay: gl2[1] * 0.55 });
-        noise({ dur: 0.16, gain: 0.06 * v, freq: 900, to: 140, q: 0.5, delay: 0.03 });
-        tone({ freq: 2400, to: 1400, dur: 0.02, type: 'square', gain: 0.03 * v, delay: 0.015 });
+        var lowF = gl2[0], lowD = gl2[1], wt = gl2[2] / 0.12;
+        noise({ dur: 0.022, gain: 0.13 * v, freq: 7200, to: 2800, q: 0.8, type: 'highpass' });                          // crack
+        noise({ dur: Math.max(0.08, lowD * 1.25), gain: 0.20 * v * wt, freq: lowF * 15, to: lowF * 3.4, q: 0.9, type: 'bandpass' });  // body
+        tone({ freq: lowF * 1.1, to: lowF * 0.32, dur: lowD * 1.35, type: 'sine', gain: 0.30 * v * wt });                 // sub punch
+        tone({ freq: lowF * 2.3, to: lowF * 0.6, dur: lowD * 0.8, type: 'triangle', gain: 0.10 * v });                  // growl
+        noise({ dur: lowD * 2.4, gain: 0.075 * v, freq: 850, to: 110, q: 0.5, delay: 0.035 });                          // room tail
+        noise({ dur: 0.03, gain: 0.06 * v, freq: 3600, to: 1200, q: 1.6, type: 'bandpass', delay: 0.055 });              // bolt tick
       }
     }
   };

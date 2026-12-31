@@ -1907,6 +1907,24 @@ window.RA = window.RA || {};
   Hub.isActive = function () { return !!HUB.active; };
 
   /* ============================================================
+     v22.0 — LOBBY DOCK VISIBILITY
+     The bottom 5-button dock (매치·무기고·아바타·랭킹·설정) belongs to the open lobby only:
+     whenever a sheet or modal covers the hub (or a match / firing range is running) it is hidden.
+     ============================================================ */
+  var DOCK_MODALS = ['sheetHost', 'matchSheet', 'modal', 'adminConsole', 'authOverlay', 'mapPickModal', 'matchLoadoutModal', 'langModal', 'crateOverlay', 'chatDrawer'];
+  function syncDockVisibility() {
+    var busy = document.body.classList.contains('sheet-open') || !G || G.screen !== 'hub';
+    if (!busy) {
+      for (var i = 0; i < DOCK_MODALS.length; i++) {
+        var el = document.getElementById(DOCK_MODALS[i]);
+        if (el && !el.classList.contains('hidden')) { busy = true; break; }
+      }
+    }
+    document.body.classList.toggle('hub-modal-open', !!busy);
+  }
+  Hub.syncDock = syncDockVisibility;
+
+  /* ============================================================
      PER-FRAME UPDATE + RENDER (called from Core loop while G.screen === 'hub')
      ============================================================ */
   Hub.frame = function (ts) {
@@ -1915,6 +1933,7 @@ window.RA = window.RA || {};
     var dt = Math.min(0.05, (ts - HUB.lastTs) / 1000);
     HUB.lastTs = ts;
     HUB.time += dt;
+    syncDockVisibility(); // v22.0 — the 5-button lobby dock disappears while any sheet / modal is open
     var sheetOpen = document.body.classList.contains('sheet-open');
     if (!sheetOpen) updateMove(dt); else { HUB.moving = 0; HUB.animMove = (HUB.animMove || 0) * Math.max(0, 1 - dt * 10); HUB.stick.dx = 0; HUB.stick.dy = 0; }
     updateRemote(dt);

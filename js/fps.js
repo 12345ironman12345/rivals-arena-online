@@ -100,6 +100,31 @@ window.RA = window.RA || {};
   FPS.view = { fov: 80, scoped: false, eyeH: EYE, danceY: 0 };
 
   /* ============================================================
+     v22.0 — KILL HIT-STOP + IMPACT PUNCH
+     A couple of real-time ms of slowed simulation on an elimination makes the
+     kill land hard without touching aim/responsiveness in normal play.
+     ============================================================ */
+  var HITSTOP = { until: 0, scale: 1 };
+  function rtNow() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
+  FPS.hitstop = function (ms, scale) {
+    var end = rtNow() + ms;
+    if (end > HITSTOP.until) { HITSTOP.until = end; HITSTOP.scale = scale || 0.22; }
+  };
+  FPS.timeScale = function () {
+    if (rtNow() < HITSTOP.until) return HITSTOP.scale;
+    return 1;
+  };
+  FPS.killImpact = function (isHead) {
+    FPS.hitstop(isHead ? 85 : 55, isHead ? 0.16 : 0.22);
+    var p = G && G.ents && G.ents[0];
+    if (p) {
+      p.fovKick = Math.min(p.fovKick || 0, isHead ? -4.2 : -3.0); // zoom punch-in
+      p.shake = Math.min(1.6, (p.shake || 0) + (isHead ? 0.36 : 0.24));
+      p.camKick = Math.min(0.2, (p.camKick || 0) + (isHead ? 0.07 : 0.04));
+    }
+  };
+
+  /* ============================================================
      v4.3 DANCE / TEABAG CELEBRATION
      Toggle on: fast squat-stand camera bounce + viewmodel sway + tiny ditty.
      Cancels instantly on fire / ADS / move / jump / dash / slide / reload / weapon swap,
@@ -671,6 +696,7 @@ window.RA = window.RA || {};
     p.reloading = false; p.reloadT = 0; p.reloadTotal = 1; p.fireCd = 0.35; p.boltSfx = 0;
     p.ads = 0; p.adsEased = 0; p.eyeY = EYE; p.bobPhase = 0; p.bobAmt = 0; p.camKick = 0; p.fovKick = 0; p.shake = 0; p.hurtFlash = 0;
     p.vmRecoil = 0; p.vmRecoilV = 0; p.muzzleT = 0; p.vmEquip = 1; p.vmThrow = 0; p.vmSlash = 0; p.vmSpin = 0; p.spinCd = 0; p.vmInspect = 0; p.autoReloadT = 0; p.recoilYaw = 0; p.stepT = 0; p.landV = 0; p.vmSwayX = 0; p.vmSwayY = 0;
+    p.bhopT = 0; p.slideDirX = 0; p.slideDirZ = 0; p.slideRoll = 0;
     p.pitch = 0; p.hitFlash = 0; p.revealT = 0;
     p.ammo = {};
     var allIds = RA.ALL_WEAPON_IDS || RA.WEAPON_ORDER;
@@ -766,9 +792,9 @@ window.RA = window.RA || {};
      ============================================================ */
   function kickViewmodel(p, w) {
     var cls = vmClassOf(w.id);
-    var power = (cls === 'heavy' || cls === 'launcher' || w.scope) ? 1.35 : (cls === 'pistol' ? 0.85 : (cls === 'shotgun' ? 1.15 : 1));
-    p.vmRecoil = Math.min(1.7, p.vmRecoil + 0.9 * power);
-    p.vmRecoilV = Math.min(10, (p.vmRecoilV || 0) + 2.4 * power);
+    var power = (cls === 'heavy' || cls === 'launcher' || w.scope) ? 1.45 : (cls === 'pistol' ? 0.9 : (cls === 'shotgun' ? 1.22 : 1.05));
+    p.vmRecoil = Math.min(1.9, p.vmRecoil + 1.0 * power);
+    p.vmRecoilV = Math.min(11, (p.vmRecoilV || 0) + 3.0 * power);
     p.muzzleT = (w.pellets || 1) > 1 ? 0.1 : (w.scope ? 0.09 : 0.062);
   }
   function addShell(p, w) {
@@ -939,6 +965,7 @@ window.RA = window.RA || {};
     p.vmRecoilV = (p.vmRecoilV || 0) + (-p.vmRecoil * 210 - p.vmRecoilV * 22) * dt;
     p.vmRecoil += p.vmRecoilV * dt;
     if (p.vmRecoil < -0.32) { p.vmRecoil = -0.32; p.vmRecoilV = 0; }
+    if (p.bhopT > 0) p.bhopT = Math.max(0, p.bhopT - dt);
     if (p.muzzleT > 0) p.muzzleT = Math.max(0, p.muzzleT - dt);
     p.vmEquip = Math.max(0, p.vmEquip - dt * 4.2);
     p.vmThrow = Math.max(0, p.vmThrow - dt * 2.6);
@@ -951,18 +978,25 @@ window.RA = window.RA || {};
 
     // ---- ADS ----
     var wantAds = playing && (IN.adsHeld || IN.adsLatched) && w.ads && !p.reloading;
-    p.ads = clamp(p.ads + (wantAds ? dt * 7.5 : -dt * 9), 0, 1);
+    p.ads = clamp(p.ads + (wantAds ? dt * 6.8 : -dt * 8.4), 0, 1);
     p.adsEased = p.ads * p.ads * (3 - 2 * p.ads);
 
     // ---- slide / dash / jump triggers ----
     var spdMul = cheatSpeedMul();
     if (G.match && G.match.turbo) spdMul *= 1.35; // v19.0 turbo speed: faster run, dash & slide
     if (playing) {
+      /* v22.0 — SLIDE BOOST: running into a slide converts forward momentum into a burst (min 12.8 m/s → 17.5) */
       if (IN.slide && p.slideCd <= 0 && p.onGround && p.slideT <= 0) {
         var dirX = wlen > 0.2 ? wishX / wlen : fwdX, dirZ = wlen > 0.2 ? wishZ / wlen : fwdZ;
-        p.slideT = 0.55; p.slideCd = 1.35;
-        p.vel.x = dirX * 10.5 * spdMul; p.vel.z = dirZ * 10.5 * spdMul;
-        p.fovKick = Math.max(p.fovKick, 6);
+        var curSp = Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z);
+        var curDot = p.vel.x * dirX + p.vel.z * dirZ;
+        var boost = Math.max(11.6, curDot > 0 ? curDot * 1.32 : 0) + 4.2;
+        boost = Math.min(boost, 17.5) * spdMul;
+        p.slideT = 0.55; p.slideCd = 1.15;
+        p.slideDirX = dirX; p.slideDirZ = dirZ;
+        p.vel.x = dirX * boost; p.vel.z = dirZ * boost;
+        p.fovKick = Math.max(p.fovKick, 10.5);
+        p.camKick = Math.min(0.12, (p.camKick || 0) + 0.05);
         RA.Sfx.play('slide');
       }
       if (IN.dash && p.dashCd <= 0) {
@@ -975,8 +1009,22 @@ window.RA = window.RA || {};
       if (IN.jump && p.onGround) {
         var jumpV = (G.match && G.match.sniperOne) ? 9.4 : 7.5; // v11.0 sniper one-shot: faster jump
         if (G.match && G.match.lowGrav) jumpV *= 1.3; // v19.0 low gravity: higher jump + long hang time
+        if (p.slideT > 0) {
+          /* v22.0 — SLIDE JUMP (bunny hop): hop out of a slide keeping (and slightly boosting) its momentum */
+          var shSp = Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z);
+          if (shSp > 0.6) {
+            var shMul = Math.min(1.14, 1.05 + (0.55 - p.slideT) * 0.16); // jumping later in the slide carries more speed
+            var ns = Math.min(18.2, Math.max(shSp * shMul, 9.5 * spdMul));
+            p.vel.x = p.vel.x / shSp * ns; p.vel.z = p.vel.z / shSp * ns;
+          }
+          p.bhopT = 0.42;
+          p.slideT = 0;
+          p.fovKick = Math.max(p.fovKick, 9);
+          RA.Sfx.play('hop');
+        } else {
+          RA.Sfx.play('jump');
+        }
         p.vel.y = jumpV * cheatJumpMul(); p.onGround = false;
-        RA.Sfx.play('jump');
       }
     }
     IN.jump = false; IN.dash = false; IN.slide = false;
@@ -986,19 +1034,36 @@ window.RA = window.RA || {};
     if (!playing) { p.vel.x = 0; p.vel.z = 0; }
     else if (p.slideT > 0) {
       p.slideT -= dt;
-      var fr = Math.exp(-dt * 2.0);
+      var fr = Math.exp(-dt * 1.15); // v22.0 — loose slide friction so the boost actually carries
       p.vel.x *= fr; p.vel.z *= fr;
-      p.vel.x += wishX * dt * 2.2; p.vel.z += wishZ * dt * 2.2;
+      p.vel.x += wishX * dt * 2.6; p.vel.z += wishZ * dt * 2.6;
     } else if (p.dashT > 0) {
       // keep dash burst velocity
     } else {
       var modeSpd = (G.match && G.match.meleeOnly) ? 1.2 : 1; // v11.0 melee-only: 1.2x speed (turbo is in spdMul)
       var speed = 6.3 * (w.moveMul || 1) * modeSpd * lerp(1, 0.7, p.adsEased) * (p.reloading ? 0.9 : 1) * (p.slowT > 0 ? (p.slowMul || 1) : 1) * spdMul;
       var tx = wishX * speed, tz = wishZ * speed;
-      var acc = p.onGround ? 15 : 4.2;
-      var k = 1 - Math.exp(-dt * acc);
-      p.vel.x += (tx - p.vel.x) * k; p.vel.z += (tz - p.vel.z) * k;
+      var curSpG = Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z);
+      if (p.bhopT > 0 && curSpG > speed && p.onGround) {
+        /* v22.0 — bunny-hop carry: landing out of a slide-jump keeps the extra speed while still moving forward */
+        var carry = Math.exp(-dt * 2.4);
+        p.vel.x *= carry; p.vel.z *= carry;
+        if (wlen > 0.1) { p.vel.x += wishX * dt * 5.5; p.vel.z += wishZ * dt * 5.5; }
+        else { p.vel.x *= Math.exp(-dt * 6); p.vel.z *= Math.exp(-dt * 6); }
+      } else if (p.bhopT > 0 && curSpG > speed && !p.onGround) {
+        /* v22.0 — air-strafe carry: the slide-jump keeps its burst through the air, with light steering only */
+        var airK = Math.exp(-dt * 0.35);
+        p.vel.x *= airK; p.vel.z *= airK;
+        if (wlen > 0.1) { p.vel.x += wishX * dt * 2.4; p.vel.z += wishZ * dt * 2.4; }
+      } else {
+        var acc = p.onGround ? 15 : 4.2;
+        var k = 1 - Math.exp(-dt * acc);
+        p.vel.x += (tx - p.vel.x) * k; p.vel.z += (tz - p.vel.z) * k;
+      }
     }
+    // v22.0 — slide camera tilt (roll) eases in/out
+    var slideTargetRoll = p.slideT > 0 ? -0.115 : 0;
+    p.slideRoll = (p.slideRoll || 0) + (slideTargetRoll - (p.slideRoll || 0)) * Math.min(1, dt * (p.slideT > 0 ? 14 : 9));
     if (playing) RA.Core.moveXZ(map, p.pos, p.vel.x * dt, p.vel.z * dt, PR, PH, p.pos.y, STEP);
     else { p.vel.x = 0; p.vel.z = 0; if (p.slideT > 0) p.slideT -= dt; }
 
@@ -1174,10 +1239,10 @@ window.RA = window.RA || {};
     kickViewmodel(p, w);
     addShell(p, w);
     var snK = (G.match && G.match.sniperOne) ? 1.35 : 1;
-    p.camKick = Math.min(0.2, p.camKick + w.kick * snK);
+    p.camKick = Math.min(0.22, p.camKick + w.kick * snK * 1.18);
     p.pitch = clamp(p.pitch + w.recoil * snK * lerp(1, 0.62, p.adsEased), -1.45, 1.45);
     p.recoilYaw += rand(-1, 1) * w.recoil * 0.55 * snK;
-    p.shake = Math.min(1.2, p.shake + w.kick * 1.6 * snK);
+    p.shake = Math.min(1.3, p.shake + w.kick * 1.85 * snK);
     RA.Sfx.play(w.sfx);
     if (w.boltT) p.boltSfx = 0.35;
 
@@ -1235,7 +1300,7 @@ window.RA = window.RA || {};
         }
       }
       var ex = mw[0] + dx * bestT, ey = mw[1] + dy * bestT, ez = mw[2] + dz * bestT;
-      addTracer(mw[0], mw[1], mw[2], ex, ey, ez, projCol, 0.075, pellets > 1 ? 1.2 : 1.8);
+      addTracer(mw[0], mw[1], mw[2], ex, ey, ez, projCol, 0.085, pellets > 1 ? 1.4 : 2.1);
 
       if (hitEnt) {
         hitAny = true;
@@ -2045,7 +2110,7 @@ window.RA = window.RA || {};
     if (w.melee) {
       ai.fireCd = w.interval * diff.fireMul * rand(0.85, 1.15);
       addFlash(mw[0], mw[1], mw[2], 0.3, col, 0.06);
-      addTracer(mw[0], mw[1], mw[2], tgt.pos.x, tgt.pos.y + 1.2, tgt.pos.z, col, 0.06, 1.5);
+      addTracer(mw[0], mw[1], mw[2], tgt.pos.x, tgt.pos.y + 1.2, tgt.pos.z, col, 0.07, 1.7);
       FPS.fxHitSpark(tgt.pos.x, tgt.pos.y + 1.2, tgt.pos.z, hexCol(col), false);
       if (dist0 < w.range + 0.35) RA.Core.damageEnt(tgt, w.dmg, e, false, 'katana', tgt.pos.x, tgt.pos.y + 1.2, tgt.pos.z);
       RA.Sfx.play('katana', clamp(1 - dist0 / 40, 0.12, 0.6));
@@ -2080,7 +2145,7 @@ window.RA = window.RA || {};
         if (rh && rh.t < bestT) { bestT = rh.t; hit = o; head = rh.head; }
       }
       var ex = mw[0] + ddx * bestT, ey = mw[1] + ddy * bestT, ez = mw[2] + ddz * bestT;
-      addTracer(mw[0], mw[1], mw[2], ex, ey, ez, col, 0.085, pellets > 1 ? 1.2 : 1.8);
+      addTracer(mw[0], mw[1], mw[2], ex, ey, ez, col, 0.09, pellets > 1 ? 1.35 : 2.0);
       if (hit) {
         var mult = 1;
         if ((w.pellets || 1) > 1) mult = bestT < 6 ? 1 : Math.max(0.25, 1 - (bestT - 6) / 12 * 0.75);
@@ -2272,6 +2337,7 @@ window.RA = window.RA || {};
         walk: e.ai ? e.ai.walkPhase : 0, moving: e.ai ? clamp(e.ai.moving / 4.2, 0, 1) : 0,
         air: !e.onGround, vy: (e.vel && e.vel.y) || 0, time: time || 0, av: e.av, team: { c: team, lt: teamLt },
         flash: e.hitFlash > 0.35, slow: e.slowT > 0, burn: !!e.burn, owner: !!e.owner, boss: !!e.boss,
+        hit: clamp(e.hitFlash || 0, 0, 1), slide: e.slideT ? clamp(e.slideT / 0.55, 0, 1) : 0,
         weapon: e.weapon || e.botWeapon || 'ar', pitch: e.pitch || 0, gunDark: gunDark, gunLt: gunLt,
         trailId: 'fps:' + (e.pvpSlotKey || e.name || 'bot') + ':' + (idx || 0),
         emote: (e.emoteId && Date.now() < (e.emoteUntil || 0)) ? e.emoteId : '',
@@ -3154,15 +3220,25 @@ window.RA = window.RA || {};
     var slide = p.slideT > 0 ? clamp(p.slideT / 0.55, 0, 1) : 0;
     var relT = p.reloading ? Math.min(1, p.reloadT / (p.reloadTotal || 1)) : 0;
     var rel = p.reloading ? Math.sin(relT * Math.PI) : 0;
+    /* v22.0 — reload timeline: 0 gun tilts in → mag drops out → fresh mag rises → gun snaps back up */
+    var relEnv = p.reloading ? Math.sin(Math.min(1, relT * 1.05) * Math.PI) : 0;
+    var magOff = 0;
+    if (p.reloading) {
+      if (relT < 0.12) magOff = 0;
+      else if (relT < 0.34) magOff = (relT - 0.12) / 0.22;
+      else if (relT < 0.52) magOff = 1;
+      else if (relT < 0.78) magOff = 1 - (relT - 0.52) / 0.26;
+      else magOff = 0;
+    }
     var hspV2 = p.vel.x * p.vel.x + p.vel.z * p.vel.z;
     var sprintAmt = clamp(hspV2 / 39.7, 0, 1.2) * ((p.onGround && p.alive && !p.reloading) ? 1 : 0) * (1 - adsE * 0.85);
     var sprX = Math.sin(p.bobPhase * 0.5) * 0.03 * sprintAmt;
     var sprY = -Math.abs(Math.sin(p.bobPhase)) * 0.018 * sprintAmt;
     var sprZ = Math.sin(p.bobPhase) * 0.022 * sprintAmt;
-    var sprRY = Math.sin(p.bobPhase * 0.5 + 0.4) * 0.07 * sprintAmt;
-    var sprRZ = Math.sin(p.bobPhase * 0.5) * 0.11 * sprintAmt;
+    var sprRY = Math.sin(p.bobPhase * 0.5 + 0.4) * 0.08 * sprintAmt;
+    var sprRZ = Math.sin(p.bobPhase * 0.5) * 0.16 * sprintAmt;
     var ox, oy, oz, rx, ry, rz;
-    var VS = 0.88;
+    var VS = 0.88 * (1 - adsE * 0.10); // v22.0 — slight aim-down-sights zoom-out of the model so the rear receiver never fills the frame
     var baseX = 0.232, baseY = -0.222, baseZ = -0.55;
     if (w.melee) {
       var isKn = p.weapon === 'knife';
@@ -3206,13 +3282,16 @@ window.RA = window.RA || {};
       }
       if (rel > 0) { oy -= rel * 0.12; }
     } else {
-      var tx = adsE * 0.0 + (1 - adsE) * baseX;
-      var ty = adsE * -0.13 + (1 - adsE) * baseY;
-      var tz = adsE * -0.47 + (1 - adsE) * baseZ;
-      ox = tx + bobX * (1 - adsE * 0.8); oy = ty + bobY * (1 - adsE * 0.8) - rel * 0.21 - eq * 0.30; oz = tz + rc * 0.055 + eq * 0.08;
-      rx = -rc * 0.09 - rel * 0.58 + eq * 0.55 - p.camKick * 0.55;
-      ry = 0.035 + rel * 0.28;
-      rz = -0.02 + rel * 0.42 - slide * 0.17 - (p.dashT > 0 ? 0.09 : 0);
+      var tx = adsE * 0.055 + (1 - adsE) * baseX;
+      var ty = adsE * -0.165 + (1 - adsE) * baseY;
+      var tz = adsE * -0.58 + (1 - adsE) * baseZ; // v22.0 — a touch farther/lower in ADS so recoil never pushes the stock into the near plane
+      var rcK = 1 - adsE * 0.6;
+      ox = tx + bobX * (1 - adsE * 0.8) - relEnv * 0.03 - eq * 0.06;
+      oy = ty + bobY * (1 - adsE * 0.8) - relEnv * 0.12 - eq * 0.36 + rc * 0.02 * rcK;
+      oz = tz + rc * 0.085 * rcK + eq * 0.12;
+      rx = -rc * 0.13 * rcK - relEnv * 0.46 + eq * 0.85 - p.camKick * 0.6;
+      ry = 0.035 + relEnv * 0.22 + eq * 0.12;
+      rz = -0.02 + relEnv * 0.52 - slide * 0.2 - (p.dashT > 0 ? 0.10 : 0) + eq * 0.22;
       ry *= (1 - adsE); rz *= (1 - adsE);
     }
     if (!p.alive) { oy -= 0.3; rx += 0.4; }
@@ -3310,6 +3389,13 @@ window.RA = window.RA || {};
         Geo.pushBoxR(arr, R, ox, oy, oz, op[0] * VS, op[1] * VS, op[2] * VS, op[3] * VS, op[4] * VS, op[5] * VS, col4(oHex, op[8] || 0), oTile, 0.95);
       }
     }
+    }
+    // v22.0 — reload mag-drop: a magazine block slides out of the mag well and a fresh one rises back in
+    if (p.reloading && magOff > 0.01 && !w.melee && !w.grenade && !w.beam) {
+      var magY = -0.16 - magOff * 0.34, magZ = -0.12 + magOff * 0.05;
+      var RM = Geo.mul3(R, Geo.rotX3(-magOff * 0.38));
+      Geo.pushBoxR(arr, RM, ox, oy, oz, 0.0, magY, magZ, 0.075, 0.22, 0.10, col4(tapeHex, 0), 15, 0.95);
+      Geo.pushBoxR(arr, RM, ox, oy, oz, 0.0, magY - 0.10, magZ, 0.082, 0.04, 0.106, col4(skin.accent, 0), 15, 0.95);
     }
     // muzzle in camera space
     var ml = VM_MUZZLE[p.weapon] || VM_MUZZLE[VM_ALIAS[p.weapon]] || VM_MUZZLE.ar;
@@ -3477,14 +3563,14 @@ window.RA = window.RA || {};
       if (!M4.project(r.vp, W, H, fl.x, fl.y, fl.z, tmpP)) continue;
       var fk = 1 - fl.t / fl.life;
       var fr = Math.max(3, fl.size * focal / Math.max(0.5, tmpP.w));
-      if (tmpP.w < 1.3) fr = Math.min(fr, 40); // v8.0 — subtle near-camera muzzle flash (no giant screen burst)
+      if (tmpP.w < 1.3) fr = Math.min(fr, 22); // v22.0 — subtle near-camera muzzle flash (no giant screen burst)
       var g2 = ctx.createRadialGradient(tmpP.x, tmpP.y, 0, tmpP.x, tmpP.y, fr * 2.6);
       g2.addColorStop(0, 'rgba(255,250,230,' + (fk * 0.95) + ')');
       g2.addColorStop(0.3, hexToRgba(fl.color, fk * 0.8));
       g2.addColorStop(1, 'rgba(255,200,120,0)');
       ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(tmpP.x, tmpP.y, fr * 2.6, 0, 6.3); ctx.fill();
     }
-    // ---- tracers ----
+    // ---- v22.0 bullet tracers: hot ribbon, faded at the muzzle → bright at impact + glowing head ----
     for (i = 0; i < FX.tracers.length; i++) {
       var tr = FX.tracers[i];
       var ok1 = M4.project(r.vp, W, H, tr.x1, tr.y1, tr.z1, tmpP);
@@ -3492,16 +3578,34 @@ window.RA = window.RA || {};
       if (!ok1) continue;
       var ok2 = M4.project(r.vp, W, H, tr.x2, tr.y2, tr.z2, tmpP);
       if (!ok2) continue;
-      var ta = Math.pow(1 - tr.t / tr.life, 0.75);
+      var x2p = tmpP.x, y2p = tmpP.y;
+      var ta = Math.pow(1 - tr.t / tr.life, 0.62);
+      var tdx = x2p - x1, tdy = y2p - y1, tdl = Math.sqrt(tdx * tdx + tdy * tdy) || 1;
+      var tux = tdx / tdl, tuy = tdy / tdl, tnx = -tuy, tny = tux;
+      var w0 = Math.max(0.6, tr.w * 0.55), w1 = Math.max(1.5, tr.w * 1.9);
+      var lg = ctx.createLinearGradient(x1, y1, x2p, y2p);
+      lg.addColorStop(0, hexToRgba(tr.color, 0));
+      lg.addColorStop(0.35, hexToRgba(tr.color, ta * 0.5));
+      lg.addColorStop(1, hexToRgba(tr.color, ta * 0.95));
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.moveTo(x1 + tnx * w0, y1 + tny * w0);
+      ctx.lineTo(x2p + tnx * w1, y2p + tny * w1);
+      ctx.lineTo(x2p - tnx * w1, y2p - tny * w1);
+      ctx.lineTo(x1 - tnx * w0, y1 - tny * w0);
+      ctx.closePath(); ctx.fill();
+      ctx.shadowColor = tr.color; ctx.shadowBlur = 12;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (ta * 0.9).toFixed(3) + ')';
+      ctx.lineWidth = Math.max(0.7, tr.w * 0.5);
       ctx.lineCap = 'round';
-      ctx.shadowColor = tr.color; ctx.shadowBlur = 10;
-      ctx.strokeStyle = hexToRgba(tr.color, ta * 0.85);
-      ctx.lineWidth = tr.w * 1.3;
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(tmpP.x, tmpP.y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x1 + tux * tdl * 0.25, y1 + tuy * tdl * 0.25); ctx.lineTo(x2p, y2p); ctx.stroke();
       ctx.shadowBlur = 0;
-      ctx.strokeStyle = 'rgba(255,255,255,' + (ta * 0.88).toFixed(3) + ')';
-      ctx.lineWidth = Math.max(0.7, tr.w * 0.42);
-      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(tmpP.x, tmpP.y); ctx.stroke();
+      var hr = Math.max(1.6, tr.w * 1.5);
+      var hg = ctx.createRadialGradient(x2p, y2p, 0, x2p, y2p, hr * 3.2);
+      hg.addColorStop(0, 'rgba(255,255,255,' + (ta * 0.95).toFixed(3) + ')');
+      hg.addColorStop(0.35, hexToRgba(tr.color, ta * 0.7));
+      hg.addColorStop(1, hexToRgba(tr.color, 0));
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(x2p, y2p, hr * 3.2, 0, 6.3); ctx.fill();
     }
     // ---- ejected shell casings ----
     for (i = 0; i < FX.shells.length; i++) {
@@ -3574,20 +3678,31 @@ window.RA = window.RA || {};
     }
     ctx.restore();
 
-    // ---- floating damage numbers ----
+    // ---- v22.0 floating 3D damage popups (pop-scale, dark outline, crit glow + accent bar) ----
     ctx.save();
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     for (i = 0; i < FX.nums.length; i++) {
       var nu = FX.nums[i];
-      if (!M4.project(r.vp, W, H, nu.x + nu.ox, nu.y + nu.t * 1.1, nu.z, tmpP)) continue;
-      var na = 1 - Math.pow(nu.t / nu.life, 2.2);
-      var fs = nu.big ? 26 : 19;
-      ctx.font = '800 ' + fs + 'px "Barlow Condensed", "Do Hyeon", sans-serif';
-      ctx.lineWidth = nu.big ? 5 : 4; ctx.strokeStyle = 'rgba(27,43,69,' + (0.92 * na) + ')';
-      ctx.fillStyle = hexToRgba(nu.color, na);
-      var yy = tmpP.y - nu.t * 52;
+      if (!M4.project(r.vp, W, H, nu.x + nu.ox, nu.y + nu.t * 1.05, nu.z, tmpP)) continue;
+      var na = 1 - Math.pow(nu.t / nu.life, 2.4);
+      var popK = nu.t < 0.09 ? 0.62 + (nu.t / 0.09) * 0.55 : 1.17 - Math.min(0.17, (nu.t - 0.09) * 0.9);
+      var fs = (nu.big ? 34 : 23) * popK;
+      var yy = tmpP.y - nu.t * 58;
+      ctx.font = '900 ' + fs.toFixed(1) + 'px "Barlow Condensed", "Pretendard", "Apple SD Gothic Neo", sans-serif';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = nu.big ? 6 : 4.5; ctx.strokeStyle = 'rgba(8,11,18,' + (0.9 * na).toFixed(3) + ')';
+      ctx.shadowColor = nu.big ? 'rgba(255,120,40,.95)' : 'rgba(0,0,0,.45)';
+      ctx.shadowBlur = nu.big ? 14 : 5;
       ctx.strokeText(nu.text, tmpP.x, yy);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = hexToRgba(nu.color, na);
       ctx.fillText(nu.text, tmpP.x, yy);
+      if (nu.big) {
+        var uw = fs * 0.62;
+        ctx.strokeStyle = hexToRgba('#ff7a3c', na * 0.9); ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(tmpP.x - uw, yy + fs * 0.56); ctx.lineTo(tmpP.x + uw, yy + fs * 0.56); ctx.stroke();
+      }
     }
     ctx.restore();
 
@@ -3712,7 +3827,7 @@ window.RA = window.RA || {};
         if (M4.project(r.proj, W, H, vmMuzzle[0], vmMuzzle[1], vmMuzzle[2], tmpP)) {
           var sk2 = skinOf(p.weapon);
           var mk = clamp(p.muzzleT / 0.06, 0, 1.2) * (0.78 + Math.random() * 0.34);
-          var mr = ((wk.pellets || 1) > 1 ? 54 : (wk.scope ? 52 : ((wk.id === 'rpg' || wk.id === 'plasma_rpg') ? 66 : (wk.flame ? 48 : (wk.beam ? 44 : 34))))) * (0.55 + mk * 0.6) * (H / 700 + 0.35);
+          var mr = ((wk.pellets || 1) > 1 ? 54 : (wk.scope ? 52 : ((wk.id === 'rpg' || wk.id === 'plasma_rpg') ? 66 : (wk.flame ? 48 : (wk.beam ? 44 : 34))))) * (0.55 + mk * 0.6) * (H / 700 + 0.35) * 0.62;
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           var mg = ctx.createRadialGradient(tmpP.x, tmpP.y, 0, tmpP.x, tmpP.y, mr * 1.25);
@@ -3727,7 +3842,7 @@ window.RA = window.RA || {};
           ctx.fillStyle = 'rgba(255,246,214,' + (0.93 * mk) + ')';
           ctx.beginPath();
           for (var sp = 0; sp < spikes; sp++) {
-            var aOut = sp * Math.PI * 2 / spikes, lenO = mr * (sp % 2 === 0 ? 1.95 : 1.15);
+            var aOut = sp * Math.PI * 2 / spikes, lenO = mr * (sp % 2 === 0 ? 1.7 : 1.05);
             ctx.lineTo(Math.cos(aOut) * lenO, Math.sin(aOut) * lenO);
             var aIn = aOut + Math.PI / spikes, lenI = mr * (sp % 2 === 0 ? 0.36 : 0.52);
             ctx.lineTo(Math.cos(aIn) * lenI, Math.sin(aIn) * lenI);
@@ -3808,7 +3923,7 @@ window.RA = window.RA || {};
 
     var shake = p.shake;
     var spEnt = (RA.Core && RA.Core.spectateTarget) ? RA.Core.spectateTarget() : null;
-    var yaw, pitch, ex, ez, ey;
+    var yaw, pitch, ex, ez, ey, rollCam = 0;
     if (spEnt) {
       // v3.7 teammate spectate: camera rides the alive ally's eye position + facing (yaw / aim pitch)
       yaw = spEnt.yaw;
@@ -3828,8 +3943,12 @@ window.RA = window.RA || {};
       ex = p.pos.x + Math.cos(p.yaw) * (bobX + danceSide);
       ez = p.pos.z + Math.sin(p.yaw) * (bobX + danceSide);
       ey = p.pos.y + p.eyeY + bobY + Math.sin(time * 47) * 0.018 * shake - danceY;
+      // v22.0 — camera roll: slide tilt + subtle strafe lean
+      var localRight = p.vel.x * Math.cos(p.yaw) + p.vel.z * Math.sin(p.yaw);
+      rollCam = (p.slideRoll || 0) + clamp(localRight / 7.5, -1, 1) * 0.016;
     }
-    r.beginFrame(ex, ey, ez, yaw, pitch, fov, time);
+    if (r.setMuzzleLight) r.setMuzzleLight((!spEnt && p.alive && p.muzzleT > 0) ? clamp(p.muzzleT / 0.06, 0, 1) * 0.85 : 0);
+    r.beginFrame(ex, ey, ez, yaw, pitch, fov, time, rollCam);
 
     if (r.isGL()) {
       try {

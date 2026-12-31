@@ -823,14 +823,14 @@ function trArena(A, map, o) {
   // corner stadium grandstand blocks → curved bowl sectors
   for (var side = 0; side < 2; side++) {
     var sx = side === 0 ? -1 : 1;
-    var base = side === 0 ? '#2b3f5e' : '#4a2b36', seat = side === 0 ? '#3d8bff' : '#ff4d5c';
+    var base = side === 0 ? '#35486b' : '#6b3a45', seat = side === 0 ? '#2b62b0' : '#a23442'; // v22.0 — matte deep team seating (no glowing slab next to spawn)
     [-27.5, -13, 0, 13, 27.5].forEach(function (z) {
       var b0 = hideBox(map, sx * 31.2, z, 3.2, 11.6, 1.5, 0)[0];
       if (!b0) return;
       b0.dv = 1;
       var z1 = z - 5.8, z2 = z + 5.8;
       mQuad(A, [sx * 29.7, 0, z1], [sx * 29.7, 0, z2], [sx * 30.7, 1.5, z2], [sx * 30.7, 1.5, z1], cA(base), 11, null);
-      mQuad(A, [sx * 30.7, 1.5, z1], [sx * 30.7, 1.5, z2], [sx * 31.4, 2.8, z2], [sx * 31.4, 2.8, z1], cA(seat, 1), FLAT, null);
+      mQuad(A, [sx * 30.7, 1.5, z1], [sx * 30.7, 1.5, z2], [sx * 31.4, 2.8, z2], [sx * 31.4, 2.8, z1], cA(seat, 0), FLAT, null); // v22.0 — matte team seating (no glowing slab next to spawn)
       mQuad(A, [sx * 31.4, 2.8, z1], [sx * 31.4, 2.8, z2], [sx * 33.0, 2.8, z2], [sx * 33.0, 2.8, z1], cA('#3a475c'), 11, null);
       mCyl(A, sx * 32.2, z, 0, 2.2, 1.1, 0.8, 10, cA('#39465c'), 11, 0.45, false, false);
     });
@@ -2856,16 +2856,19 @@ var RETOUCH3 = {
      — decoration only: map.boxes footprints, padding, spawns & balance stay 100% untouched.
    ============================================================ */
 var RIVALS21_PAL = {
+  /* v22.0 — ARENA full-contrast re-grade: steel-blue court floor, deep steel-blue walls, vivid blue/red
+     grandstand zones, dark graphite cover capsules so enemies pop and every edge reads at a glance. */
   arena: {
-    '#2c3749': '#e8eef6', '#33405a': '#eef3f9', '#242e40': '#d6e0ec', '#2b3546': '#d2ddea', '#141b28': '#9fb2c9',
-    '#3e4b60': '#aebfd6', '#2b3f5e': '#bcd7ff', '#4a2b36': '#ffc6cc', '#3a475c': '#c9d7e8', '#59677f': '#eef3f9',
-    '#2f3b50': '#b7c7db', '#4a5870': '#b3c4d8', '#5d6d82': '#a9bcd3', '#8fa3ba': '#f6f9fd', '#4d5b74': '#e6eef8',
-    '#414e65': '#d3dfee', '#57657e': '#f2f7fc', '#3c4a62': '#d6e2f0', '#34404f': '#b7c8dc', '#354156': '#c3d2e3',
-    '#39465c': '#cbd8e8', '#5a616f': '#8fa2b8', '#abbccf': '#dce6f1', '#90a1b5': '#cfdbe8', '#57678a': '#9db6d4',
-    '#647fa5': '#a8c0dd', '#4f6a8f': '#a3bcd9', '#5b789d': '#aec5e0', '#46608a': '#a9c1dd', '#42506a': '#9fb3cc',
-    '#c9d7e6': '#f7fafd', '#9db1c7': '#e3ebf4', '#7e92a9': '#c8d5e3', '#cfdae7': '#fbfcfe', '#bccadb': '#e2eaf3',
-    '#a9b9cc': '#d5e0ec', '#22344a': '#bcd8ff', '#3d2531': '#ffc9cf', '#7fb4ff': '#3d8bff', '#3f7bd6': '#3d8bff',
-    '#b7c6d8': '#eef3f9', '#3a4763': '#b9c9dd', '#2b3f5e ': '#bcd7ff'
+    '#2c3749': '#8a99ae', '#33405a': '#8a99ae', '#242e40': '#3e4c62', '#2b3546': '#3e4c62', '#141b28': '#22304a',
+    '#3e4b60': '#2c3a4f', '#2b3f5e': '#35486b', '#4a2b36': '#6b3a45', '#3a475c': '#3f4c61', '#59677f': '#5f6f8a',
+    '#2f3b50': '#2a3648', '#4a5870': '#4b5d78', '#5d6d82': '#3a4a63', '#8fa3ba': '#dbe4f0', '#8fa3bd': '#5a6980', '#4d5b74': '#4d5d78',
+    '#414e65': '#3f4f6b', '#57657e': '#5e6f8a', '#3c4a62': '#3a4a63', '#34404f': '#2b3a50', '#354156': '#3c4e6a',
+    '#39465c': '#40536f', '#5a616f': '#4c5a70', '#abbccf': '#5a6b84', '#90a1b5': '#526278', '#57678a': '#42597c',
+    '#647fa5': '#8fb0d8', '#4f6a8f': '#7fa4cd', '#5b789d': '#9ab8dc', '#46608a': '#7d9ec8', '#42506a': '#54698c',
+    '#c9d7e6': '#5a6a82', '#9db1c7': '#62718a', '#7e92a9': '#46546a', '#cfdae7': '#687890', '#bccadb': '#56657c',
+    '#a9b9cc': '#5b6a80', '#22344a': '#26466f', '#3d2531': '#6e2a35', '#7fb4ff': '#8fbdff', '#3f7bd6': '#2f7be6',
+    '#b7c6d8': '#5a6a82', '#3a4763': '#3f4f6b', '#2b3f5e ': '#35486b', '#3d8bff': '#2f7be6', '#ff4d5c': '#e83e4f',
+    '#ffffff': '#c7d7ea', '#e9f9ff': '#a9cdec', '#fff6c8': '#ffe0a0'
   },
   crossroads: {
     '#3f4858': '#8a95a7', '#353d4c': '#7f8a9c', '#3a4763': '#6f7f99', '#3a475c': '#74849c', '#3a475e': '#7d8ea8',
@@ -2931,6 +2934,15 @@ function r21Dress(A, map, o) {
       r21Rect(A, -ext, gz - 0.075, ext, gz + 0.075, y - 0.004, gcol);
     }
   }
+  // v22.0 — team home zones painted straight onto the court (blue west / red east)
+  if (o.zones) {
+    var zw = o.zones;
+    r21Rect(A, -ext, -ext, -ext + zw, ext, y - 0.014, o.zoneA || '#3567b0');
+    r21Rect(A, ext - zw, -ext, ext, ext, y - 0.014, o.zoneB || '#b83a4a');
+    // crisp lane accents inside each zone (2 thin stripes)
+    r21Rect(A, -ext + zw - 0.16, -ext, -ext + zw, ext, y - 0.011, WHT);
+    r21Rect(A, ext - zw, -ext, ext - zw + 0.16, ext, y - 0.011, WHT);
+  }
   // halfway line (along Z at x = 0) + centre circle (white ring + yellow inner ring + team split dots)
   r21Rect(A, -0.22, -ext, 0.22, ext, y, WHT);
   mRing(A, 0, 0, y + 0.002, 5.4, 5.95, 56, cA(WHT), FLAT, 0);
@@ -2962,7 +2974,7 @@ function r21Dress(A, map, o) {
 
 function rivals21(A, map) {
   var pal = RIVALS21_PAL[map.id];
-  if (!pal) return;
+  if (!pal && !RIVALS21_DRESS[map.id]) return;
   // 1) collision boxes (still drawn as box meshes when not dv-hidden, and by the 2D fallback)
   for (var i = 0; i < map.boxes.length; i++) {
     var bx = map.boxes[i];
@@ -2984,7 +2996,7 @@ function rivals21(A, map) {
 }
 
 var RIVALS21_DRESS = {
-  arena: { grid: 6.0, gridCol: '#ffffff', ext: 30.5 },
+  arena: { grid: 6.0, gridCol: '#ffffff', ext: 30.5, zones: 8.0, zoneA: '#3a5578', zoneB: '#7a3f4b' },
   crossroads: { ext: 46.5, zoneW: 9.5 },
   station: { ext: 17.0, zoneW: 6.0 },
   warehouse: { ext: 30.5 },

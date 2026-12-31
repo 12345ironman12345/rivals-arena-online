@@ -1613,7 +1613,9 @@ window.RA = window.RA || {};
       Core.showHitmarker(isHead, target.hp <= 0, !!isBackstab);
       RA.Sfx.play(isHead ? 'hsDing' : 'hitTick', 0.85);
       var burnHit = (weaponId === 'flare' || weaponId === 'flamethrower');
-      fxNumber(hx, hy + 0.25, hz, '-' + Math.round(amount), isHead ? '#FFD34D' : (burnHit ? '#FF9A3E' : '#ffffff'), isHead);
+      /* v22.0 — crit popup: headshots read "-52!" (gold, enlarged), lethal hits flare red */
+      var willDie = target.hp <= 0;
+      fxNumber(hx, hy + 0.25, hz, '-' + Math.round(amount) + (isHead ? '!' : ''), isHead ? '#FFD43B' : (willDie ? '#FF5C6C' : (burnHit ? '#FF9A3E' : '#ffffff')), isHead || willDie);
     } else if (target.isPlayer) {
       var p = G.ents[0];
       p.hurtFlash = Math.min(0.85, Math.max(p.hurtFlash || 0, 0.42) + 0.14);
@@ -1654,6 +1656,11 @@ window.RA = window.RA || {};
       if (G.match && G.match.ffa) updateScoreboard(); // v5.0 — keep the FFA kill counter live
       if (G.match && G.match.gunGame && RA.FPS && RA.FPS.gunGameAdvance) { try { RA.FPS.gunGameAdvance(credit); } catch (eGg) {} }
       RA.Sfx.play('killChime', 0.9);
+      /* v22.0 — hard-hitting kill feedback: single-kill confirm toast + hit-stop punch */
+      if (!target.isPlayer) {
+        Core.showElim(target.name, !!isHead, wname || '', false);
+        if (RA.FPS && RA.FPS.killImpact) { try { RA.FPS.killImpact(!!isHead); } catch (eKi) {} }
+      }
       try { Core.trackWeaponKill(weaponId); } catch (eTw) {}
       G.comboN++; G.comboT = 3.1;
       Core.questEvent('kill', 1);
@@ -1714,6 +1721,18 @@ window.RA = window.RA || {};
     }
     clearTimeout(hmTimer);
     hmTimer = setTimeout(function () { if (hitmarkerEl) hitmarkerEl.className = ''; }, 140);
+  };
+  /* ---- v22.0 sleek ELIMINATED confirm toast (single kills) ---- */
+  Core.showElim = function (victim, isHead, wname, isMe) {
+    var el = $('elimBanner'); if (!el) return;
+    var nm = $('elimName'), sb = $('elimSub');
+    if (nm) nm.textContent = victim || 'ENEMY';
+    if (sb) sb.textContent = (isHead ? 'HEADSHOT' : 'ELIMINATED') + (wname ? ' · ' + wname : '');
+    el.className = '';
+    void el.offsetWidth;
+    el.className = 'show' + (isHead ? ' hs' : '') + (isMe ? ' me' : '');
+    clearTimeout(Core._elimT);
+    Core._elimT = setTimeout(function () { el.className = ''; }, 1150);
   };
   /* ---- v4.0 compact killstreak banner (더블 킬! · 트리플 킬! · 언스토퍼블!) ---- */
   Core.showKillstreak = function (main, sub, cls, dur) {
@@ -2081,7 +2100,7 @@ window.RA = window.RA || {};
       RA.Sfx.play('go');
       showHint('표적의 머리(금색)를 노리면 헤드샷 보너스! 1~4 키 · Q/E · 휠로 4칸 로드아웃 무기 교체');
     } else if (G.match.round === 1) {
-      showHint(Core.isPcInput() ? 'WASD 이동 · 마우스 조준 · 좌클릭 사격 · 우클릭 ADS · Space 점프 · Shift 대시 · C 슬라이드 · R 재장전 · Tab 전적표 · T 댄스 · 1~4 또는 Q/E · 휠로 로드아웃 무기 교체' : '왼쪽 드래그 이동 · 오른쪽 드래그 조준 · 오른쪽 사격 버튼으로 발사 · 하단 4칸 핫바로 로드아웃 무기 교체');
+      showHint(Core.isPcInput() ? 'WASD 이동 · 마우스 조준 · 좌클릭 사격 · 우클릭 ADS · Space 점프 · Shift 대시 · C 슬라이드(부스트) · R 재장전 · 1~4 무기' : '왼쪽 스틱 이동 · 오른쪽 드래그 조준 · 슬라이드 부스트 → 슬라이드 점프로 가속 유지');
     }
   }
   function updateScoreboard() {
@@ -4049,6 +4068,7 @@ window.RA = window.RA || {};
     E.host.classList.remove('hidden');
     if (E.bd) E.bd.classList.remove('hidden');
     document.body.classList.add('sheet-open');
+    if (RA.Hub && RA.Hub.syncDock) { try { RA.Hub.syncDock(); } catch (eSd) {} }
     try { switchTab(SHEET_META[name].tab, true); } catch (e3) {}
     var sub = (name === 'online' || name === 'quests');
     if (E.title) E.title.textContent = SHEET_META[name].title;
@@ -4065,6 +4085,7 @@ window.RA = window.RA || {};
     var wasOpen = !!sheet.name;
     sheet.name = '';
     document.body.classList.remove('sheet-open');
+    if (RA.Hub && RA.Hub.syncDock) { try { RA.Hub.syncDock(); } catch (eSd2) {} }
     if (E.host) E.host.classList.add('hidden');
     if (E.bd) E.bd.classList.add('hidden');
     ['lobby', 'armory', 'quests', 'online'].forEach(function (id) { var el = $(id); if (el) el.classList.add('hidden'); });
@@ -4396,6 +4417,8 @@ window.RA = window.RA || {};
     if (!lastTs) { lastTs = ts; return; }
     var dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
+    /* v22.0 — kill hit-stop: briefly slow the simulation for a punchy elimination impact */
+    if (!G.topdown && RA.FPS && RA.FPS.timeScale) { var tsMul = RA.FPS.timeScale(ts); if (tsMul < 1) dt *= tsMul; }
     if (G.paused || G.state === 'matchend') return;
     try {
       G.time += dt;

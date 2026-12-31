@@ -340,11 +340,12 @@ window.RA = window.RA || {};
     var tx = o.x, ty = o.y || 0, tz = o.z;
     /* v14.0 — forward run-lean shear about the hip line (local y = HIPY): z -= (y - HIPY) * LN, set in the locomotion block below.
        Every emitter (pushV · pb · pbR · pbP · limb · drawArm) applies it so the whole rig tips forward together. */
-    var HIPY = 0.70, LN = 0;
+    var HIPY = 0.70, LN = 0, LS = 0;
 
     /* ---- vertex emitters (same 13-float layout as RA.Geo.pushBoxR; every face is 6 vertices) ---- */
     function pushV(lx, ly, lz, nx, ny, nz, u, v, c, tile) {
       if (LN) { lz -= (ly - HIPY) * LN; nz -= ny * LN; }
+      if (LS) { lx += (ly - HIPY) * LS; }
       var x = lx * S, y = ly * S, z = lz * S;
       var wx = R[0] * x + R[1] * y + R[2] * z + tx;
       var wy = R[3] * x + R[4] * y + R[5] * z + ty;
@@ -358,10 +359,12 @@ window.RA = window.RA || {};
     /* box: centre, size, colour (emissive 1/2), tile, uv scale */
     var pb = function (cx, cy, cz, sx, sy, sz, hex, em, tile, uv) {
       if (LN) cz -= (cy - HIPY) * LN;
+      if (LS) cx += (cy - HIPY) * LS;
       Geo.pushBoxR(arr, R, tx, ty, tz, cx * S, cy * S, cz * S, sx * S, sy * S, sz * S, col(hex, em || 0), tile || FLAT, uv || 0.9);
     };
     var pbR = function (m, cx, cy, cz, sx, sy, sz, hex, em, tile, uv) {
       if (LN) cz -= (cy - HIPY) * LN;
+      if (LS) cx += (cy - HIPY) * LS;
       Geo.pushBoxR(arr, m || R, tx, ty, tz, cx * S, cy * S, cz * S, sx * S, sy * S, sz * S, col(hex, em || 0), tile || FLAT, uv || 0.9);
     };
     /* box rotated IN PLACE about its own centre (compensates pushBoxR rotating the centre with the matrix) */
@@ -370,6 +373,7 @@ window.RA = window.RA || {};
       var cx2 = m[0] * px + m[3] * py + m[6] * pz;
       var cy2 = m[1] * px + m[4] * py + m[7] * pz;
       var cz2 = m[2] * px + m[5] * py + m[8] * pz;
+      if (LS) cx2 += (cy2 - HIPY) * LS;
       Geo.pushBoxR(arr, m, tx, ty, tz, cx2 * S, cy2 * S, cz2 * S, sx * S, sy * S, sz * S, col(hex, em || 0), tile || FLAT, uv || 0.9);
     };
 
@@ -489,6 +493,9 @@ window.RA = window.RA || {};
     var holding = !!o.weapon;
     var pitch = Math.max(-0.8, Math.min(0.8, o.pitch || 0));
     var land = o.land != null ? Math.max(0, Math.min(1, o.land)) : (o.trailId ? A3.landAmount(o.trailId, air, vy, time) : 0);
+    /* v22.0 — combat reactions: hit flinch (o.hit 1→0) · slide pose (o.slide 0..1) · sprint shoulder sway */
+    var hitK = Math.max(0, Math.min(1, o.hit || 0));
+    var slideK = Math.max(0, Math.min(1, o.slide || 0));
 
     /* legs: two rigid R6 blocks swinging about the hip line (opposite phase) */
     var legL = wsin * legA, legR = -wsin * legA;
@@ -537,8 +544,18 @@ window.RA = window.RA || {};
       bob = -Math.max(0, Math.min(0.18, low)) + idleW * (0.004 + 0.004 * breath);
       /* forward run-lean shear about the hip line */
       lean = 0.15 * run * run + 0.014 * idleW * Math.max(0, breath) + 0.04 * land;
+      LS = wsin * 0.045 * run;                                 // v22.0 — sprint shoulder sway (side-to-side run tilt)
+      if (slideK > 0) {
+        /* v22.0 — slide pose: legs thrown forward, torso laid back, lead arm braced on the ground */
+        legL = legL * (1 - slideK) + 1.16 * slideK; legR = legR * (1 - slideK) + 0.84 * slideK;
+        legLZ = legLZ * (1 - slideK) + (-0.14) * slideK; legRZ = legRZ * (1 - slideK) + 0.06 * slideK;
+        if (!holding) { armL = armL * (1 - slideK) + (-0.55) * slideK; armR = armR * (1 - slideK) + 0.35 * slideK; armLZ = armLZ * (1 - slideK) + (-0.45) * slideK; armRZ = armRZ * (1 - slideK) + 0.5 * slideK; }
+        lean -= 0.16 * slideK;
+        landSq += 0.16 * slideK;
+      }
     }
     LN = lean;
+    if (hitK > 0) { LN -= 0.11 * hitK; LS += 0.05 * hitK * Math.sin(time * 32 + walk * 3); }   // v22.0 — hit flinch
     var bobLeg = bob;                 // legs keep the floor-hugging bounce (planted feet); torso/head/arms also absorb landSq
     bob -= landSq;
     /* v12.0 — RENEWED EMOTES: shoulder/hip-pivot 2-axis rotations + elbow bends + eased body bounce.

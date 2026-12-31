@@ -4421,3 +4421,60 @@ body.sheet-open .hub-dock, body.hub-modal-open .hub-dock { display: none !import
   .cc-actions { grid-template-columns: 1fr 1fr; }
   .op-list { grid-template-columns: 1fr; }
 }
+
+/* ===================== v26.0 — 킬 비네트 펄스 · 탄착 데칼 옵션 · 공유 링크 · 내 상자 기록 ===================== */
+/* kill vignette pulse — very short skin-coloured edge flash on an elimination (gold mix on headshot) */
+#killVig { z-index: 4; pointer-events: none; opacity: 0; will-change: opacity; }
+#killVig.on { animation: killVigPulse .28s ease-out 1; }
+#killVig.hs.on { animation: killVigPulseHs .34s ease-out 1; }
+@keyframes killVigPulse { 0% { opacity: 0; } 14% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes killVigPulseHs { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+/* settings: decal option buttons (reuses .set-lang-btn pill look) */
+.set-decal-btn { min-width: 44px; text-align: center; }
+/* preset share link confirm modal */
+.pl-body { display: flex; flex-direction: column; gap: 8px; }
+.pl-sum { display: flex; align-items: baseline; gap: 6px; padding: 8px 12px; border-radius: 12px; background: rgba(27, 43, 69, .06); border: 2px solid rgba(27, 43, 69, .14); }
+.pl-sum b { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 26px; color: var(--ink); line-height: 1; }
+.pl-sum span { font-size: 11px; font-weight: 700; color: var(--muted); }
+.pl-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.pl-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; border: 1.5px solid rgba(27, 43, 69, .22); background: #fff; font-size: 10px; font-weight: 800; color: var(--ink2); white-space: nowrap; }
+.pl-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--sc, #888); flex: none; }
+.pl-chip.more { background: rgba(27, 43, 69, .08); }
+.pl-empty { font-size: 11px; font-weight: 700; color: var(--muted); padding: 6px 0; }
+.pl-note { font-size: 10px; line-height: 1.45; color: var(--muted); margin: 2px 0 0; }
+.pl-note b { color: var(--ink); }
+/* 📊 내 상자 기록 panel (crate tab) */
+.crate-history { margin-top: 12px; padding: 12px; border-radius: 18px; background: #fff; border: 3px solid var(--ink); box-shadow: 0 5px 0 rgba(27, 43, 69, .22); }
+.ch-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.ch-title { display: flex; flex-direction: column; gap: 1px; }
+.ch-title b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-weight: 400; font-size: 16px; color: var(--ink); }
+.ch-title em { font-style: normal; font-size: 9.5px; font-weight: 700; color: var(--muted); letter-spacing: .2px; }
+.ch-reset { font-size: 10px; padding: 3px 8px; }
+.ch-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.ch-stat { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 4px 6px; border-radius: 12px; background: #f2f7fd; border: 2px solid rgba(27, 43, 69, .16); }
+.ch-stat span { font-size: 8.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.ch-stat b { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 20px; line-height: 1; color: var(--ink); }
+.ch-stat.rare { background: rgba(47, 139, 255, .1); border-color: rgba(47, 139, 255, .35); }
+.ch-stat.rare b { color: #2f8bff; }
+.ch-stat.epic { background: rgba(157, 107, 255, .1); border-color: rgba(157, 107, 255, .38); }
+.ch-stat.epic b { color: #8a55f5; }
+.ch-stat.legendary { background: rgba(255, 201, 60, .18); border-color: rgba(242, 169, 0, .45); }
+.ch-stat.legendary b { color: #d48f00; }
+.ch-stat.keys { background: rgba(46, 213, 115, .1); border-color: rgba(46, 213, 115, .38); }
+.ch-stat.keys b { color: #17924f; }
+.ch-empty { margin-top: 8px; padding: 12px 6px; text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+.ch-recent { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; max-height: 210px; overflow-y: auto; }
+.ch-row { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 10px; background: #f7fbff; border-left: 4px solid var(--rc, #8a9bb2); font-size: 10.5px; }
+.ch-row b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; color: var(--ink); }
+.ch-rar { flex: none; font-size: 8.5px; font-weight: 900; padding: 2px 5px; border-radius: 6px; background: var(--rc, #8a9bb2); color: #fff; }
+.ch-tag { flex: none; font-size: 8.5px; font-weight: 900; padding: 2px 5px; border-radius: 6px; }
+.ch-tag.new { background: rgba(46, 213, 115, .18); color: #17924f; }
+.ch-tag.dup { background: rgba(255, 201, 60, .3); color: #9a6a00; }
+.ch-row em { flex: none; font-style: normal; font-size: 8.5px; font-weight: 700; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; }
+.skt-share-row #skinPresetLink { background: linear-gradient(180deg, #dff4ff, #9fe0ff); }
+@media (max-width: 760px) {
+  .ch-stats { gap: 4px; }
+  .ch-stat b { font-size: 17px; }
+  .ch-stat span { font-size: 7.5px; }
+  .ch-recent { max-height: 150px; }
+}

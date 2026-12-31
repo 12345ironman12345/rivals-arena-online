@@ -212,9 +212,9 @@ window.RA = window.RA || {};
       id: 'arena', name: '아레나', sub: 'ARENA', tag: '대칭형 · 중앙 고지 · 확장 72m', biome: '스타디움',
       desc: '72m 스타디움. 양쪽 블루·레드 관중석 사이로 13m 챔피언십 무대와 중앙 타워, 네 모퉁이 조명탑이 자리한다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half, 4.2, 9.5),
-      sky: { top: '#2a6db5', horizon: '#cfe3f5', stars: 0, clouds: 0.9, sun: [0.5, 0.86], sunCol: '#fffbe6', sunPow: 1.4 },
-      fog: { color: '#c9dcee', density: 0.0010 }, light: [0.42, 0.92, 0.22],
-      mini: { floor: '#2c3749', wall: '#3d8bff', pad: '#4fd8ff', accent: '#ff4d5c' }
+      sky: { top: '#3f9bff', horizon: '#eaf5ff', stars: 0, clouds: 1.0, sun: [0.5, 0.86], sunCol: '#ffffff', sunPow: 1.25 },
+      fog: { color: '#e6f1fc', density: 0.0008 }, light: [0.42, 0.92, 0.22],
+      mini: { floor: '#e8eef6', wall: '#3d8bff', pad: '#4fd8ff', accent: '#ff4d5c' }
     };
   }
 
@@ -332,9 +332,9 @@ window.RA = window.RA || {};
       id: 'crossroads', name: '크로스로드', sub: 'CROSSROADS', tag: '대형 104m · 사통팔달 교차로', biome: '교차로',
       desc: '104m 메가 교차로. 중앙 검은 4기둥 성탑과 네 모퉁이 고지대·차량·광고판이 사선 거리를 만든다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
-      sky: { top: '#1a7ff5', horizon: '#e4f3ff', stars: 0, clouds: 1.0, sun: [0.46, 0.88], sunCol: '#fff8e2', sunPow: 1.35 },
-      fog: { color: '#e4f3ff', density: 0.00095 }, light: [0.44, 0.9, 0.16],
-      mini: { floor: '#cfd9e4', wall: '#2f8bff', pad: '#4fd8ff', accent: '#ff4655' }
+      sky: { top: '#3a93ff', horizon: '#eef7ff', stars: 0, clouds: 1.0, sun: [0.46, 0.88], sunCol: '#ffffff', sunPow: 1.3 },
+      fog: { color: '#eaf4ff', density: 0.0008 }, light: [0.44, 0.9, 0.16],
+      mini: { floor: '#dfe7f0', wall: '#2f8bff', pad: '#4fd8ff', accent: '#ff4655' }
     };
   }
 
@@ -469,9 +469,9 @@ window.RA = window.RA || {};
       id: 'warehouse', name: '창고', sub: 'WAREHOUSE', tag: '장거리 · 엄폐물 · 72m', biome: '창고',
       desc: '72m 대형 창고. 양쪽 3단 철제 랙과 알록달록 컨테이너 더미, 천장 크레인 후크가 사선을 가른다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
-      sky: { top: '#4a9cf0', horizon: '#ffe9c2', stars: 0.0, clouds: 0.85, sun: [0.7, 0.58], sunCol: '#fff3d6', sunPow: 1.15 },
-      fog: { color: '#f5e6c8', density: 0.0022 }, light: [0.4, 0.85, 0.3],
-      mini: { floor: '#d6bd93', wall: '#ffc93c', pad: '#ffc857', accent: '#ff8a5c' }
+      sky: { top: '#3f9bff', horizon: '#eaf4ff', stars: 0.0, clouds: 1.0, sun: [0.7, 0.58], sunCol: '#ffffff', sunPow: 1.25 },
+      fog: { color: '#e8f0f8', density: 0.0012 }, light: [0.4, 0.85, 0.3],
+      mini: { floor: '#dfe6ee', wall: '#ffc93c', pad: '#ffc857', accent: '#ff8a5c' }
     };
   }
 
@@ -673,8 +673,8 @@ window.RA = window.RA || {};
       id: 'snow', name: '설원 기지', sub: 'SNOW BASE', tag: '설원 · 레이더 고지 · 76m', biome: '설원',
       desc: '76m 빙설 기지. 거대 레이더 접시탑, 얼음 벙커, 이글루와 꽁꽁 언 호수가 반짝인다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
-      sky: { top: '#2f86e8', horizon: '#f2faff', stars: 0, clouds: 0.85, sun: [0.32, 0.82], sunCol: '#ffffff', sunPow: 1.8 },
-      fog: { color: '#edf8ff', density: 0.0028 }, light: [0.34, 0.88, 0.28],
+      sky: { top: '#3593f5', horizon: '#f2faff', stars: 0, clouds: 1.0, sun: [0.32, 0.82], sunCol: '#ffffff', sunPow: 1.6 },
+      fog: { color: '#edf8ff', density: 0.0020 }, light: [0.34, 0.88, 0.28],
       mini: { floor: '#e6f4ff', wall: '#7fd2f2', pad: '#4fd8ff', accent: '#ffffff' }
     };
   }
@@ -807,8 +807,8 @@ window.RA = window.RA || {};
       id: 'playground', name: '놀이터', sub: 'PLAYGROUND', tag: '미끄럼틀 · 개방형 · 72m', biome: '놀이터',
       desc: '72m 알록달록 야외 놀이터. 거대 미끄럼틀 타워와 그네·회전목마·모래놀이터가 사방으로 열려 있다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
-      sky: { top: '#35a2ff', horizon: '#d8f4ff', stars: 0, clouds: 1.0, sun: [0.42, 0.82], sunCol: '#fff6d8', sunPow: 1.5 },
-      fog: { color: '#e3f6ff', density: 0.0017 }, light: [0.4, 0.88, 0.2],
+      sky: { top: '#35a2ff', horizon: '#dff6ff', stars: 0, clouds: 1.0, sun: [0.42, 0.82], sunCol: '#ffffff', sunPow: 1.4 },
+      fog: { color: '#e3f6ff', density: 0.0012 }, light: [0.4, 0.88, 0.2],
       mini: { floor: '#bfe0ff', wall: '#ff8a5c', pad: '#ffd34d', accent: '#3f9bff' }
     };
   }
@@ -971,8 +971,8 @@ window.RA = window.RA || {};
       id: 'station', name: '지하철역', sub: 'SUBWAY STATION', tag: '대합실 · 중앙 승강장 · 76m', biome: '지하철',
       desc: '76m 복층 지하철역. 중앙 승강장 양옆으로 빨간·파란 전철 3량씩이 서 있고, 노란 안전선과 천장 조명이 번쩍인다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
-      sky: { top: '#0f1a30', horizon: '#3a4f7a', stars: 0, clouds: 0, sun: [0.5, 0.8], sunCol: '#dfe9ff', sunPow: 1.2 },
-      fog: { color: '#28364f', density: 0.0022 }, light: [0.4, 0.9, 0.25],
+      sky: { top: '#7fc0ff', horizon: '#eaf6ff', stars: 0, clouds: 1.0, sun: [0.5, 0.8], sunCol: '#ffffff', sunPow: 1.2 },
+      fog: { color: '#e8f3ff', density: 0.0011 }, light: [0.4, 0.9, 0.25],
       mini: { floor: '#c3cbd6', wall: '#1f5fd0', pad: '#39e67a', accent: '#ffd400' }
     };
   }
@@ -1033,8 +1033,8 @@ window.RA = window.RA || {};
       id: 'dock', name: '항구', sub: 'HARBOR', tag: '컨테이너 · 크레인 · 80m', biome: '항구',
       desc: '80m 컨테이너 항구. 13m 높이 주황 갠트리 크레인 아래 4색 컨테이너 미로와 정박한 화물선이 펼쳐진다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
-      sky: { top: '#2fa9e0', horizon: '#d9f6ff', stars: 0, clouds: 0.8, sun: [0.65, 0.78], sunCol: '#fff8e0', sunPow: 1.5 },
-      fog: { color: '#d8f2ff', density: 0.0017 }, light: [0.45, 0.86, 0.28],
+      sky: { top: '#2f9fe8', horizon: '#e8fbff', stars: 0, clouds: 1.0, sun: [0.65, 0.78], sunCol: '#ffffff', sunPow: 1.4 },
+      fog: { color: '#dff4ff', density: 0.0012 }, light: [0.45, 0.86, 0.28],
       mini: { floor: '#2aa7c4', wall: '#ff8a3c', pad: '#4fd8ff', accent: '#d94a3d' }
     };
   }
@@ -1468,8 +1468,8 @@ window.RA = window.RA || {};
       id: 'canyon', name: '협곡', sub: 'CANYON', tag: '메사 고지 · 장거리 사선 · 80m', biome: '협곡',
       desc: '80m 붉은 협곡. 높이가 다른 네 메사 고지대를 천연 암석 아치교와 나무다리가 연결하고, 캠프 텐트와 선인장이 보인다.',
       size: half * 2, half: half, height: H, boxes: B, pads: pads, spawns: spawnsX(half),
-      sky: { top: '#e07b39', horizon: '#ffe0b0', stars: 0, clouds: 0.25, sun: [0.55, 0.7], sunCol: '#fff0cf', sunPow: 1.8 },
-      fog: { color: '#f0b98a', density: 0.0020 }, light: [0.44, 0.86, 0.24],
+      sky: { top: '#3d9bff', horizon: '#f8e9cf', stars: 0, clouds: 0.7, sun: [0.55, 0.7], sunCol: '#fff6e2', sunPow: 1.35 },
+      fog: { color: '#f4e6d0', density: 0.0012 }, light: [0.44, 0.86, 0.24],
       mini: { floor: '#e0a36a', wall: '#9a4730', pad: '#ffb347', accent: '#b85c3a' }
     };
   }
@@ -2599,7 +2599,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '20.0';
+  RA.VERSION = '21.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2785,7 +2785,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '20.0';
+  RA.VERSION = '21.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {

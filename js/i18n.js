@@ -369,6 +369,54 @@ window.RA = window.RA || {};
     };
     for (var lg in V260) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V260[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V260[lg][k]; } }
   })();
+  /* v27.0 — kill burst · preset QR modal · kill vignette intensity · decal size · crate pity & skin ranking (4 languages) */
+  (function () {
+    var V270 = {
+      en: {
+        "킬 비네트": "Kill Vignette", "처치 순간 화면 가장자리 색 번쩍임 · 끄기 / 약하게 / 기본 / 강하게": "Coloured edge flash on a kill · Off / Weak / Default / Strong",
+        "약하게": "Weak", "강하게": "Strong",
+        "탄착 데칼 크기": "Decal Size", "벽·바닥 총알 자국 크기 · 작게 / 기본 / 크게": "Bullet mark size on walls & floors · Small / Default / Large",
+        "작게": "Small", "크게": "Large",
+        "📱 QR 보기": "📱 Show QR", "현재 프리셋 공유 링크를 QR 코드로 보기": "Show this preset's share link as a QR code",
+        "📱 스킨 프리셋 QR 코드": "📱 Skin Preset QR Code",
+        "휴대폰 카메라로 스캔하면 이 프리셋의 공유 링크가 열립니다 · 링크로 접속해도 자동 적용되지 않고 확인 모달이 뜹니다.": "Scan with a phone camera to open this preset's share link · Opening the link never applies it automatically — a confirm dialog appears.",
+        "프리셋 공유 링크": "Preset share link", "📋 링크 복사": "📋 Copy Link",
+        "공유 링크가 너무 깁니다 · 🔗 링크 복사로 공유해 주세요": "Share link is too long · please share it with 🔗 Copy Link",
+        "🔮 전설 미획득 연속 뽑기": "🔮 Draws Since Last Legendary", "전설이 나오면 0으로 초기화 · 확률은 변하지 않아요": "Resets to 0 on a Legendary · drop rates never change",
+        "🏆 획득 스킨 TOP 6": "🏆 Top 6 Skins Obtained", "많이 획득한 순 · 최대 6종": "Most obtained first · up to 6",
+        "아직 획득 기록이 없습니다": "No acquisitions yet"
+      },
+      ja: {
+        "킬 비네트": "キルビネット", "처치 순간 화면 가장자리 색 번쩍임 · 끄기 / 약하게 / 기본 / 강하게": "撃破瞬間に画面端がスキン色で発光 · オフ / 弱く / 標準 / 強く",
+        "약하게": "弱く", "강하게": "強く",
+        "탄착 데칼 크기": "着弾デカールサイズ", "벽·바닥 총알 자국 크기 · 작게 / 기본 / 크게": "壁・床の弾痕の大きさ · 小さく / 標準 / 大きく",
+        "작게": "小さく", "크게": "大きく",
+        "📱 QR 보기": "📱 QR 表示", "현재 프리셋 공유 링크를 QR 코드로 보기": "このプリセットの共有リンクをQRコードで表示",
+        "📱 스킨 프리셋 QR 코드": "📱 スキンプリセットQRコード",
+        "휴대폰 카메라로 스캔하면 이 프리셋의 공유 링크가 열립니다 · 링크로 접속해도 자동 적용되지 않고 확인 모달이 뜹니다.": "スマホのカメラでスキャンするとこのプリセットの共有リンクが開きます · 自動適用はされず確認ダイアログが表示されます。",
+        "프리셋 공유 링크": "プリセット共有リンク", "📋 링크 복사": "📋 リンクをコピー",
+        "공유 링크가 너무 깁니다 · 🔗 링크 복사로 공유해 주세요": "共有リンクが長すぎます · 🔗 リンクをコピーで共有してください",
+        "🔮 전설 미획득 연속 뽑기": "🔮 伝説未獲得の連続ガチャ数", "전설이 나오면 0으로 초기화 · 확률은 변하지 않아요": "伝説が出ると0にリセット · 確率は変わりません",
+        "🏆 획득 스킨 TOP 6": "🏆 獲得スキン TOP 6", "많이 획득한 순 · 최대 6종": "獲得数の多い順 · 最大6種",
+        "아직 획득 기록이 없습니다": "まだ獲得記録がありません"
+      },
+      zh: {
+        "킬 비네트": "击杀暗角", "처치 순간 화면 가장자리 색 번쩍임 · 끄기 / 약하게 / 기본 / 강하게": "击杀瞬间屏幕边缘皮肤色闪光 · 关闭 / 弱 / 标准 / 强",
+        "약하게": "弱", "강하게": "强",
+        "탄착 데칼 크기": "弹痕贴花大小", "벽·바닥 총알 자국 크기 · 작게 / 기본 / 크게": "墙面·地面弹痕大小 · 小 / 标准 / 大",
+        "작게": "小", "크게": "大",
+        "📱 QR 보기": "📱 显示二维码", "현재 프리셋 공유 링크를 QR 코드로 보기": "以二维码显示当前预设的分享链接",
+        "📱 스킨 프리셋 QR 코드": "📱 皮肤预设二维码",
+        "휴대폰 카메라로 스캔하면 이 프리셋의 공유 링크가 열립니다 · 링크로 접속해도 자동 적용되지 않고 확인 모달이 뜹니다.": "用手机相机扫描即可打开此预设的分享链接 · 打开链接不会自动应用，会弹出确认框。",
+        "프리셋 공유 링크": "预设分享链接", "📋 링크 복사": "📋 复制链接",
+        "공유 링크가 너무 깁니다 · 🔗 링크 복사로 공유해 주세요": "分享链接过长 · 请用 🔗 复制链接 分享",
+        "🔮 전설 미획득 연속 뽑기": "🔮 连续未获传说抽取数", "전설이 나오면 0으로 초기화 · 확률은 변하지 않아요": "抽到传说时归零 · 概率不会改变",
+        "🏆 획득 스킨 TOP 6": "🏆 获得皮肤 TOP 6", "많이 획득한 순 · 최대 6종": "按获得次数排序 · 最多6种",
+        "아직 획득 기록이 없습니다": "还没有获得记录"
+      }
+    };
+    for (var lg in V270) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V270[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V270[lg][k]; } }
+  })();
   ['en', 'ja', 'zh'].forEach(function (lg) { var ex = DICT_EXTRA[lg] || {}, d = DICT[lg]; for (var kk in ex) { if (ex.hasOwnProperty(kk) && !d[kk]) d[kk] = ex[kk]; } });
   var PATTERNS = [
     { re: /^프리셋 (\d+) 공유 링크 복사 완료!$/, tr: [], out: {"en": "Preset $1 share link copied!", "ja": "プリセット$1共有リンクをコピーしました！", "zh": "已复制预设$1分享链接！"} },
@@ -432,7 +480,12 @@ window.RA = window.RA || {};
     { re: /^프리셋 (\d+) 이름 지움$/, tr: [], out: {"en": "Preset $1 name cleared", "ja": "プリセット$1名を消去", "zh": "已清除预设$1名称"} },
     { re: /^(\d+)명 집계$/, tr: [], out: {"en": "$1 tracked", "ja": "$1人集計", "zh": "$1人统计"} },
     { re: /^모바일 (\d+)% · PC (\d+)%$/, tr: [], out: {"en": "Mobile $1% · PC $2%", "ja": "モバイル $1% · PC $2%", "zh": "手机 $1% · PC $2%"} },
-    { re: /^(\d+)월$/, tr: [], out: {"en": "$1", "ja": "$1月", "zh": "$1月"} }
+    { re: /^(\d+)월$/, tr: [], out: {"en": "$1", "ja": "$1月", "zh": "$1月"} },
+    /* v27.0 — preset QR modal · crate pity & skin ranking */
+    { re: /^프리셋 (\d+) · (.+) · (\d+)개 무기 스킨$/, tr: [2], out: {"en": "Preset $1 · $2 · $3 weapon skins", "ja": "プリセット$1 · $2 · $3武器スキン", "zh": "预设$1 · $2 · $3件武器皮肤"} },
+    { re: /^×(\d+)$/, tr: [], out: {"en": "×$1", "ja": "×$1", "zh": "×$1"} },
+    { re: /^QR v(\d+)$/, tr: [], out: {"en": "QR v$1", "ja": "QR v$1", "zh": "QR v$1"} },
+    { re: /^(\d+)×(\d+) · EC (M|L)$/, tr: [], out: {"en": "$1×$2 · EC $3", "ja": "$1×$2 · EC $3", "zh": "$1×$2 · EC $3"} }
 
   ];
 

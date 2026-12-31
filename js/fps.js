@@ -19,14 +19,22 @@ window.RA = window.RA || {};
   }
   var mousePX = null, mousePY = null; // last non-locked mouse position (PC camera always follows the mouse)
   var FX = { tracers: [], parts: [], nums: [], rings: [], flashes: [], arcs: [], shells: [], decals: [] };
-  /* v24.0 — bullet decal pool: a fixed 48-slot ring buffer (pre-allocated objects, zero GC per shot).
+  /* v24.0 — bullet decal pool: a fixed ring buffer (pre-allocated objects, zero GC per shot).
      Each slot holds one surface mark: position · surface normal · skin colours · age/life.
-     v25.0 — each slot also carries a skin-family glyph (shape) + random tangent rotation (rot). */
-  var DECAL_MAX = 48, DECAL_POOL = [], decalCursor = 0;
+     v25.0 — each slot also carries a skin-family glyph (shape) + random tangent rotation (rot).
+     v27.0 — expanded 48 → 96 slots. */
+  var DECAL_MAX = 96, DECAL_POOL = [], decalCursor = 0;
   for (var decalInit = 0; decalInit < DECAL_MAX; decalInit++) {
     DECAL_POOL.push({ active: false, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, t: 0, life: 0, r: 0.1, color: '#ffffff', core: '#ffffff', shape: 'ring', rot: 0 });
   }
   FX.decals = DECAL_POOL; FX.decalMax = DECAL_MAX;
+  /* v27.0 — skin kill-burst pool: fixed ring buffer of pre-allocated 3D motes (zero GC per kill).
+     Each mote carries the skin palette + a family-specific shape nuance (star/petal/shard/ember/rainbow/spark). */
+  var KB_MAX = 224, KB_POOL = [], kbCursor = 0;
+  for (var kbInit = 0; kbInit < KB_MAX; kbInit++) {
+    KB_POOL.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 0, size: 0, color: '#ffffff', color2: '#ffffff', shape: 'spark', grav: 6, rot: 0, vr: 0, tw: 0 });
+  }
+  FX.kb = KB_POOL; FX.kbMax = KB_MAX;
   var vmMuzzle = [0, 0, -1];
   var tmpP = { x: 0, y: 0, w: 0 };
   var tmpP2 = { x: 0, y: 0, w: 0 };
@@ -724,6 +732,8 @@ window.RA = window.RA || {};
     FX.tracers.length = 0; FX.parts.length = 0; FX.nums.length = 0; FX.rings.length = 0; FX.flashes.length = 0; FX.arcs.length = 0; FX.shells.length = 0;
     for (var di = 0; di < DECAL_MAX; di++) DECAL_POOL[di].active = false;
     decalCursor = 0;
+    for (var ki = 0; ki < KB_MAX; ki++) KB_POOL[ki].active = false;
+    kbCursor = 0;
     if (ctx) ctx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
   };
 
@@ -892,13 +902,64 @@ window.RA = window.RA || {};
   function decalMode() { var m = (G && G.save && G.save.decal_mode) || 'basic'; return (m === 'off' || m === 'long') ? m : 'basic'; }
   FPS.decalMode = decalMode;
   FPS.decalLifeMul = function () { var m = decalMode(); return m === 'long' ? 1.8 : (m === 'off' ? 0 : 1); };
+  /* v27.0 — decal size option (settings: 작게 / 기본 / 크게) — stored in G.save.decal_size */
+  function decalSizeMode() { var m = (G && G.save && G.save.decal_size) || 'basic'; return (m === 'small' || m === 'large') ? m : 'basic'; }
+  FPS.decalSizeMode = decalSizeMode;
+  FPS.decalSizeMul = function () { var m = decalSizeMode(); return m === 'small' ? 0.68 : (m === 'large' ? 1.5 : 1); };
+  /* v27.0 — skin kill burst: pooled 3D mote explosion at the victim, tinted by the killer's weapon skin.
+     galaxy=star twinkles · sakura=petals · ice=shards · magma=embers · prism=rainbow · default=sparks. */
+  var KB_SHAPE = { galaxy: 'star', sakura: 'petal', ice: 'shard', magma: 'ember', prism: 'rainbow' };
+  function burstShapeOf(wid) {
+    var sk = wid ? skinOf(wid) : null;
+    return (sk && KB_SHAPE[sk.id]) || 'spark';
+  }
+  FPS.burstShapeOf = burstShapeOf;
+  function killBurst(x, y, z, wid, isHead) {
+    var fx = wid ? fxOf(wid) : { feed: '#ffffff', tr2: '#ffffff', spark: '#ffffff', tr: '#ffffff' };
+    var sk = wid ? skinOf(wid) : null;
+    var shape = burstShapeOf(wid);
+    var c1 = fx.feed || fx.spark || '#ffffff', c2 = fx.tr2 || '#ffffff', c3 = fx.spark || c1;
+    var head = !!isHead;
+    var n = head ? 38 : 28, speed = head ? 8.6 : 7.0;
+    for (var i = 0; i < n; i++) {
+      var b = KB_POOL[kbCursor];
+      kbCursor = (kbCursor + 1) % KB_MAX;
+      var th = Math.random() * 6.2832, ph = Math.acos(rand(-0.7, 1));
+      var sp = speed * rand(0.35, 1.12);
+      b.active = true; b.t = 0;
+      b.x = x + rand(-0.14, 0.14); b.y = y + rand(-0.35, 0.45); b.z = z + rand(-0.14, 0.14);
+      b.vx = Math.sin(ph) * Math.cos(th) * sp; b.vy = Math.cos(ph) * sp * 0.82 + speed * 0.22; b.vz = Math.sin(ph) * Math.sin(th) * sp;
+      b.life = rand(0.42, 0.9) * (head ? 1.18 : 1);
+      b.size = rand(0.15, 0.34) * (head ? 1.15 : 1);
+      b.shape = shape;
+      var pick = i % 3;
+      b.color = pick === 0 ? c1 : (pick === 1 ? c2 : c3);
+      b.color2 = pick === 0 ? c2 : c1;
+      b.grav = shape === 'ember' ? -2.6 : (shape === 'petal' ? 2.2 : (shape === 'star' ? 1.4 : (shape === 'shard' ? 9.5 : (shape === 'rainbow' ? 2.4 : 7.5))));
+      b.rot = Math.random() * 6.2832; b.vr = rand(-7, 7); b.tw = rand(9, 17);
+    }
+    /* pooled shockwave rings + skin-coloured core flash (same ring buffer — no extra allocation) */
+    for (var ri = -1; ri < 2; ri++) {
+      var rb2 = KB_POOL[kbCursor];
+      kbCursor = (kbCursor + 1) % KB_MAX;
+      rb2.active = true; rb2.t = 0; rb2.shape = ri < 0 ? 'core' : 'ring';
+      rb2.x = x; rb2.y = y + (ri > 0 ? 0.05 : 0); rb2.z = z;
+      rb2.vx = 0; rb2.vy = 0; rb2.vz = 0; rb2.grav = 0; rb2.rot = 0; rb2.vr = 0; rb2.tw = 0;
+      rb2.life = ri < 0 ? 0.2 : (ri ? 0.24 : 0.34);
+      rb2.size = (ri < 0 ? 0.95 : (ri ? 0.62 : 1)) * (head ? 1.3 : 1);
+      rb2.color = ri < 0 ? c1 : (ri ? c2 : c1); rb2.color2 = ri < 0 ? c2 : (ri ? c1 : c2);
+    }
+    G.kbLast = { at: Date.now(), weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: n + 3, motes: n, rings: 2, cores: 1, head: head, colors: [c1, c2, c3] };
+    return G.kbLast;
+  }
+  FPS.killBurst = killBurst;
   function addDecal(x, y, z, nx, ny, nz, color, core, life, dist, shape) {
     if (decalMode() === 'off') return null;
     var d = DECAL_POOL[decalCursor];
     decalCursor = (decalCursor + 1) % DECAL_MAX;
     d.active = true; d.x = x; d.y = y; d.z = z; d.nx = nx; d.ny = ny; d.nz = nz; d.t = 0;
     d.life = (life || 3.2) * (decalMode() === 'long' ? 1.8 : 1);
-    d.r = clamp(0.075 + (dist || 8) * 0.0045, 0.075, 0.26);
+    d.r = clamp((0.075 + (dist || 8) * 0.0045) * FPS.decalSizeMul(), 0.05, 0.42);
     d.color = color || '#ffffff'; d.core = core || color || '#ffffff';
     d.shape = shape || 'ring'; d.rot = Math.random() * 6.2832;
     return d;
@@ -2308,6 +2369,13 @@ window.RA = window.RA || {};
     for (i = FX.nums.length - 1; i >= 0; i--) { var n = FX.nums[i]; n.t += dt; if (n.t >= n.life) FX.nums.splice(i, 1); }
     for (i = FX.rings.length - 1; i >= 0; i--) { var rg = FX.rings[i]; rg.t += dt; if (rg.t >= rg.life) FX.rings.splice(i, 1); }
     for (i = 0; i < DECAL_MAX; i++) { var dc = DECAL_POOL[i]; if (dc.active) { dc.t += dt; if (dc.t >= dc.life) dc.active = false; } }
+    for (i = 0; i < KB_MAX; i++) {
+      var kb = KB_POOL[i]; if (!kb.active) continue;
+      kb.t += dt; if (kb.t >= kb.life) { kb.active = false; continue; }
+      kb.vy -= kb.grav * dt; kb.x += kb.vx * dt; kb.y += kb.vy * dt; kb.z += kb.vz * dt;
+      kb.rot += kb.vr * dt;
+      if (kb.y < 0.04) { kb.y = 0.04; kb.vy = -kb.vy * 0.3; kb.vx *= 0.6; kb.vz *= 0.6; }
+    }
     for (i = FX.flashes.length - 1; i >= 0; i--) { var fl = FX.flashes[i]; fl.t += dt; if (fl.t >= fl.life) FX.flashes.splice(i, 1); }
     for (i = FX.arcs.length - 1; i >= 0; i--) { var ar = FX.arcs[i]; ar.t += dt; if (ar.t >= ar.life) FX.arcs.splice(i, 1); }
     for (i = FX.shells.length - 1; i >= 0; i--) {
@@ -3855,6 +3923,77 @@ window.RA = window.RA || {};
       ctx.fillStyle = rgba4(pa.color, pk * 0.95);
       ctx.beginPath(); ctx.arc(tmpP.x, tmpP.y, pr2, 0, 6.3); ctx.fill();
     }
+    // ---- v27.0 skin kill-burst motes (pooled ring buffer): shape nuance per skin family ----
+    for (i = 0; i < KB_MAX; i++) {
+      var km2 = KB_POOL[i]; if (!km2.active) continue;
+      var kbk = km2.t / km2.life;
+      var kba = Math.pow(1 - kbk, 1.35); if (kba <= 0.02) continue;
+      if (!M4.project(r.vp, W, H, km2.x, km2.y, km2.z, tmpP)) continue;
+      var kx = tmpP.x, ky = tmpP.y;
+      if (kx < -40 || kx > W + 40 || ky < -40 || ky > H + 40) continue;
+      var kcol = km2.shape === 'rainbow' ? hslHex((time * 0.55 + i * 0.11 + kbk * 0.4) % 1, 1, 0.66) : km2.color;
+      if (km2.shape === 'core') {
+        var kce = 1 - Math.pow(1 - kbk, 2.2);
+        var kcr = Math.max(6, km2.size * (0.35 + 0.9 * kce) * focal / Math.max(0.5, tmpP.w));
+        var kcg = ctx.createRadialGradient(kx, ky, 0, kx, ky, kcr);
+        kcg.addColorStop(0, 'rgba(255,255,255,' + (kba * 0.85) + ')');
+        kcg.addColorStop(0.35, hexToRgba(kcol, kba * 0.7));
+        kcg.addColorStop(0.72, hexToRgba(km2.color2 || kcol, kba * 0.38));
+        kcg.addColorStop(1, hexToRgba(kcol, 0));
+        ctx.fillStyle = kcg; ctx.beginPath(); ctx.arc(kx, ky, kcr, 0, 6.3); ctx.fill();
+        continue;
+      }
+      if (km2.shape === 'ring') {
+        var kre = 1 - Math.pow(1 - kbk, 2.4);
+        var kra = Math.pow(1 - kbk, 0.7);
+        var krpx = Math.max(3, km2.size * (0.22 + 1.35 * kre) * focal / Math.max(0.5, tmpP.w));
+        ctx.strokeStyle = hexToRgba(kcol, kra * 0.95);
+        ctx.shadowColor = kcol; ctx.shadowBlur = 18;
+        ctx.lineWidth = Math.max(1.8, 5.6 * (1 - kbk) + 1);
+        ctx.beginPath(); ctx.arc(kx, ky, krpx, 0, 6.3); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,' + (kra * 0.6) + ')';
+        ctx.lineWidth = Math.max(0.8, 1.6 * kra);
+        ctx.beginPath(); ctx.arc(kx, ky, krpx * 0.72, 0, 6.3); ctx.stroke();
+        continue;
+      }
+      var ksz = clamp(km2.size * focal / Math.max(0.5, tmpP.w), 2.4, 44) * (0.6 + 0.4 * (1 - kbk));
+      ctx.fillStyle = hexToRgba(kcol, kba * 0.95);
+      ctx.strokeStyle = hexToRgba(kcol, kba * 0.9);
+      ctx.shadowColor = kcol; ctx.shadowBlur = 12;
+      if (km2.shape === 'star') {
+        var kst = ksz * (0.72 + 0.36 * Math.sin(km2.t * km2.tw + km2.rot));
+        ctx.lineWidth = Math.max(1, kst * 0.28); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(kx - kst, ky); ctx.lineTo(kx + kst, ky); ctx.moveTo(kx, ky - kst); ctx.lineTo(kx, ky + kst); ctx.stroke();
+        ctx.beginPath(); ctx.arc(kx, ky, Math.max(1, kst * 0.3), 0, 6.3); ctx.fill();
+      } else if (km2.shape === 'petal') {
+        ctx.save(); ctx.translate(kx, ky); ctx.rotate(km2.rot);
+        ctx.beginPath(); ctx.ellipse(0, 0, ksz * 1.05, ksz * 0.52, 0, 0, 6.3); ctx.fill();
+        ctx.restore();
+      } else if (km2.shape === 'shard') {
+        if (M4.project(r.vp, W, H, km2.x + km2.vx * 0.045, km2.y + km2.vy * 0.045, km2.z + km2.vz * 0.045, tmpP2)) {
+          var sdx = tmpP2.x - kx, sdy = tmpP2.y - ky, sl = Math.sqrt(sdx * sdx + sdy * sdy) || 1;
+          var sux = sdx / sl, suy = sdy / sl, shw = Math.max(1.2, ksz * 0.32), shl = Math.max(4, ksz * 2.1);
+          ctx.beginPath(); ctx.moveTo(kx + sux * shl, ky + suy * shl); ctx.lineTo(kx - suy * shw, ky + sux * shw); ctx.lineTo(kx - sux * shl * 0.35, ky - suy * shl * 0.35); ctx.lineTo(kx + suy * shw, ky - sux * shw); ctx.closePath(); ctx.fill();
+        } else { ctx.beginPath(); ctx.arc(kx, ky, ksz * 0.7, 0, 6.3); ctx.fill(); }
+      } else if (km2.shape === 'ember') {
+        ctx.beginPath(); ctx.arc(kx, ky, ksz * 0.66, 0, 6.3); ctx.fill();
+        ctx.lineWidth = Math.max(1.2, ksz * 0.34); ctx.lineCap = 'round';
+        if (M4.project(r.vp, W, H, km2.x - km2.vx * 0.05, km2.y - km2.vy * 0.05, km2.z - km2.vz * 0.05, tmpP2)) {
+          ctx.beginPath(); ctx.moveTo(tmpP2.x, tmpP2.y); ctx.lineTo(kx, ky); ctx.stroke();
+        }
+      } else if (km2.shape === 'rainbow') {
+        ctx.save(); ctx.translate(kx, ky); ctx.rotate(km2.rot);
+        var krr = ksz * 0.8;
+        ctx.beginPath(); ctx.moveTo(0, -krr); ctx.lineTo(krr, 0); ctx.lineTo(0, krr); ctx.lineTo(-krr, 0); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      } else {
+        if (M4.project(r.vp, W, H, km2.x - km2.vx * 0.035, km2.y - km2.vy * 0.035, km2.z - km2.vz * 0.035, tmpP2)) {
+          ctx.lineWidth = Math.max(1.2, ksz * 0.62); ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(tmpP2.x, tmpP2.y); ctx.lineTo(kx, ky); ctx.stroke();
+        } else { ctx.beginPath(); ctx.arc(kx, ky, ksz * 0.55, 0, 6.3); ctx.fill(); }
+      }
+    }
+    ctx.shadowBlur = 0;
     ctx.restore();
 
     // ---- v24.0 bullet decals (fixed 48-slot ring buffer): dark scorch + skin-coloured energy ring, projected on the surface ----

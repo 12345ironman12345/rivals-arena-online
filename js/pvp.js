@@ -1058,6 +1058,11 @@ window.RA = window.RA || {};
       if (G.pstats) { G.pstats.kills = (G.pstats.kills || 0) + 1; if (m.head) G.pstats.headshots = (G.pstats.headshots || 0) + 1; }
       try { RA.Sfx.play('killChime', 0.9, (RA.FPS && RA.FPS.fxOf) ? RA.FPS.fxOf(m.w || 'ar').tint : ''); } catch (e1) {}
       try { if (RA.Core && RA.Core.killVignette) RA.Core.killVignette(m.w || 'ar', !!m.head); } catch (eKv) {}
+      /* v27.0 — skin-coloured 3D kill burst at the victim's synced position */
+      try {
+        var vE = ctx.bySlot && ctx.bySlot[m.victim];
+        if (vE && vE.pos && RA.FPS && RA.FPS.killBurst) RA.FPS.killBurst(vE.pos.x, (vE.pos.y || 0) + 1.1, vE.pos.z, m.w || 'ar', !!m.head);
+      } catch (eKb2) {}
       try { if (RA.Core && RA.Core.showCallout) RA.Core.showCallout('처치!', (m.name || 'ENEMY') + ' 격파', 1.5, 's2'); } catch (e2) {}
     }
     S.killsLog.push({ at: Date.now(), victim: m.victim, by: m.by, name: m.name || '', w: m.w || 'ar', head: !!m.head });

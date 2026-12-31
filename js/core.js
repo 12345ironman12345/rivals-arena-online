@@ -176,6 +176,11 @@ window.RA = window.RA || {};
     /* v26.0 — bullet decal option: off / basic / long (default basic) */
     var dcm = get('decal_mode');
     s.decal_mode = (dcm === 'off' || dcm === 'long' || dcm === 'basic') ? dcm : 'basic';
+    /* v27.0 — kill vignette intensity (ra_killvig_mode) · decal size (ra_decal_size) */
+    var kvm = get('killvig_mode');
+    s.killvig_mode = (kvm === 'off' || kvm === 'weak' || kvm === 'strong' || kvm === 'basic') ? kvm : 'basic';
+    var dsz = get('decal_size');
+    s.decal_size = (dsz === 'small' || dsz === 'large' || dsz === 'basic') ? dsz : 'basic';
     return s;
   }
   Core.saveSet = function (key, val) {
@@ -1670,6 +1675,8 @@ window.RA = window.RA || {};
       RA.Sfx.play('killChime', 0.9, (RA.FPS && RA.FPS.fxOf) ? RA.FPS.fxOf(weaponId).tint : '');
       /* v26.0 — skin-coloured kill vignette pulse (gold mix on headshot) */
       try { Core.killVignette(weaponId, !!isHead); } catch (eKv) {}
+      /* v27.0 — skin-coloured 3D kill burst particles at the victim (pooled ring buffer, zero GC) */
+      if (RA.FPS && RA.FPS.killBurst) { try { RA.FPS.killBurst(target.pos.x, target.pos.y + 1.1, target.pos.z, weaponId, !!isHead); } catch (eKb) {} }
       /* v22.0 — hard-hitting kill feedback: single-kill confirm toast + hit-stop punch */
       if (!target.isPlayer) {
         Core.showElim(target.name, !!isHead, wname || '', false, weaponId);
@@ -1736,6 +1743,11 @@ window.RA = window.RA || {};
   }
   Core.killVignette = function (weaponId, isHead) {
     var el = $('killVig'); if (!el) return null;
+    /* v27.0 — intensity option (G.save.killvig_mode): off / weak / basic / strong */
+    var km = (G.save && G.save.killvig_mode) || 'basic';
+    if (km === 'off') { el.classList.remove('on'); el.style.background = ''; G.killVig = { weapon: weaponId || '', head: !!isHead, mode: 'off', color: '', gold: false, dur: 0, at: Date.now() }; return null; }
+    var kMul = km === 'weak' ? 0.55 : (km === 'strong' ? 1.3 : 1);
+    var kDur = km === 'weak' ? 0.85 : (km === 'strong' ? 1.24 : 1);
     var col = '#ffffff', gold = '#ffd23f';
     try {
       var sk = RA.SKIN_BY_ID[(G.save && G.save['skin_' + weaponId]) || 'classic'] || RA.SKINS[0];
@@ -1743,12 +1755,14 @@ window.RA = window.RA || {};
       col = (fx && (fx.feed || fx.hm || fx.tr)) || '#ffffff';
     } catch (e1) {}
     el.style.setProperty('--kv', col);
+    var dur = (isHead ? 0.34 : 0.28) * kDur;
     el.style.background = isHead
-      ? ('radial-gradient(ellipse at center, rgba(0,0,0,0) 44%, ' + kvHexA(col, 0.46) + ' 72%, ' + kvHexA(gold, 0.78) + ' 100%)')
-      : ('radial-gradient(ellipse at center, rgba(0,0,0,0) 50%, ' + kvHexA(col, 0.6) + ' 100%)');
+      ? ('radial-gradient(ellipse at center, rgba(0,0,0,0) 44%, ' + kvHexA(col, Math.min(0.95, 0.46 * kMul)) + ' 72%, ' + kvHexA(gold, Math.min(0.98, 0.78 * kMul)) + ' 100%)')
+      : ('radial-gradient(ellipse at center, rgba(0,0,0,0) 50%, ' + kvHexA(col, Math.min(0.95, 0.6 * kMul)) + ' 100%)');
+    el.style.animationDuration = dur.toFixed(3) + 's';
     el.classList.toggle('hs', !!isHead);
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
-    G.killVig = { weapon: weaponId || '', head: !!isHead, color: col, gold: !!isHead, dur: isHead ? 0.34 : 0.28, at: Date.now() };
+    G.killVig = { weapon: weaponId || '', head: !!isHead, mode: km, mul: kMul, color: col, gold: !!isHead, dur: dur, at: Date.now() };
     return G.killVig;
   };
   Core.showHitmarker = function (head, kill, backstab, weaponId) {
@@ -2393,6 +2407,7 @@ window.RA = window.RA || {};
      ============================================================ */
   function openModal(html) {
     var card = $('modalCard');
+    card.classList.remove('qr-modal-card');
     card.dataset.fromPause = '';   // clear stale settings-origin flag for every new modal
     card.innerHTML = '<button type="button" class="ra-x modal-x" id="modalX" data-act="modalClose" aria-label="닫기">✕</button>' + html;
     $('modal').classList.remove('hidden');
@@ -2430,6 +2445,16 @@ window.RA = window.RA || {};
     var dcmCur = (s.decal_mode === 'off' || s.decal_mode === 'long') ? s.decal_mode : 'basic';
     html += '<div class="set-row"><div class="sl"><b>탄착 데칼</b><span>벽·바닥에 남는 총알 자국 · 끄기 / 기본 / 길게</span></div><div class="set-langs" id="setDecal">' +
       DCAL.map(function (d) { return '<button type="button" class="set-lang-btn set-decal-btn' + (dcmCur === d[0] ? ' on' : '') + '" data-decal="' + d[0] + '" aria-pressed="' + (dcmCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
+    /* v27.0 — kill vignette intensity: 끄기 / 약하게 / 기본 / 강하게 */
+    var KVM = [['off', '끄기'], ['weak', '약하게'], ['basic', '기본'], ['strong', '강하게']];
+    var kvCur = (s.killvig_mode === 'off' || s.killvig_mode === 'weak' || s.killvig_mode === 'strong') ? s.killvig_mode : 'basic';
+    html += '<div class="set-row"><div class="sl"><b>킬 비네트</b><span>처치 순간 화면 가장자리 색 번쩍임 · 끄기 / 약하게 / 기본 / 강하게</span></div><div class="set-langs set-kv-row" id="setKillVig">' +
+      KVM.map(function (d) { return '<button type="button" class="set-lang-btn set-kv-btn' + (kvCur === d[0] ? ' on' : '') + '" data-kv="' + d[0] + '" aria-pressed="' + (kvCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
+    /* v27.0 — decal size option: 작게 / 기본 / 크게 */
+    var DSC = [['small', '작게'], ['basic', '기본'], ['large', '크게']];
+    var dsCur = (s.decal_size === 'small' || s.decal_size === 'large') ? s.decal_size : 'basic';
+    html += '<div class="set-row"><div class="sl"><b>탄착 데칼 크기</b><span>벽·바닥 총알 자국 크기 · 작게 / 기본 / 크게</span></div><div class="set-langs set-dsz-row" id="setDecalSize">' +
+      DSC.map(function (d) { return '<button type="button" class="set-lang-btn set-dsz-btn' + (dsCur === d[0] ? ' on' : '') + '" data-ds="' + d[0] + '" aria-pressed="' + (dsCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
     // v9.0 — language picker (ko · en · ja · zh)
     var curLang = (RA.I18n && RA.I18n.getLang) ? RA.I18n.getLang() : 'ko';
     var LANGS4 = [['ko', '🇰🇷', '한국어'], ['en', '🇺🇸', 'English'], ['ja', '🇯🇵', '日本語'], ['zh', '🇨🇳', '中文']];
@@ -2468,6 +2493,30 @@ window.RA = window.RA || {};
       G.save.decal_mode = dm;
       Core.saveSet('decal_mode', dm);
       Array.prototype.forEach.call(setDecal.querySelectorAll('.set-decal-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      RA.Sfx.play('ui');
+    });
+    /* v27.0 — kill vignette intensity buttons (off / weak / basic / strong) */
+    var setKV = $('setKillVig');
+    if (setKV) setKV.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-kv]') : null;
+      if (!b) return;
+      var km = b.getAttribute('data-kv');
+      if (km !== 'off' && km !== 'weak' && km !== 'strong') km = 'basic';
+      G.save.killvig_mode = km;
+      Core.saveSet('killvig_mode', km);
+      Array.prototype.forEach.call(setKV.querySelectorAll('.set-kv-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      RA.Sfx.play('ui');
+    });
+    /* v27.0 — decal size buttons (small / basic / large) */
+    var setDS = $('setDecalSize');
+    if (setDS) setDS.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-ds]') : null;
+      if (!b) return;
+      var ds = b.getAttribute('data-ds');
+      if (ds !== 'small' && ds !== 'large') ds = 'basic';
+      G.save.decal_size = ds;
+      Core.saveSet('decal_size', ds);
+      Array.prototype.forEach.call(setDS.querySelectorAll('.set-dsz-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
       RA.Sfx.play('ui');
     });
     var swAuto = $('swAuto');
@@ -2929,6 +2978,7 @@ window.RA = window.RA || {};
       '<span class="skt-lbl">공유</span>' +
       '<button type="button" class="skt-btn" id="skinPresetExport" title="현재 프리셋을 공유 코드로 복사">📤 코드 복사</button>' +
       '<button type="button" class="skt-btn" id="skinPresetLink" title="현재 프리셋을 ?preset= 공유 링크로 복사">🔗 링크 복사</button>' +
+      '<button type="button" class="skt-btn" id="skinPresetQr" title="현재 프리셋 공유 링크를 QR 코드로 보기">📱 QR 보기</button>' +
       '<input type="text" id="skinPresetCodeIn" class="skt-name-in skt-code-in" maxlength="2048" placeholder="공유 코드 붙여넣기 (RA-P1:...)" aria-label="프리셋 공유 코드" autocomplete="off">' +
       '<button type="button" class="skt-btn" id="skinPresetImport" title="공유 코드를 불러와 프리셋에 저장">📥 코드 불러오기</button>' +
       '</div>';
@@ -3030,7 +3080,296 @@ window.RA = window.RA || {};
         } else { sktLegacyCopy(link); done(); }
       } catch (eCopy2) { sktLegacyCopy(link); done(); }
     });
+    /* v27.0 — 📱 QR 보기: self-generated QR code for the current preset share link */
+    var bqr = el.querySelector('#skinPresetQr');
+    if (bqr) bqr.addEventListener('click', function () {
+      var slot = G.armorySkinPreset || 1;
+      Core.openPresetQr(slot);
+    });
   }
+
+
+  /* ============================================================
+     v27.0 — SELF-CONTAINED QR CODE ENCODER (byte mode · EC level M/L · versions 1–40)
+     No external library or CDN — pure JS matrix encoder + SVG renderer used by 📱 QR 보기.
+     ISO/IEC 18004: Reed–Solomon ECC over GF(256), block interleave, 8-mask penalty pick.
+     ============================================================ */
+  var QR_RS_M = '1,26,16|1,44,28|1,70,44|2,50,32|2,67,43|4,43,27|4,49,31|2,60,38,2,61,39|3,58,36,2,59,37|4,69,43,1,70,44|1,80,50,4,81,51|6,58,36,2,59,37|8,59,37,1,60,38|4,64,40,5,65,41|5,65,41,5,66,42|7,73,45,3,74,46|10,74,46,1,75,47|9,69,43,4,70,44|3,70,44,11,71,45|3,67,41,13,68,42|17,68,42|17,74,46|4,75,47,14,76,48|6,73,45,14,74,46|8,75,47,13,76,48|19,74,46,4,75,47|22,73,45,3,74,46|3,73,45,23,74,46|21,73,45,7,74,46|19,75,47,10,76,48|2,74,46,29,75,47|10,74,46,23,75,47|14,74,46,21,75,47|14,74,46,23,75,47|12,75,47,26,76,48|6,75,47,34,76,48|29,74,46,14,75,47|13,74,46,32,75,47|40,75,47,7,76,48|18,75,47,31,76,48';
+  var QR_RS_L = '1,26,19|1,44,34|1,70,55|1,100,80|1,134,108|2,86,68|2,98,78|2,121,97|2,146,116|2,86,68,2,87,69|4,101,81|2,116,92,2,117,93|4,133,107|3,145,115,1,146,116|5,109,87,1,110,88|5,122,98,1,123,99|1,135,107,5,136,108|5,150,120,1,151,121|3,141,113,4,142,114|3,135,107,5,136,108|4,144,116,4,145,117|2,139,111,7,140,112|4,151,121,5,152,122|6,147,117,4,148,118|8,132,106,4,133,107|10,142,114,2,143,115|8,152,122,4,153,123|3,147,117,10,148,118|7,146,116,7,147,117|5,145,115,10,146,116|13,145,115,3,146,116|17,145,115|17,145,115,1,146,116|13,145,115,6,146,116|12,151,121,7,152,122|6,151,121,14,152,122|17,152,122,4,153,123|4,152,122,18,153,123|20,147,117,4,148,118|19,148,118,6,149,119';
+  var QR_ALIGN = '|6,18|6,22|6,26|6,30|6,34|6,22,38|6,24,42|6,26,46|6,28,50|6,30,54|6,32,58|6,34,62|6,26,46,66|6,26,48,70|6,26,50,74|6,30,54,78|6,30,56,82|6,30,58,86|6,34,62,90|6,28,50,72,94|6,26,50,74,98|6,30,54,78,102|6,28,54,80,106|6,32,58,84,110|6,30,58,86,114|6,34,62,90,118|6,26,50,74,98,122|6,30,54,78,102,126|6,26,52,78,104,130|6,30,56,82,108,134|6,34,60,86,112,138|6,30,58,86,114,142|6,34,62,90,118,146|6,30,54,78,102,126,150|6,24,50,76,102,128,154|6,28,54,80,106,132,158|6,32,58,84,110,136,162|6,26,54,82,110,138,166|6,30,58,86,114,142,170';
+  var QR_GF_EXP = null, QR_GF_LOG = null, QR_RS_CACHE = {}, QR_ALIGN_CACHE = null;
+  function qrInitGF() {
+    if (QR_GF_EXP) return;
+    QR_GF_EXP = new Array(512); QR_GF_LOG = new Array(256);
+    var x = 1;
+    for (var i = 0; i < 255; i++) {
+      QR_GF_EXP[i] = x; QR_GF_LOG[x] = i;
+      x <<= 1; if (x & 0x100) x ^= 0x11d;
+    }
+    for (var j = 255; j < 512; j++) QR_GF_EXP[j] = QR_GF_EXP[j - 255];
+  }
+  function qrMul(a, b) { if (a === 0 || b === 0) return 0; return QR_GF_EXP[QR_GF_LOG[a] + QR_GF_LOG[b]]; }
+  function qrRsGen(deg) {
+    var poly = [1];
+    for (var i = 0; i < deg; i++) {
+      var next = [];
+      for (var z = 0; z < poly.length + 1; z++) next.push(0);
+      var root = QR_GF_EXP[i];
+      for (var j = 0; j < poly.length; j++) {
+        next[j] ^= poly[j];
+        next[j + 1] ^= qrMul(poly[j], root);
+      }
+      poly = next;
+    }
+    return poly;
+  }
+  function qrEcc(data, deg) {
+    var gen = qrRsGen(deg);
+    var buf = data.slice();
+    for (var z = 0; z < deg; z++) buf.push(0);
+    for (var i = 0; i < data.length; i++) {
+      var f = buf[i]; if (!f) continue;
+      var lg = QR_GF_LOG[f];
+      for (var j = 0; j < gen.length; j++) if (gen[j]) buf[i + j] ^= QR_GF_EXP[lg + QR_GF_LOG[gen[j]]];
+    }
+    return buf.slice(data.length);
+  }
+  function qrRsBlocks(version, ecl) {
+    var key = ecl + version;
+    if (QR_RS_CACHE[key]) return QR_RS_CACHE[key];
+    var nums = (ecl === 'L' ? QR_RS_L : QR_RS_M).split('|')[version - 1].split(',').map(Number);
+    var blocks = [];
+    for (var i = 0; i < nums.length; i += 3) {
+      for (var k = 0; k < nums[i]; k++) blocks.push({ total: nums[i + 1], data: nums[i + 2] });
+    }
+    QR_RS_CACHE[key] = blocks;
+    return blocks;
+  }
+  function qrAlignPos(version) {
+    if (!QR_ALIGN_CACHE) {
+      QR_ALIGN_CACHE = QR_ALIGN.split('|').map(function (s) { return s ? s.split(',').map(Number) : []; });
+    }
+    return QR_ALIGN_CACHE[version - 1] || [];
+  }
+  function qrUtf8(str) {
+    var out = [];
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) { out.push(0xC0 | (c >> 6), 0x80 | (c & 63)); }
+      else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < str.length) {
+        var c2 = str.charCodeAt(++i), cp = 0x10000 + ((c - 0xD800) << 10) + (c2 - 0xDC00);
+        out.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+      } else out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return out;
+  }
+  function qrBitLen(v) { var n = 0; while (v) { n++; v >>>= 1; } return n; }
+  function qrBchFormat(data) {
+    var d = data << 10;
+    while (qrBitLen(d) - 11 >= 0) d ^= (0x537 << (qrBitLen(d) - 11));
+    return ((data << 10) | d) ^ 0x5412;
+  }
+  function qrBchVersion(ver) {
+    var d = ver << 12;
+    while (qrBitLen(d) - 13 >= 0) d ^= (0x1F25 << (qrBitLen(d) - 13));
+    return (ver << 12) | d;
+  }
+  function qrMaskBit(mask, i, j) {
+    switch (mask) {
+      case 0: return (i + j) % 2 === 0;
+      case 1: return i % 2 === 0;
+      case 2: return j % 3 === 0;
+      case 3: return (i + j) % 3 === 0;
+      case 4: return ((i >> 1) + Math.floor(j / 3)) % 2 === 0;
+      case 5: return ((i * j) % 2) + ((i * j) % 3) === 0;
+      case 6: return (((i * j) % 2) + ((i * j) % 3)) % 2 === 0;
+      default: return (((i * j) % 3) + ((i + j) % 2)) % 2 === 0;
+    }
+  }
+  function qrPenalty(m, size) {
+    var score = 0, x, y, run, v;
+    for (y = 0; y < size; y++) {
+      run = 1;
+      for (x = 1; x < size; x++) {
+        if (m[y][x] === m[y][x - 1]) run++;
+        else { if (run >= 5) score += 3 + (run - 5); run = 1; }
+      }
+      if (run >= 5) score += 3 + (run - 5);
+    }
+    for (x = 0; x < size; x++) {
+      run = 1;
+      for (y = 1; y < size; y++) {
+        if (m[y][x] === m[y - 1][x]) run++;
+        else { if (run >= 5) score += 3 + (run - 5); run = 1; }
+      }
+      if (run >= 5) score += 3 + (run - 5);
+    }
+    for (y = 0; y < size - 1; y++) for (x = 0; x < size - 1; x++) {
+      v = m[y][x];
+      if (v === m[y][x + 1] && v === m[y + 1][x] && v === m[y + 1][x + 1]) score += 3;
+    }
+    for (y = 0; y < size; y++) for (x = 0; x < size - 6; x++) {
+      if (m[y][x] && !m[y][x + 1] && m[y][x + 2] && m[y][x + 3] && m[y][x + 4] && !m[y][x + 5] && m[y][x + 6]) score += 40;
+    }
+    for (x = 0; x < size; x++) for (y = 0; y < size - 6; y++) {
+      if (m[y][x] && !m[y + 1][x] && m[y + 2][x] && m[y + 3][x] && m[y + 4][x] && !m[y + 5][x] && m[y + 6][x]) score += 40;
+    }
+    var dark = 0;
+    for (y = 0; y < size; y++) for (x = 0; x < size; x++) dark += m[y][x];
+    score += Math.floor(Math.abs(dark * 100 / (size * size) - 50) / 5) * 10;
+    return score;
+  }
+  /* Core.qrMatrix(text, 'M'|'L') → { size, version, ecl, modules } or null when too long */
+  Core.qrMatrix = function (text, prefEcl) {
+    try {
+      qrInitGF();
+      var bytes = qrUtf8(String(text == null ? '' : text));
+      var levels = prefEcl === 'L' ? ['L', 'M'] : ['M', 'L'];
+      var ver = 0, ecl = 'M', blocks = null, dataCap = 0, li, v, q;
+      for (li = 0; li < levels.length && !ver; li++) {
+        ecl = levels[li];
+        for (v = 1; v <= 40; v++) {
+          var rb = qrRsBlocks(v, ecl), cap = 0;
+          for (q = 0; q < rb.length; q++) cap += rb[q].data;
+          if (4 + (v < 10 ? 8 : 16) + bytes.length * 8 <= cap * 8) { ver = v; blocks = rb; dataCap = cap; break; }
+        }
+      }
+      if (!ver) return null;
+      var bits = [], i, j;
+      function put(val, len) { for (var k = len - 1; k >= 0; k--) bits.push((val >>> k) & 1); }
+      put(4, 4); put(bytes.length, ver < 10 ? 8 : 16);
+      for (i = 0; i < bytes.length; i++) put(bytes[i], 8);
+      var maxBits = dataCap * 8;
+      for (i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+      while (bits.length % 8 !== 0) bits.push(0);
+      var codewords = [];
+      for (i = 0; i < bits.length; i += 8) {
+        var by = 0; for (j = 0; j < 8; j++) by = (by << 1) | bits[i + j];
+        codewords.push(by);
+      }
+      var pads = [0xEC, 0x11], pi = 0;
+      while (codewords.length < dataCap) codewords.push(pads[pi++ % 2]);
+      var dc = [], ec = [], off = 0, maxD = 0, maxE = 0, bi;
+      for (bi = 0; bi < blocks.length; bi++) {
+        var blk = blocks[bi], d = codewords.slice(off, off + blk.data); off += blk.data;
+        var ecc = qrEcc(d, blk.total - blk.data);
+        dc.push(d); ec.push(ecc);
+        if (d.length > maxD) maxD = d.length;
+        if (ecc.length > maxE) maxE = ecc.length;
+      }
+      var stream = [];
+      for (i = 0; i < maxD; i++) for (bi = 0; bi < dc.length; bi++) if (i < dc[bi].length) stream.push(dc[bi][i]);
+      for (i = 0; i < maxE; i++) for (bi = 0; bi < ec.length; bi++) if (i < ec[bi].length) stream.push(ec[bi][i]);
+      var size = ver * 4 + 17;
+      var base = [], fn = [];
+      for (i = 0; i < size; i++) { base.push(new Uint8Array(size)); fn.push(new Uint8Array(size)); }
+      function setFn(x, y, dark) { if (x < 0 || y < 0 || x >= size || y >= size) return; base[y][x] = dark ? 1 : 0; fn[y][x] = 1; }
+      var fpos = [[0, 0], [size - 7, 0], [0, size - 7]];
+      for (var fi = 0; fi < 3; fi++) {
+        var fx = fpos[fi][0], fy = fpos[fi][1];
+        for (var yy = -1; yy <= 7; yy++) for (var xx = -1; xx <= 7; xx++) {
+          var px = fx + xx, py = fy + yy;
+          if (px < 0 || py < 0 || px >= size || py >= size) continue;
+          var dark = (xx >= 0 && xx <= 6 && (yy === 0 || yy === 6)) || (yy >= 0 && yy <= 6 && (xx === 0 || xx === 6)) || (xx >= 2 && xx <= 4 && yy >= 2 && yy <= 4);
+          setFn(px, py, dark);
+        }
+      }
+      /* alignment patterns first (standard order), then timing skips any cells already set */
+      var apos = qrAlignPos(ver);
+      for (i = 0; i < apos.length; i++) for (j = 0; j < apos.length; j++) {
+        var ar = apos[i], ac = apos[j];
+        if (fn[ar][ac]) continue;
+        for (var dr = -2; dr <= 2; dr++) for (var dcc = -2; dcc <= 2; dcc++) {
+          setFn(ac + dcc, ar + dr, Math.abs(dr) === 2 || Math.abs(dcc) === 2 || (dr === 0 && dcc === 0));
+        }
+      }
+      for (i = 8; i < size - 8; i++) {
+        if (!fn[6][i]) setFn(i, 6, i % 2 === 0);
+        if (!fn[i][6]) setFn(6, i, i % 2 === 0);
+      }
+      /* reserve format info area (real bits written per mask) */
+      function writeFormat(m, mask) {
+        var data = ((ecl === 'L' ? 1 : 0) << 3) | mask;
+        var fb = qrBchFormat(data);
+        for (var k = 0; k < 15; k++) {
+          var bit = (fb >> k) & 1;
+          if (k < 6) m[k][8] = bit;
+          else if (k < 8) m[k + 1][8] = bit;
+          else m[size - 15 + k][8] = bit;
+        }
+        for (k = 0; k < 15; k++) {
+          bit = (fb >> k) & 1;
+          if (k < 8) m[8][size - k - 1] = bit;
+          else if (k === 8) m[8][7] = bit;
+          else m[8][15 - k - 1] = bit;
+        }
+        m[size - 8][8] = 1;
+      }
+      for (i = 0; i < 15; i++) {
+        if (i < 6) fn[i][8] = 1; else if (i < 8) fn[i + 1][8] = 1; else fn[size - 15 + i][8] = 1;
+        if (i < 8) fn[8][size - i - 1] = 1; else if (i === 8) fn[8][7] = 1; else fn[8][15 - i - 1] = 1;
+      }
+      fn[size - 8][8] = 1;
+      writeFormat(base, 0);
+      if (ver >= 7) {
+        var vb = qrBchVersion(ver);
+        for (i = 0; i < 18; i++) {
+          var vbit = (vb >> i) & 1;
+          setFn(i % 3 + size - 11, Math.floor(i / 3), vbit);
+          setFn(Math.floor(i / 3), i % 3 + size - 11, vbit);
+        }
+      }
+      var streamBits = stream.length * 8;
+      function place(mask) {
+        var m2 = []; for (var yy2 = 0; yy2 < size; yy2++) m2.push(base[yy2].slice());
+        var inc = -1, row = size - 1, bitIdx = 0;
+        for (var col = size - 1; col > 0; col -= 2) {
+          if (col === 6) col--;
+          for (;;) {
+            for (var c = 0; c < 2; c++) {
+              var cx = col - c;
+              if (!fn[row][cx]) {
+                var dk = 0;
+                if (bitIdx < streamBits) dk = (stream[bitIdx >> 3] >>> (7 - (bitIdx & 7))) & 1;
+                bitIdx++;
+                if (qrMaskBit(mask, row, cx)) dk ^= 1;
+                m2[row][cx] = dk;
+              }
+            }
+            row += inc;
+            if (row < 0 || row >= size) { row -= inc; inc = -inc; break; }
+          }
+        }
+        writeFormat(m2, mask);
+        return m2;
+      }
+      var best = null, bestScore = 0, bestMask = 0;
+      for (i = 0; i < 8; i++) {
+        var cand = place(i);
+        var sc = qrPenalty(cand, size);
+        if (!best || sc < bestScore) { best = cand; bestScore = sc; bestMask = i; }
+      }
+      return { size: size, version: ver, ecl: ecl, mask: bestMask, modules: best };
+    } catch (eQr) { return null; }
+  };
+  /* Core.qrSvg(text, opts) → standalone inline SVG string (white quiet zone 4 + crisp dark path) */
+  Core.qrSvg = function (text, opts) {
+    var m = Core.qrMatrix(text, (opts && opts.ecl) || 'M');
+    if (!m) return '';
+    var q = 4, size = m.size, dim = size + q * 2, d = '';
+    for (var y = 0; y < size; y++) {
+      var x = 0;
+      while (x < size) {
+        if (m.modules[y][x]) {
+          var x0 = x; while (x < size && m.modules[y][x]) x++;
+          d += 'M' + (x0 + q) + ' ' + (y + q) + 'h' + (x - x0) + 'v1h-' + (x - x0) + 'z';
+        } else x++;
+      }
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" class="qr-svg" viewBox="0 0 ' + dim + ' ' + dim + '" shape-rendering="crispEdges" data-version="' + m.version + '" data-ecl="' + m.ecl + '" data-size="' + size + '" role="img" aria-label="QR code">' +
+      '<rect width="' + dim + '" height="' + dim + '" fill="#ffffff"/><path d="' + d + '" fill="#0b1220"/></svg>';
+  };
 
   /* ============================================================
      v26.0 — PRESET SHARE LINK: ?preset=RA-P... → confirm modal (적용 · 닫기)
@@ -3110,6 +3449,39 @@ window.RA = window.RA || {};
     return true;
   };
 
+  /* v27.0 — 📱 QR 보기 modal: encodes the ?preset= share link with the built-in QR encoder */
+  Core.openPresetQr = function (slot) {
+    slot = clamp(parseInt(slot, 10) || 1, 1, 5);
+    var code = Core.skinPresetExport(slot);
+    if (!code) { RA.Sfx.play('deny'); toast('프리셋 ' + slot + '이 비어 있습니다 · 먼저 💾 저장하세요'); return null; }
+    var link = Core.skinPresetLink(slot);
+    var m = Core.qrMatrix(link, 'M') || Core.qrMatrix(link, 'L');
+    if (!m) { RA.Sfx.play('deny'); toast('공유 링크가 너무 깁니다 · 🔗 링크 복사로 공유해 주세요'); return null; }
+    var svg = Core.qrSvg(link, { ecl: m.ecl });
+    var pk = Core.skinPresetPeek(code);
+    var nm = (pk.ok && pk.name) ? sktEsc(pk.name) : ('프리셋 ' + slot);
+    var html = '<div class="modal-title"><div class="mt-kicker">SKIN PRESET QR</div><h2>📱 스킨 프리셋 QR 코드</h2><p>프리셋 ' + slot + ' · ' + nm + ' · ' + (pk.ok ? pk.count : 0) + '개 무기 스킨</p></div>' +
+      '<div class="qr-wrap"><div class="qr-box" id="qrBox">' + svg + '</div>' +
+      '<div class="qr-info"><div class="qr-meta"><b>QR v' + m.version + '</b><span>' + m.size + '×' + m.size + ' · EC ' + m.ecl + '</span></div>' +
+      '<p class="qr-desc">휴대폰 카메라로 스캔하면 이 프리셋의 공유 링크가 열립니다 · 링크로 접속해도 자동 적용되지 않고 확인 모달이 뜹니다.</p>' +
+      '<div class="qr-link-row"><input type="text" id="qrLinkIn" class="skt-name-in qr-link-in" readonly value="' + sktEsc(link) + '" aria-label="프리셋 공유 링크"><button type="button" class="skt-btn acc" id="qrCopy">📋 링크 복사</button></div></div></div>' +
+      '<div class="modal-actions"><button class="mbtn primary" id="qrClose">닫기</button></div>';
+    openModal(html);
+    $('modalCard').classList.add('qr-modal-card');
+    G.presetQr = { slot: slot, name: pk.ok ? pk.name : '', count: pk.ok ? pk.count : 0, link: link, version: m.version, ecl: m.ecl, size: m.size, svg: svg };
+    var bc = $('qrClose'), bcp = $('qrCopy'), mx = $('modalX');
+    if (mx) mx.addEventListener('click', function () { closeModal(); });
+    if (bc) bc.addEventListener('click', function () { RA.Sfx.play('ui'); closeModal(); });
+    if (bcp) bcp.addEventListener('click', function () {
+      var done = function () { RA.Sfx.play('ui'); toast('프리셋 ' + slot + ' 공유 링크 복사 완료!'); };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done).catch(function () { sktLegacyCopy(link); done(); });
+        else { sktLegacyCopy(link); done(); }
+      } catch (eQrC) { sktLegacyCopy(link); done(); }
+    });
+    RA.Sfx.play('ui');
+    return G.presetQr;
+  };
   function renderArmory() {
     var s = G.save;
     paintAnnouncement();
@@ -4279,6 +4651,7 @@ window.RA = window.RA || {};
   /* ============================================================
      v26.0 — 📊 내 상자 기록: personal crate history stored in ra_crate_history
      { total, rare, epic, legendary, dupKeys, recent[20] = { t, kind, rar, name, skinId, dup, refund } }
+     v27.0 — + pity (legendary drought counter, display-only) · skins { skinId: 획득 횟수 }
      ============================================================ */
   var CRATE_HIST_MAX = 20;
   function crateHistoryLoad() {
@@ -4289,6 +4662,16 @@ window.RA = window.RA || {};
     ['rare', 'epic', 'legendary'].forEach(function (r) { h[r] = Math.max(0, parseInt(h[r], 10) || 0); });
     h.dupKeys = Math.max(0, parseInt(h.dupKeys, 10) || 0);
     h.recent = Array.isArray(h.recent) ? h.recent.slice(0, CRATE_HIST_MAX) : [];
+    /* v27.0 — legendary drought counter (display only — drop rates never change) + per-skin acquisition counts */
+    h.pity = Math.max(0, parseInt(h.pity, 10) || 0);
+    var skm = {};
+    if (h.skins && typeof h.skins === 'object' && !Array.isArray(h.skins)) {
+      Object.keys(h.skins).forEach(function (sid) {
+        var cnt = parseInt(h.skins[sid], 10);
+        if (cnt > 0 && RA.SKIN_BY_ID && Object.prototype.hasOwnProperty.call(RA.SKIN_BY_ID, sid)) skm[sid] = Math.min(9999, cnt);
+      });
+    }
+    h.skins = skm;
     return h;
   }
   Core.crateHistory = crateHistoryLoad;
@@ -4305,6 +4688,9 @@ window.RA = window.RA || {};
       h.total++;
       if (rar === 'rare' || rar === 'epic' || rar === 'legendary') h[rar]++;
       if (reward.dup) h.dupKeys += (reward.refund || 1);
+      /* v27.0 — legendary pity counter (display only) + per-skin acquisition ranking */
+      if (rar === 'legendary') h.pity = 0; else h.pity = (h.pity || 0) + 1;
+      if (reward.skin && reward.skin.id) h.skins[reward.skin.id] = Math.min(9999, (h.skins[reward.skin.id] || 0) + 1);
       h.recent.unshift({
         t: Date.now(), kind: kind || 'skin', rar: rar,
         name: reward.skin ? reward.skin.name : String(reward.name || '').replace(' 스킨', ''),
@@ -4334,6 +4720,29 @@ window.RA = window.RA || {};
       '<div class="ch-stat legendary" style="--rc:' + RA.RARITIES.legendary.color + '"><span>전설</span><b id="chLegend">' + h.legendary + '</b></div>' +
       '<div class="ch-stat keys"><span>중복 환급 🔑</span><b id="chDupKeys">' + h.dupKeys + '</b></div>' +
       '</div>';
+    /* v27.0 — legendary drought counter (display only, rates untouched) */
+    o += '<div class="ch-pity' + (h.pity >= 30 ? ' hot' : '') + '" id="chPityRow"><div class="ch-pity-l"><span>🔮 전설 미획득 연속 뽑기</span><em>전설이 나오면 0으로 초기화 · 확률은 변하지 않아요</em></div><b id="chPity">' + h.pity + '</b></div>';
+    /* v27.0 — top acquired skins ranking bars (max 6) */
+    var rankList = [];
+    Object.keys(h.skins || {}).forEach(function (sid) {
+      var sk = RA.SKIN_BY_ID[sid]; if (sk) rankList.push({ sid: sid, sk: sk, n: h.skins[sid] });
+    });
+    rankList.sort(function (a, b) { return b.n - a.n || (a.sk.name < b.sk.name ? -1 : 1); });
+    var top = rankList.slice(0, 6);
+    o += '<div class="ch-rank" id="chRank"><div class="ch-rk-head"><b>🏆 획득 스킨 TOP 6</b><em>많이 획득한 순 · 최대 6종</em></div>';
+    if (!top.length) {
+      o += '<div class="ch-empty">아직 획득 기록이 없습니다</div>';
+    } else {
+      var mx = top[0].n;
+      top.forEach(function (it, idx) {
+        var rr = RA.RARITIES[it.sk.rarity] || RA.RARITIES.common;
+        var pct = Math.max(8, Math.round(it.n / mx * 100));
+        o += '<div class="ch-rk-row" data-sid="' + it.sid + '" style="--rc:' + rr.color + ';--sc:' + it.sk.accent + '">' +
+          '<i class="ch-rk-no">' + (idx + 1) + '</i><b class="ch-rk-name">' + sktEsc(it.sk.name) + '</b>' +
+          '<span class="ch-rk-bar"><i style="width:' + pct + '%"></i></span><em class="ch-rk-n">×' + it.n + '</em></div>';
+      });
+    }
+    o += '</div>';
     if (!h.recent.length) {
       o += '<div class="ch-empty">아직 상자를 열지 않았습니다 · 상자를 열면 여기에 기록됩니다</div>';
     } else {
@@ -5591,6 +6000,11 @@ window.RA = window.RA || {};
         var ov = $('crateOverlay'); if (ov) { ov.classList.remove('hidden'); ov.classList.toggle('patterncrate', kind === 'pattern'); }
         revealCrate(kind, reward, kind === 'pattern');
         return RA.test.crateState();
+      },
+      /* v27.0 — test hook: record a crate result through the same history path (pity · skin counts) */
+      crateHistRecord: function (kind, rar, skinId, dup) {
+        var sk = RA.SKIN_BY_ID[skinId] || RA.SKINS[1];
+        return crateHistoryRecord(kind || 'pattern', { rarity: rar || 'rare', skin: sk, name: sk.name + ' 스킨', dup: !!dup, refund: dup ? 1 : 0 });
       },
       /* v25.0 — 10-pull test hooks: last real 10-pull summary + deterministic preview reveal */
       crate10State: function () { return G.crateLast10 || null; },

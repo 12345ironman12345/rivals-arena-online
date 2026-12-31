@@ -2849,6 +2849,152 @@ var RETOUCH3 = {
 };
 
 /* ============================================================
+   v21.0 — RIVALS-STYLE BRIGHT COMPETITIVE RESTYLE (8 flagship maps)
+   · recolours every decorated vertex + collision box of the map with a bright, clean, high-contrast
+     palette (white/light-grey architecture, saturated team blue/red + yellow accents, clean daylight sky)
+   · adds crisp painted court markings (centre circle, halfway line, team end-zones, corner arcs, grid)
+     — decoration only: map.boxes footprints, padding, spawns & balance stay 100% untouched.
+   ============================================================ */
+var RIVALS21_PAL = {
+  arena: {
+    '#2c3749': '#e8eef6', '#33405a': '#eef3f9', '#242e40': '#d6e0ec', '#2b3546': '#d2ddea', '#141b28': '#9fb2c9',
+    '#3e4b60': '#aebfd6', '#2b3f5e': '#bcd7ff', '#4a2b36': '#ffc6cc', '#3a475c': '#c9d7e8', '#59677f': '#eef3f9',
+    '#2f3b50': '#b7c7db', '#4a5870': '#b3c4d8', '#5d6d82': '#a9bcd3', '#8fa3ba': '#f6f9fd', '#4d5b74': '#e6eef8',
+    '#414e65': '#d3dfee', '#57657e': '#f2f7fc', '#3c4a62': '#d6e2f0', '#34404f': '#b7c8dc', '#354156': '#c3d2e3',
+    '#39465c': '#cbd8e8', '#5a616f': '#8fa2b8', '#abbccf': '#dce6f1', '#90a1b5': '#cfdbe8', '#57678a': '#9db6d4',
+    '#647fa5': '#a8c0dd', '#4f6a8f': '#a3bcd9', '#5b789d': '#aec5e0', '#46608a': '#a9c1dd', '#42506a': '#9fb3cc',
+    '#c9d7e6': '#f7fafd', '#9db1c7': '#e3ebf4', '#7e92a9': '#c8d5e3', '#cfdae7': '#fbfcfe', '#bccadb': '#e2eaf3',
+    '#a9b9cc': '#d5e0ec', '#22344a': '#bcd8ff', '#3d2531': '#ffc9cf', '#7fb4ff': '#3d8bff', '#3f7bd6': '#3d8bff',
+    '#b7c6d8': '#eef3f9', '#3a4763': '#b9c9dd', '#2b3f5e ': '#bcd7ff'
+  },
+  crossroads: {
+    '#3f4858': '#8a95a7', '#353d4c': '#7f8a9c', '#3a4763': '#6f7f99', '#3a475c': '#74849c', '#3a475e': '#7d8ea8',
+    '#1d2532': '#3f4c61', '#2a3446': '#5a6880', '#161d2a': '#4b586e', '#141b28': '#465368', '#2b3648': '#5f6e86',
+    '#2b3446': '#57657c', '#48556a': '#c3cedc', '#6a7890': '#cbd5e2', '#8a9ab4': '#e6edf5', '#8d9bb0': '#d5dde8',
+    '#8fa3bd': '#c9d5e3', '#26303f': '#4d5a70', '#1e2836': '#2c3648', '#2f3b4e': '#5a6880', '#4a586e': '#8494ac',
+    '#505967': '#8b99ad', '#55647c': '#8f9eb3', '#252e3e': '#4f5c72', '#2a7147': '#2f7d4f', '#3a475e ': '#7d8ea8'
+  },
+  station: {
+    '#4b5a70': '#a9bdd4', '#3a4763': '#a3b8d0', '#5b3f26': '#8a6a48', '#3a4150': '#5a6678', '#1f5fd0': '#2f6fd6',
+    '#7d8ba0': '#a9bdd4', '#b9c5d4': '#dbe4ee', '#9aa6b8': '#b9c8da', '#95a3b7': '#b9c8da', '#cfd8e3': '#e3eaf2',
+    '#5b6b80': '#8fa2b8'
+  },
+  warehouse: {
+    '#e3cda4': '#dfe6ee', '#d9c7a2': '#e2e9f1', '#d8c39a': '#dbe3ec', '#c9b48c': '#cfdae6', '#8f7a55': '#93a5ba',
+    '#a8946c': '#b6c6d8', '#5c7391': '#8ea3ba', '#8aa1bd': '#b9c9da', '#3a4763': '#7f90a8', '#43566e': '#8094ad',
+    '#b7a37c': '#cfc4a8', '#3a4658': '#6b7b90', '#2c3644': '#5a6a80', '#6b5a44': '#6b7b90'
+  },
+  dock: {
+    '#6b7c8f': '#9eb2c6', '#9fb2c4': '#b9c9da', '#c2d2e0': '#dbe6f0', '#3a4658': '#5d6d82', '#3a4763': '#7d8fa6',
+    '#4a5870': '#7d90a8', '#243244': '#39b4ff', '#2fa9c6': '#38b6d6', '#1fa8a0': '#28bdb4'
+  },
+  snow: {
+    '#2b6b4f': '#2f8f5c', '#235841': '#2a8052', '#2f7d4f': '#3aa066', '#276741': '#2e8a58', '#3a4763': '#7ab4e0',
+    '#ced8e0': '#dbe7f2', '#5a7a99': '#7fa6c9', '#bfe3ff': '#cfeaff', '#bcd0e0': '#d5e4f2'
+  },
+  playground: {
+    '#5b6b80': '#8fa2b8', '#3a4763': '#8b9db5', '#9fb8cc': '#bcd0e2', '#c9d6e4': '#e2eaf3', '#5bb8ff': '#63bfff'
+  },
+  canyon: {
+    '#a04c30': '#d98b5f', '#d47a4d': '#e59a6a', '#6e3020': '#b0603f', '#b85c3a': '#cc7b55', '#9a4730': '#c2714e',
+    '#a8502f': '#d2835a', '#c96a45': '#e0906a', '#e08a5a': '#f0a97e', '#d9965c': '#eab080', '#e8b478': '#f5c79a',
+    '#c5795d': '#e09a7e', '#a25133': '#cf7f58', '#8a6a3a': '#b08a55', '#d9c08a': '#e8d3a6', '#c9a86a': '#dcc08c',
+    '#3a4763': '#9a7a66', '#e0a36a': '#f2c79b'
+  }
+};
+
+function r21Hex(n) { n = Math.max(0, Math.min(255, Math.round(n))); return (n < 16 ? '0' : '') + n.toString(16); }
+function r21RgbToHex(r, g, b) { return '#' + r21Hex(r * 255) + r21Hex(g * 255) + r21Hex(b * 255); }
+
+/* painted court markings — flat quads & rings on top of the decorated floor (y ≈ 0.05) */
+function r21Rect(A, x0, z0, x1, z1, y, hex, uv) {
+  var c = cA(hex);
+  mQuad(A, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], c, FLAT, null);
+}
+function r21Border(A, x0, z0, x1, z1, t, y, hex) {
+  r21Rect(A, x0, z0, x1, z0 + t, y, hex); r21Rect(A, x0, z1 - t, x1, z1, y, hex);
+  r21Rect(A, x0, z0 + t, x0 + t, z1 - t, y, hex); r21Rect(A, x1 - t, z0 + t, x1, z1 - t, y, hex);
+}
+function r21Dress(A, map, o) {
+  o = o || {};
+  var h = map.half, y = 0.052, ext = o.ext || (h - 4.5);
+  var WHT = '#ffffff', YEL = '#ffd23f', BLU = '#2f8bff', RED = '#ff4757', DEEP = '#1b2a44';
+  // clean RIVALS arena floor grid (subtle 6 m tiles)
+  if (o.grid) {
+    var gs = o.grid, gcol = o.gridCol || '#ffffff';
+    for (var gx = -Math.floor((ext - 2) / gs) * gs; gx <= ext - 2; gx += gs) {
+      if (Math.abs(gx) < 0.6) continue;
+      r21Rect(A, gx - 0.075, -ext, gx + 0.075, ext, y - 0.004, gcol);
+    }
+    for (var gz = -Math.floor((ext - 2) / gs) * gs; gz <= ext - 2; gz += gs) {
+      if (Math.abs(gz) < 0.6) continue;
+      r21Rect(A, -ext, gz - 0.075, ext, gz + 0.075, y - 0.004, gcol);
+    }
+  }
+  // halfway line (along Z at x = 0) + centre circle (white ring + yellow inner ring + team split dots)
+  r21Rect(A, -0.22, -ext, 0.22, ext, y, WHT);
+  mRing(A, 0, 0, y + 0.002, 5.4, 5.95, 56, cA(WHT), FLAT, 0);
+  mRing(A, 0, 0, y + 0.004, 2.4, 2.78, 40, cA(YEL), FLAT, 0);
+  mDisc(A, 0, 0, y + 0.006, 0.34, 16, cA(WHT), FLAT, 0);
+  // team end-zones: blue goal box on −x (blue spawn) · red goal box on +x (red spawn)
+  var zz = o.zoneW || 8.5, xo = ext, xi = ext - 7.0;
+  r21Border(A, -xo, -zz, -xi, zz, 0.34, y, BLU);
+  r21Border(A, xi, -zz, xo, zz, 0.34, y, RED);
+  r21Rect(A, -xo + 0.34, -0.16, -xi - 0.34 + 0.34, 0.16, y, BLU);
+  r21Rect(A, xi, -0.16, xo - 0.34, 0.16, y, RED);
+  // team-colour arc in front of each end-zone (half ring facing centre)
+  mRing(A, -xi, 0, y + 0.002, 3.4, 3.72, 28, cA(BLU), FLAT, 0, -PI / 2, PI / 2);
+  mRing(A, xi, 0, y + 0.002, 3.4, 3.72, 28, cA(RED), FLAT, 0, PI / 2, PI * 1.5);
+  // 4 corner quarter arcs (white)
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) {
+    var cx = s[0] * (ext - 3.2), cz = s[1] * (ext - 3.2);
+    var a0 = s[0] > 0 ? (s[1] > 0 ? PI : -PI / 2) : (s[1] > 0 ? PI / 2 : 0);
+    mRing(A, cx, cz, y + 0.002, 2.4, 2.68, 16, cA(YEL), FLAT, 0, a0, a0 + PI / 2);
+  });
+  // centre-lane arrow diamonds pointing toward the middle (yellow) — 2 per side
+  [-1, 1].forEach(function (s) {
+    [-3.6, 3.6].forEach(function (dz) {
+      var bx0 = s * 12.5, dir = -s;
+      mQuad(A, [bx0, y, dz - 1.0], [bx0 + dir * 1.6, y, dz], [bx0, y, dz + 1.0], [bx0 - dir * 0.45, y, dz], cA(YEL), FLAT, null);
+    });
+  });
+}
+
+function rivals21(A, map) {
+  var pal = RIVALS21_PAL[map.id];
+  if (!pal) return;
+  // 1) collision boxes (still drawn as box meshes when not dv-hidden, and by the 2D fallback)
+  for (var i = 0; i < map.boxes.length; i++) {
+    var bx = map.boxes[i];
+    if (!bx || !bx.color) continue;
+    var nc = pal[String(bx.color).toLowerCase()];
+    if (nc) bx.color = nc;
+  }
+  // 2) every decorated vertex already emitted for this map (boxes-driven + deco-driven alike)
+  for (var k = 0; k < A.length; k += 13) {
+    var hex = r21RgbToHex(A[k + 8], A[k + 9], A[k + 10]);
+    var nh = pal[hex];
+    if (!nh) continue;
+    var col = cA(nh, A[k + 11] ? (A[k + 11] > 1 ? 2 : 1) : 0);
+    A[k + 8] = col[0]; A[k + 9] = col[1]; A[k + 10] = col[2];
+  }
+  // 3) crisp painted court markings per map shape
+  var d = RIVALS21_DRESS[map.id];
+  if (d) r21Dress(A, map, d);
+}
+
+var RIVALS21_DRESS = {
+  arena: { grid: 6.0, gridCol: '#ffffff', ext: 30.5 },
+  crossroads: { ext: 46.5, zoneW: 9.5 },
+  station: { ext: 17.0, zoneW: 6.0 },
+  warehouse: { ext: 30.5 },
+  dock: { ext: 26.5, zoneW: 7.5 },
+  snow: { ext: 32.5 },
+  playground: { ext: 30.5 },
+  canyon: { ext: 34.5 }
+};
+
+/* ============================================================
    ENTRY — decorate(map) → sets map.rawVerts / map.hideBoxes
    ============================================================ */
 RA.MapDeco.decorate = function (map) {
@@ -2867,6 +3013,7 @@ RA.MapDeco.decorate = function (map) {
     if (r3) r3(A, map);
     var bk = BACKS[map.id];
     if (bk) bk(A, map);
+    if (RIVALS21_PAL[map.id]) rivals21(A, map);
     map.rawVerts = A;
     map.hideBoxes = true;
     map.decoDone = true;

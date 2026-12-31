@@ -2672,10 +2672,10 @@ body.rotate-lock { overflow: hidden !important; }
 .hub-live-dot { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .28); animation: hubPulse 1.4s ease-in-out infinite; }
 @keyframes hubPulse { 50% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); } }
 .hub-tip {
-  position: absolute; top: calc(54px + var(--safe-t)); left: 50%; transform: translateX(-50%);
-  padding: 5px 14px; border-radius: 12px; background: rgba(15, 23, 42, .66); color: #fff;
-  font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 12.5px; letter-spacing: .2px; white-space: nowrap;
-  transition: opacity .5s; max-width: 94vw; overflow: hidden; text-overflow: ellipsis;
+  position: absolute; bottom: calc(86px + var(--safe-b)); top: auto; left: 50%; transform: translateX(-50%);
+  padding: 3px 12px; border-radius: 999px; background: rgba(15, 23, 42, .58); color: #fff;
+  font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-size: 11px; letter-spacing: .2px; white-space: nowrap;
+  transition: opacity .5s; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; opacity: .94; pointer-events: none;
 }
 .hub-tip.fade { opacity: 0; }
 #hubLabels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -2760,7 +2760,7 @@ body.in-hub #chatFab { top: calc(8px + var(--safe-t)); bottom: auto; right: calc
   .hub-exit { height: 36px; padding: 0 11px; font-size: 12.5px; border-width: 2.5px; border-radius: 10px; }
   .hub-online { height: 32px; padding: 0 12px; font-size: 12px; border-width: 2px; }
   .hub-online b { font-size: 15px; }
-  .hub-tip { top: calc(42px + var(--safe-t)); font-size: 11px; padding: 3px 11px; }
+  .hub-tip { bottom: calc(74px + var(--safe-b)); top: auto; font-size: 10.5px; padding: 2px 10px; }
   .hub-plabel { padding: 2px 8px 3px; border-width: 2px; border-radius: 11px; }
   .hub-plabel i { font-size: 16px; }
   .hub-plabel b { font-size: 12px; }
@@ -3641,7 +3641,7 @@ body.sheet-open #chatFab { display: none !important; }
 .hub-lbpanel {
   position: absolute; left: 0; top: 0; width: 600px; height: 220px; padding: 0; border: none; border-radius: 0;
   background: transparent; box-shadow: none; color: #fff;
-  font-family: 'Barlow Condensed', 'Pretendard', sans-serif; pointer-events: none; will-change: transform;
+  font-family: 'Barlow Condensed', 'Pretendard', sans-serif; pointer-events: none;
   transform-origin: 50% 50%; display: flex; flex-direction: column; text-align: left;
 }
 .hub-lbpanel .hlb-hd { display: flex; align-items: center; justify-content: center; gap: 10px; height: 38px; flex: none; }
@@ -3651,14 +3651,16 @@ body.sheet-open #chatFab { display: none !important; }
 .hub-lbpanel .hlb-sub { height: 14px; flex: none; text-align: center; font-size: 11px; font-weight: 800; letter-spacing: 2px; color: #9fc4ef; line-height: 14px; }
 .hub-lbpanel .hlb-cols { display: grid; grid-template-columns: 46px 1fr 148px 58px; align-items: center; gap: 8px; height: 15px; flex: none; padding: 0 20px; margin-top: 3px; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; color: #86a9d4; }
 .hub-lbpanel .hlb-cols span:nth-child(3), .hub-lbpanel .hlb-cols span:nth-child(4) { text-align: right; }
-.hub-lbpanel .hlb-row { display: grid; grid-template-columns: 46px 1fr 148px 58px; align-items: center; gap: 8px; height: 13.6px; flex: none; padding: 0 20px; margin-top: 1.4px; font-size: 12px; font-weight: 800; line-height: 1; border-radius: 999px; border-left: 4px solid #3f6ea8; background: rgba(120, 170, 235, .12); color: #eaf3ff; text-align: left; }
+.hub-lbpanel .hlb-row { display: grid; grid-template-columns: 46px 1fr 148px 58px; align-items: center; gap: 8px; height: 13.6px; flex: none; padding: 0 20px; margin-top: 1.4px; font-size: 12px; font-weight: 800; line-height: 1; border-radius: 0; border-left: none; background: transparent; color: #eaf3ff; text-align: left; }
 .hub-lbpanel .hlb-row .hlb-rk { text-align: center; font-size: 10.5px; }
 .hub-lbpanel .hlb-row .hlb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hub-lbpanel .hlb-row em { font-style: normal; text-align: right; color: #ffe08a; }
 .hub-lbpanel .hlb-row i { font-style: normal; text-align: right; color: #bfe0ff; font-weight: 800; }
-.hub-lbpanel .hlb-row.r0 { background: linear-gradient(90deg, rgba(255, 205, 70, .36), rgba(255, 205, 70, .12)); border-left-color: #ffd35a; color: #fff8e0; }
-.hub-lbpanel .hlb-row.r1 { background: linear-gradient(90deg, rgba(208, 222, 240, .28), rgba(208, 222, 240, .08)); border-left-color: #d5e2f2; }
-.hub-lbpanel .hlb-row.r2 { background: linear-gradient(90deg, rgba(232, 160, 100, .28), rgba(232, 160, 100, .08)); border-left-color: #e8a05a; }
+/* v21.0 — flat painter: the row fills/borders were rasterised as hairlines (vertical seam dashes) when the
+   600 px panel was CSS-scaled onto the 3D screen → use plain text colour + the 3D glass scanlines instead */
+.hub-lbpanel .hlb-row.r0 { background: transparent; color: #ffe9a2; }
+.hub-lbpanel .hlb-row.r1 { background: transparent; color: #e6edf7; }
+.hub-lbpanel .hlb-row.r2 { background: transparent; color: #f0c9a8; }
 .hub-lbpanel .hlb-row.empty { opacity: .34; }
 
 /* v20.0 — 1v1 · 2v2 · 3v3 signs sit on the light rounded 3D sign plates (dark text, no hologram box) */

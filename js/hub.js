@@ -309,14 +309,41 @@ window.RA = window.RA || {};
     }
     return pts;
   }
+  /* v21.0 — rounded-rect FACE built from clean axis-aligned quads + tiny corner fans (no big triangle fan →
+     no hairline rasterisation cracks / vertical seam artifacts on the LED screen) */
+  function rrectFace(A, cx, cy, z, w, h, r, c, tile, dir) {
+    var hw = w / 2, hh = h / 2; r = Math.min(r, hw, hh);
+    function q(x0, y0, x1, y1) {
+      if (x1 - x0 < 1e-5 || y1 - y0 < 1e-5) return;
+      x0 += cx; x1 += cx; y0 += cy; y1 += cy;
+      if (dir > 0) mQuad(A, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], c, tile, null);
+      else mQuad(A, [x0, y0, z], [x0, y1, z], [x1, y1, z], [x1, y0, z], c, tile, null);
+    }
+    // centre band (full width), top & bottom bands between the rounded corners
+    q(-hw, -hh + r, hw, hh - r);
+    q(-hw + r, hh - r, hw - r, hh);
+    q(-hw + r, -hh, hw - r, -hh + r);
+    // 4 small corner quarter-discs (radius r ≤ 0.7 m → sub-pixel cracks impossible)
+    var cs = [[hw - r, hh - r, 0], [-hw + r, hh - r, 90], [-hw + r, -hh + r, 180], [hw - r, -hh + r, 270]];
+    var n = 6;
+    cs.forEach(function (cn) {
+      for (var i = 0; i < n; i++) {
+        var a0 = (cn[2] + i / n * 90) * Math.PI / 180, a1 = (cn[2] + (i + 1) / n * 90) * Math.PI / 180;
+        var x0 = cx + cn[0] + Math.cos(a0) * r, y0 = cy + cn[1] + Math.sin(a0) * r;
+        var x1 = cx + cn[0] + Math.cos(a1) * r, y1 = cy + cn[1] + Math.sin(a1) * r;
+        var ox = cx + cn[0], oy = cy + cn[1];
+        if (dir > 0) mQuad(A, [ox, oy, z], [x0, y0, z], [x1, y1, z], [x1, y1, z], c, tile, null);
+        else mQuad(A, [ox, oy, z], [x1, y1, z], [x0, y0, z], [x0, y0, z], c, tile, null);
+      }
+    });
+  }
   /* rounded-rect plate with real thickness: front face at zf, extruded back to zb (dir=+1 faces +z, dir=-1 faces -z) */
   function rrectPlate(A, cx, cy, zf, zb, w, h, r, c, tile, dir, sideC) {
     dir = dir || 1;
     var P = rrPath(cx, cy, w, h, r), n = P.length, i, sc = sideC || c;
+    rrectFace(A, cx, cy, zf, w, h, r, c, tile, dir);
     for (i = 0; i < n; i++) {
       var a = P[i], b = P[(i + 1) % n];
-      if (dir > 0) { mv(A, cx, cy, zf, 0, 0, 1, 0.37, 0.37, c, tile); mv(A, a[0], a[1], zf, 0, 0, 1, 0.37, 0.37, c, tile); mv(A, b[0], b[1], zf, 0, 0, 1, 0.37, 0.37, c, tile); }
-      else { mv(A, cx, cy, zf, 0, 0, -1, 0.37, 0.37, c, tile); mv(A, b[0], b[1], zf, 0, 0, -1, 0.37, 0.37, c, tile); mv(A, a[0], a[1], zf, 0, 0, -1, 0.37, 0.37, c, tile); }
       mQuad(A, [a[0], a[1], zf], [a[0], a[1], zb], [b[0], b[1], zb], [b[0], b[1], zf], sc, tile, [[0.37, 0.37], [0.47, 0.37], [0.47, 0.47], [0.37, 0.47]]);
     }
   }
@@ -623,7 +650,10 @@ window.RA = window.RA || {};
       wallBox(W, side, 0, 13.66, 0.22, 2 * WALL, 0.72, 0.50, '#e4eaf3', 0, 17, 0.3);
       wallBox(W, side, 0, 13.24, 0.18, 2 * WALL, 0.10, 0.26, '#ffd76a', 1, FLAT, 0.3);
       // structural pilasters every 8 m — light stone + twin cool LED slots
+      // v21.0 — skip the ones on the north wall behind the wall-flush LED ranking board (they sat 3–6 cm behind
+      //         the screen glass and z-fought through it as vertical dashed seams on 16-bit depth buffers)
       for (var u2 = -WALL; u2 <= WALL; u2 += 8) {
+        if (side === 'north' && Math.abs(u2) <= 16) continue;
         wallBox(W, side, u2, 6.7, 0.26, 0.95, 13.4, 0.52, '#e2e8f2', 0, 17, 0.3);
         wallBox(W, side, u2, 0.26, 0.32, 1.15, 0.52, 0.64, '#bcc8da', 0, FLAT, 0.4);
         wallBox(W, side, u2 - 0.40, 6.7, 0.47, 0.06, 12.2, 0.06, '#9bd6f6', 1, FLAT, 0.3);
@@ -774,14 +804,16 @@ window.RA = window.RA || {};
     (function () {
       var cx = BOARD.x, w = BOARD.w, h = BOARD.h, cy = BOARD.y + h / 2, zf = BOARD.z;
       // brushed light-metal rounded frame, extruded straight back to the wall plane (no gap)
-      rrectPlate(W, cx, cy, zf - 0.20, -40.0, w + 1.40, h + 1.40, 0.70, cA('#a9b8cc'), 17, 1, cA('#93a4bb'));   // soft shadow back-plate (flush to the wall)
-      rrectPlate(W, cx, cy, zf - 0.10, zf - 0.20, w + 1.30, h + 1.30, 0.66, cA('#dfe6f0'), 17, 1, cA('#b9c6d8'));  // brushed light-metal rounded frame
-      rrectPlate(W, cx, cy, zf - 0.035, zf - 0.10, w + 0.36, h + 0.36, 0.46, cA('#ffd35a', 2), FLAT, 1, cA('#e0a938')); // warm gold inner light rim
-      rrectPlate(W, cx, cy, zf, zf - 0.035, w, h, 0.34, cA('#0a1730'), FLAT, 1, cA('#081226'));                 // dark-glass LED screen face (front)
-      // LED header underline + subtle scanlines in front of the glass
-      hb(W, cx, BOARD.y + h - 1.02, zf + 0.012, w - 0.9, 0.06, 0.012, '#ffd35a', 1, FLAT, 0.3);
-      hb(W, cx, BOARD.y + h - 1.66, zf + 0.012, w - 1.6, 0.02, 0.012, '#1c3a66', 1, FLAT, 0.3);
-      for (var r = 0; r < 8; r++) hb(W, cx, BOARD.y + 1.15 + r * 0.62, zf + 0.008, w - 1.2, 0.014, 0.01, '#14335c', 1, FLAT, 0.3);
+      // v21.0 — every stacked plate is ≥ 12 cm apart (16-bit depth buffers at ~11 m have ~3 cm z steps →
+      //         the old 3.5–10 cm gaps z-fought between plates and drew contour-seam lines across the screen)
+      rrectPlate(W, cx, cy, zf - 0.40, -40.0, w + 1.40, h + 1.40, 0.70, cA('#a9b8cc'), 17, 1, cA('#93a4bb'));   // soft shadow back-plate (flush to the wall)
+      rrectPlate(W, cx, cy, zf - 0.26, zf - 0.40, w + 1.30, h + 1.30, 0.66, cA('#dfe6f0'), 17, 1, cA('#b9c6d8'));  // brushed light-metal rounded frame
+      rrectPlate(W, cx, cy, zf - 0.14, zf - 0.26, w + 0.36, h + 0.36, 0.46, cA('#ffd35a', 2), FLAT, 1, cA('#e0a938')); // warm gold inner light rim
+      rrectPlate(W, cx, cy, zf, zf - 0.14, w, h, 0.34, cA('#0a1730'), FLAT, 1, cA('#081226'));                 // dark-glass LED screen face (front)
+      // LED header underline + subtle scanlines floating 14 cm in front of the glass (never z-fight with it)
+      hb(W, cx, BOARD.y + h - 1.02, zf + 0.14, w - 0.9, 0.06, 0.024, '#ffd35a', 1, FLAT, 0.3);
+      hb(W, cx, BOARD.y + h - 1.66, zf + 0.14, w - 1.6, 0.02, 0.024, '#1c3a66', 1, FLAT, 0.3);
+      for (var r = 0; r < 8; r++) hb(W, cx, BOARD.y + 1.15 + r * 0.62, zf + 0.14, w - 1.2, 0.014, 0.024, '#14335c', 1, FLAT, 0.3);
       // round stone columns flanking the ranking wall with gold light rods
       [-1, 1].forEach(function (sg) {
         var fx = cx + sg * (w / 2 + 1.55);
@@ -2138,11 +2170,11 @@ window.RA = window.RA || {};
   function pushRankingFx(arr, time) {
     var w = BOARD.w, span = w - 3.2;
     var sx = BOARD.x - span / 2 + ((time * 2.6) % span);
-    hb(arr, sx, BOARD.y + BOARD.h - 1.02, BOARD.z + 0.02, 0.30, 0.06, 0.02, '#fff0b8', 2, FLAT, 0.3);
+    hb(arr, sx, BOARD.y + BOARD.h - 1.02, BOARD.z + 0.17, 0.30, 0.06, 0.02, '#fff0b8', 2, FLAT, 0.3);
     // two small status lamps on the frame top corners (slow breathing)
     var pl = 0.5 + 0.5 * Math.sin(time * 1.6);
-    hb(arr, BOARD.x - w / 2 + 0.55, BOARD.y + BOARD.h + 0.42, BOARD.z + 0.05, 0.16, 0.16, 0.04, '#ffe9a8', 1 + (pl > 0.5 ? 1 : 0), FLAT, 0.3);
-    hb(arr, BOARD.x + w / 2 - 0.55, BOARD.y + BOARD.h + 0.42, BOARD.z + 0.05, 0.16, 0.16, 0.04, '#ffe9a8', 1 + (pl > 0.5 ? 1 : 0), FLAT, 0.3);
+    hb(arr, BOARD.x - w / 2 + 0.55, BOARD.y + BOARD.h + 0.42, BOARD.z + 0.3, 0.16, 0.16, 0.04, '#ffe9a8', 1 + (pl > 0.5 ? 1 : 0), FLAT, 0.3);
+    hb(arr, BOARD.x + w / 2 - 0.55, BOARD.y + BOARD.h + 0.42, BOARD.z + 0.3, 0.16, 0.16, 0.04, '#ffe9a8', 1 + (pl > 0.5 ? 1 : 0), FLAT, 0.3);
   }
 
   /* v17.0 — slab raycast target → camera against hub collision boxes (ignores thin floor pads & boxes enclosing the head) */

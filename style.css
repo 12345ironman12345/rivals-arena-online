@@ -3906,3 +3906,258 @@ body.sheet-open #chatFab { display: none !important; }
 
 /* ---------- v22.0 · lobby dock hides while any sheet / modal / match covers the hub ---------- */
 body.sheet-open .hub-dock, body.hub-modal-open .hub-dock { display: none !important; }
+
+/* =====================================================================
+   RIVALS ARENA v22.1 — RIVALS MOBILE BUTTON LAYOUT & SKIN
+   Original CSS/SVG recreation (no copied art assets) of the RIVALS touch
+   HUD: borderless translucent dark circles with crisp white glyphs,
+   right-thumb arc (FIRE · ADS · JUMP · SLIDE · RELOAD), small DASH circle
+   under the rightmost weapon slot, 4 round weapon slots top-right (active
+   = cyan disc), round utility cluster top-left, slim HP bar bottom-left,
+   big ammo counter + weapon name bottom-right, and the RIVALS-style 3D
+   lobby dock / action buttons with vector icons and colour accents.
+   Sizes use --ru = min(1vh, 4.8px): height-proportional on phones
+   (844×390 → 3.9px), clamped on desktop so the HUD never balloons.
+   ===================================================================== */
+#app { --ru: min(1vh, 4.8px); }
+
+/* ---------- 1 · touch buttons: borderless translucent dark circles ---------- */
+#touch .tbtn {
+  background: rgba(10, 13, 19, .44); border: 0; color: #f5f8fc;
+  -webkit-backdrop-filter: blur(4px) saturate(1.1); backdrop-filter: blur(4px) saturate(1.1);
+  box-shadow: none;
+  transition: transform .09s ease, background .12s, box-shadow .12s, opacity .12s, color .12s;
+}
+#touch .tbtn .ti { width: 50%; height: 50%; color: #f5f8fc; fill: currentColor; filter: none; }
+#touch .tbtn.fire { background: rgba(10, 13, 19, .46); box-shadow: none; }
+#touch .tbtn.fire .ti { width: 58%; height: 58%; }
+#touch .tbtn.down, #touch .tbtn:active { transform: scale(.93); background: rgba(245, 248, 252, .30); box-shadow: 0 0 0 calc(var(--ru) * .7) rgba(255, 255, 255, .14); }
+#touch .tbtn.fire.down, #touch .tbtn.fire:active { transform: scale(.92); background: rgba(245, 248, 252, .36); box-shadow: 0 0 calc(var(--ru) * 5) rgba(255, 255, 255, .38), 0 0 0 calc(var(--ru) * .9) rgba(255, 255, 255, .22); }
+#touch #btnAds.on { background: rgba(16, 166, 226, .60); box-shadow: 0 0 0 calc(var(--ru) * .55) rgba(96, 220, 255, .92), 0 0 calc(var(--ru) * 4) rgba(64, 200, 255, .55); color: #fff; }
+#touch #btnAds.on .ti { color: #fff; }
+#touch .tbtn.cool { background: rgba(10, 13, 19, .30); color: rgba(255, 255, 255, .55); border: 0; }
+#touch .tbtn.cool .ti { opacity: .55; }
+
+/* ---------- 2 · right-thumb arc (RIVALS proportions · scaled by screen height) ----------
+   FIRE 18ru · JUMP 18.7ru · SLIDE 17.4ru · ADS 18ru · RELOAD 14ru · DASH 8ru */
+#touch .tbtn.fire { right: calc(var(--ru) * 14.6 + var(--safe-r)); bottom: calc(var(--ru) * 46.6 + var(--safe-b)); width: calc(var(--ru) * 18); height: calc(var(--ru) * 18); }
+#touch #btnAds { right: calc(var(--ru) * 33 + var(--safe-r)); bottom: calc(var(--ru) * 39.5 + var(--safe-b)); width: calc(var(--ru) * 18); height: calc(var(--ru) * 18); }
+#touch #btnJump { right: calc(var(--ru) * 14.9 + var(--safe-r)); bottom: calc(var(--ru) * 22.3 + var(--safe-b)); width: calc(var(--ru) * 18.7); height: calc(var(--ru) * 18.7); }
+#touch #btnSlide { right: calc(var(--ru) * 39.5 + var(--safe-r)); bottom: calc(var(--ru) * 16.4 + var(--safe-b)); width: calc(var(--ru) * 17.4); height: calc(var(--ru) * 17.4); }
+#touch #btnReload { right: calc(var(--ru) * 54 + var(--safe-r)); bottom: calc(var(--ru) * 32.3 + var(--safe-b)); width: calc(var(--ru) * 14); height: calc(var(--ru) * 14); }
+/* DASH — the small utility circle tucked under the rightmost weapon slot (RIVALS utility slot) */
+#touch:not(.td) #btnDash { top: calc(var(--ru) * 17.4 + var(--safe-t)); bottom: auto; right: calc(var(--ru) * 6.2 + var(--safe-r)); width: calc(var(--ru) * 8); height: calc(var(--ru) * 8); }
+#touch:not(.td) #btnDash .ti { width: 58%; height: 58%; }
+
+/* ---------- 3 · dynamic joystick: thin translucent ring + soft knob ---------- */
+#stickBase, #aimBase {
+  width: calc(var(--ru) * 30); height: calc(var(--ru) * 30); margin: calc(var(--ru) * -15) 0 0 calc(var(--ru) * -15);
+  border: 2px solid rgba(255, 255, 255, .5); background: rgba(10, 14, 22, .22); box-shadow: none;
+}
+#stickBase::before, #aimBase::before { inset: 31%; border: 1.5px dashed rgba(255, 255, 255, .3); }
+#stickKnob, #aimKnob {
+  width: calc(var(--ru) * 12); height: calc(var(--ru) * 12); margin: calc(var(--ru) * -6) 0 0 calc(var(--ru) * -6);
+  background: rgba(255, 255, 255, .42); border: 2px solid rgba(255, 255, 255, .88); box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+#aimKnob { background: rgba(255, 255, 255, .55); border-color: #fff; }
+
+/* ---------- 4 · top-right: 4 round weapon slots (RIVALS loadout row · active = cyan disc) ---------- */
+#hud #hotbar {
+  position: absolute; top: calc(var(--ru) * 2 + var(--safe-t)); right: calc(var(--ru) * 3.2 + var(--safe-r));
+  left: auto; bottom: auto; transform: none;
+  display: flex; align-items: center; gap: 0;
+  padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; overflow: visible; max-width: none; z-index: 19;
+}
+#hud #hotbar .hb {
+  width: calc(var(--ru) * 14); height: calc(var(--ru) * 14); border-radius: 50%; flex: none;
+  background: rgba(12, 16, 24, .42); border: 0; box-shadow: none; overflow: visible;
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  color: #eef3fa; display: flex; align-items: center; justify-content: center;
+  transition: transform .12s ease, background .12s, box-shadow .12s;
+}
+#hud #hotbar .hb + .hb { margin-left: calc(var(--ru) * -2); }
+#hud #hotbar .hb .ic { width: calc(var(--ru) * 9.6); height: calc(var(--ru) * 4.9); color: rgba(255, 255, 255, .88); filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .55)); }
+#hud #hotbar .hb .hb-key { position: absolute; top: calc(var(--ru) * 1.4); left: calc(var(--ru) * 2.8); font-family: 'Barlow Condensed', monospace; font-weight: 800; font-size: calc(var(--ru) * 1.9); color: rgba(255, 255, 255, .55); }
+#hud #hotbar .hb .hb-n { position: absolute; right: calc(var(--ru) * 2.5); bottom: calc(var(--ru) * 1.4); font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: calc(var(--ru) * 2.2); color: #fff; }
+#hud #hotbar .hb.empty .ic { opacity: .4; }
+#hud #hotbar .hb.active {
+  background: radial-gradient(circle at 50% 36%, #5fdcff 0%, #14b2ef 52%, #0690cf 100%);
+  box-shadow: 0 0 0 calc(var(--ru) * .42) rgba(255, 255, 255, .92), 0 0 calc(var(--ru) * 3.2) rgba(20, 190, 255, .6), 0 calc(var(--ru) * 1.2) calc(var(--ru) * 2.4) rgba(0, 0, 0, .35);
+  transform: translateY(calc(var(--ru) * -.9)) scale(1.14);
+  z-index: 3;
+}
+#hud #hotbar .hb.active .ic { color: #fff; filter: drop-shadow(0 1px 1px rgba(0, 46, 72, .6)); }
+#hud #hotbar .hb.active .hb-key { color: rgba(4, 42, 66, .8); }
+#hud #hotbar .hb.active .hb-n { color: #fff; }
+#hud #hotbar .hb.pressed { transform: translateY(calc(var(--ru) * -.4)) scale(.98); background: rgba(255, 255, 255, .35); }
+@keyframes hbPop { 0% { transform: translateY(calc(var(--ru) * -.9)) scale(1.3); } 100% { transform: translateY(calc(var(--ru) * -.9)) scale(1.14); } }
+
+/* ---------- 5 · bottom-right: RIVALS ammo readout (big count · reserve · pips · weapon name) ---------- */
+#hud #ammoReadout {
+  position: absolute; right: calc(var(--ru) * 5.6 + var(--safe-r)); bottom: calc(var(--ru) * 5.6 + var(--safe-b));
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 0;
+  padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; text-align: right; z-index: 16;
+}
+#hud #ammoReadout #ammoNow { order: 1; font-family: 'Barlow Condensed', 'Pretendard', sans-serif; font-weight: 800; font-size: calc(var(--ru) * 9.2); line-height: .82; color: #fff; text-shadow: 0 calc(var(--ru) * .35) calc(var(--ru) * 1.4) rgba(0, 0, 0, .6); font-variant-numeric: tabular-nums; }
+#hud #ammoReadout em { display: none; }
+#hud #ammoReadout #ammoMax { order: 2; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: calc(var(--ru) * 4.4); line-height: 1.2; color: rgba(255, 255, 255, .94); margin: 0 0 0 calc(var(--ru) * 1); text-shadow: 0 calc(var(--ru) * .25) calc(var(--ru) * 1) rgba(0, 0, 0, .55); }
+#hud #ammoReadout #ammoMax::after { content: ""; display: inline-block; width: calc(var(--ru) * .8); height: calc(var(--ru) * 2.6); margin-left: calc(var(--ru) * 1); border-radius: calc(var(--ru) * .35); background: rgba(255, 255, 255, .92); box-shadow: calc(var(--ru) * 1.3) 0 0 rgba(255, 255, 255, .92), calc(var(--ru) * 2.6) 0 0 rgba(255, 255, 255, .92); vertical-align: calc(var(--ru) * -.25); }
+#hud #ammoReadout #ammoWeapon { order: 3; flex: 0 0 100%; font-family: 'Barlow Condensed', 'Pretendard', sans-serif; font-weight: 700; font-size: calc(var(--ru) * 2.6); letter-spacing: .04em; color: rgba(255, 255, 255, .94); text-align: right; margin: calc(var(--ru) * .7) 0 0 0; white-space: nowrap; text-shadow: 0 calc(var(--ru) * .25) calc(var(--ru) * .9) rgba(0, 0, 0, .6); }
+#hud #ammoReadout.low #ammoNow { color: #ff4d5c; }
+#hud #ammoReadout.reloading #ammoNow { color: #ffd23f; }
+
+/* ---------- 6 · bottom-left: slim RIVALS HP bar ---------- */
+#hud #hpWrap {
+  position: absolute; left: calc(var(--ru) * 3.2 + var(--safe-l)); bottom: calc(var(--ru) * 5.2 + var(--safe-b)); margin: 0;
+  display: flex; align-items: center; gap: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+#hud #hpWrap .hp-tag, #hud #hpWrap .hp-max { display: none; }
+#hud #hpWrap .hp-track { width: calc(var(--ru) * 36); height: calc(var(--ru) * 3.4); border-radius: calc(var(--ru) * 1.8); background: rgba(8, 11, 17, .58); border: 0; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), 0 calc(var(--ru) * .8) calc(var(--ru) * 2.2) rgba(0, 0, 0, .28); }
+#hud #hpWrap .hp-track i { border-radius: calc(var(--ru) * 1.8); background: linear-gradient(180deg, #9df5b1 0%, #34d861 55%, #1fb54c 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+#hud #hpWrap .hp-num { font-family: 'Barlow Condensed', 'Pretendard', sans-serif; font-weight: 800; font-size: calc(var(--ru) * 3.4); line-height: 1; color: #fff; min-width: 0; text-align: left; margin-left: calc(var(--ru) * 1.2); text-shadow: 0 calc(var(--ru) * .2) calc(var(--ru) * 1) rgba(0, 0, 0, .6); }
+#hud #hpWrap.mid .hp-num { color: #ffd23f; }
+#hud #hpWrap.mid .hp-track i { background: linear-gradient(180deg, #ffe27a, #f5a623); }
+#hud #hpWrap.low .hp-num { color: #ff6b78; }
+#hud #hpWrap.low .hp-track i { background: linear-gradient(180deg, #ff8a95, #e11d48); }
+#hud #hpWrap .hp-shield { font-size: calc(var(--ru) * 3); margin-right: calc(var(--ru) * .6); }
+#hud #hpWrap.god { background: none; border: 0; box-shadow: none; }
+#hud #hpWrap.god .hp-track { box-shadow: 0 0 0 2px #ffd23f, 0 0 calc(var(--ru) * 3) rgba(255, 210, 63, .6); }
+
+/* ---------- 7 · top-center: RIVALS scoreboard — three rounded pills ---------- */
+#hud #hudTop { top: calc(var(--ru) * 1.4 + var(--safe-t)); padding: 0; }
+#hud #hudTop .rb { display: flex; align-items: center; gap: calc(var(--ru) * 1.6); height: auto; max-width: 100%; border: 0; border-radius: 0; overflow: visible; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#hud .rb-side { height: calc(var(--ru) * 10.4); padding: 0 calc(var(--ru) * 2.4); border-radius: calc(var(--ru) * 1.5); gap: calc(var(--ru) * 1.3); }
+#hud .rb-side.rb-a { background: linear-gradient(180deg, #7c95ff 0%, #4460f2 58%, #3349d6 100%); box-shadow: 0 calc(var(--ru) * .7) calc(var(--ru) * 1.8) rgba(0, 0, 0, .28), inset 2px 0 0 rgba(90, 190, 255, .9), inset 0 calc(var(--ru) * .4) 0 rgba(255, 255, 255, .22); padding-left: calc(var(--ru) * 2.4); }
+#hud .rb-side.rb-b { background: linear-gradient(180deg, #ff8791 0%, #ef4655 58%, #d5303f 100%); box-shadow: 0 calc(var(--ru) * .7) calc(var(--ru) * 1.8) rgba(0, 0, 0, .28), inset -2px 0 0 rgba(255, 130, 140, .9), inset 0 calc(var(--ru) * .4) 0 rgba(255, 255, 255, .22); padding-right: calc(var(--ru) * 2.4); }
+#hud .rb-tag { font-size: calc(var(--ru) * 2.2); letter-spacing: .12em; font-weight: 800; color: rgba(255, 255, 255, .86); }
+#hud .rb-score { font-size: calc(var(--ru) * 7); min-width: calc(var(--ru) * 4); text-shadow: 0 calc(var(--ru) * .35) 0 rgba(0, 0, 0, .22); }
+#hud .rb-pips { gap: calc(var(--ru) * .7); }
+#hud .rb-pips i { width: calc(var(--ru) * 1.4); height: calc(var(--ru) * 1.4); border: 0; transform: none; border-radius: 50%; background: rgba(255, 255, 255, .24); }
+#hud .rb-a .rb-pips i.on, #hud .rb-b .rb-pips i.on { background: #ffe14d; box-shadow: 0 0 calc(var(--ru) * 1.2) rgba(255, 225, 77, .85); }
+#hud .rb-mid { height: calc(var(--ru) * 10.4); min-width: calc(var(--ru) * 19); padding: 0 calc(var(--ru) * 2.2); border-radius: calc(var(--ru) * 1.5); background: rgba(10, 16, 30, .74); border: 0; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 calc(var(--ru) * .7) calc(var(--ru) * 1.8) rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .08); }
+#hud #hudRound { font-size: calc(var(--ru) * 3.2); letter-spacing: .08em; }
+#hud #hudMode { font-size: calc(var(--ru) * 1.7); letter-spacing: .14em; color: #ffd23f; }
+
+/* ---------- 8 · top-left: round utility cluster (pause row · board/inspect/dance row + emote strip) ---------- */
+#hud #btnPause, #hud #btnBoard, #hud #btnInspect, #hud #btnDance {
+  position: absolute; border-radius: 50%; border: 0; padding: 0; color: #fff;
+  background: rgba(10, 13, 19, .46);
+  -webkit-backdrop-filter: blur(6px) saturate(1.1); backdrop-filter: blur(6px) saturate(1.1);
+  box-shadow: none; display: flex; align-items: center; justify-content: center; font-size: 0;
+  transition: transform .09s ease, background .12s, box-shadow .12s;
+}
+#hud #btnPause { top: calc(var(--ru) * 1.5 + var(--safe-t)); left: calc(var(--ru) * 1.6 + var(--safe-l)); right: auto; width: calc(var(--ru) * 7.4); height: calc(var(--ru) * 7.4); }
+#hud #btnBoard { top: calc(var(--ru) * 10.2 + var(--safe-t)); left: calc(var(--ru) * 1.6 + var(--safe-l)); width: calc(var(--ru) * 10.6); height: calc(var(--ru) * 10.6); }
+#hud #btnInspect { top: calc(var(--ru) * 10.2 + var(--safe-t)); left: calc(var(--ru) * 13.4 + var(--safe-l)); right: auto; width: calc(var(--ru) * 10.6); height: calc(var(--ru) * 10.6); }
+#hud #btnDance { top: calc(var(--ru) * 10.2 + var(--safe-t)); left: calc(var(--ru) * 25.2 + var(--safe-l)); width: calc(var(--ru) * 10.6); height: calc(var(--ru) * 10.6); min-width: 0; }
+#hud #btnPause .ic { width: calc(var(--ru) * 3.6); height: calc(var(--ru) * 3.6); color: #fff; fill: currentColor; }
+#hud #btnBoard .ti { width: calc(var(--ru) * 5.8); height: calc(var(--ru) * 5.8); color: #fff; fill: currentColor; display: block; }
+#hud #btnInspect .ti, #hud #btnDance .ti { width: calc(var(--ru) * 5.4); height: calc(var(--ru) * 5.4); color: #fff; fill: currentColor; display: block; }
+#hud #btnDance .dance-em { display: flex; align-items: center; justify-content: center; font-size: 0; filter: none; line-height: 0; }
+#hud #btnDance .dance-tx, #hud #btnDance .dance-key { display: none; }
+#hud #btnPause:active, #hud #btnBoard:active, #hud #btnInspect:active, #hud #btnDance:active { transform: scale(.92); background: rgba(240, 244, 250, .3); }
+#hud #btnBoard.active { background: rgba(28, 170, 236, .62); box-shadow: 0 0 0 calc(var(--ru) * .5) rgba(120, 220, 255, .55); color: #fff; }
+#hud #btnInspect.on { background: rgba(28, 170, 236, .62); box-shadow: 0 0 0 calc(var(--ru) * .5) rgba(120, 220, 255, .55); color: #fff; transform: none; }
+#hud #btnDance.on { background: rgba(28, 170, 236, .62); box-shadow: 0 0 0 calc(var(--ru) * .5) rgba(120, 220, 255, .55); transform: none; animation: none; }
+#hud #btnDance.down { transform: scale(.92); background: rgba(240, 244, 250, .3); }
+#hud #emoteBar { top: calc(var(--ru) * 12.7 + var(--safe-t)); left: calc(var(--ru) * 37.4 + var(--safe-l)); gap: calc(var(--ru) * .9); }
+#hud #emoteBar .em-btn { height: calc(var(--ru) * 5.6); min-width: calc(var(--ru) * 5.6); padding: 0 calc(var(--ru) * 1.1); border-radius: calc(var(--ru) * 2.8); border: 0; background: rgba(10, 13, 19, .46); color: #fff; box-shadow: none; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-size: 0; gap: calc(var(--ru) * .5); }
+#hud #emoteBar .em-btn .em-ic { font-size: calc(var(--ru) * 3.4); }
+#hud #emoteBar .em-btn .em-k { background: rgba(255, 255, 255, .14); color: #ffe27a; font-size: calc(var(--ru) * 1.6); padding: calc(var(--ru) * .1) calc(var(--ru) * .5); border-radius: calc(var(--ru) * .6); }
+#hud #emoteBar .em-btn.on { background: rgba(28, 170, 236, .62); box-shadow: 0 0 0 calc(var(--ru) * .4) rgba(120, 220, 255, .5); }
+
+/* chat + admin cheat round buttons join the pause row */
+#hud #chatHudBtn, #hud #adminCheatBtn {
+  position: absolute; border-radius: 50%; border: 0; box-shadow: none; display: flex; align-items: center; justify-content: center;
+  width: calc(var(--ru) * 7.4); height: calc(var(--ru) * 7.4); font-size: calc(var(--ru) * 3.4); line-height: 1; z-index: 31;
+}
+#hud #chatHudBtn { top: calc(var(--ru) * 1.5 + var(--safe-t)); left: calc(var(--ru) * 10.2 + var(--safe-l)); background: rgba(10, 13, 19, .46); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#hud #chatHudBtn.has-unread { background: rgba(28, 170, 236, .7); }
+#hud #adminCheatBtn { top: calc(var(--ru) * 1.5 + var(--safe-t)); left: calc(var(--ru) * 18.8 + var(--safe-l)); background: rgba(255, 200, 60, .86); color: #1b2b45; }
+#hud #chatHudPanel { top: calc(var(--ru) * 27 + var(--safe-t)); left: calc(var(--ru) * 1.6 + var(--safe-l)); }
+#hud #adminCheatDrawer { top: calc(var(--ru) * 27 + var(--safe-t)); left: calc(var(--ru) * 1.6 + var(--safe-l)); max-height: calc(100% - var(--ru) * 32); }
+
+/* ---------- 9 · killfeed moves to the left column (top-right now belongs to the weapon slots) ---------- */
+#hud #killfeed { top: calc(var(--ru) * 22.6 + var(--safe-t)); left: calc(var(--ru) * 1.6 + var(--safe-l)); right: auto; align-items: flex-start; max-width: calc(var(--ru) * 46); gap: calc(var(--ru) * .7); }
+#hud #killfeed .kf-item { padding: calc(var(--ru) * .6) calc(var(--ru) * 1.6); border-radius: calc(var(--ru) * .8); font-size: calc(var(--ru) * 2.6); }
+#hud #killfeed .kf-item .kf-name { max-width: calc(var(--ru) * 22); }
+#hud #btnInfinite { top: calc(var(--ru) * 22.6 + var(--safe-t)); left: calc(var(--ru) * 1.6 + var(--safe-l)); right: auto; }
+#hud .online-hud-chip { top: calc(var(--ru) * 12.8 + var(--safe-t)); }
+#hud #elimBanner { top: calc(var(--ru) * 12.8 + var(--safe-t)); }
+#hud #bossBar { top: calc(var(--ru) * 19 + var(--safe-t)); }
+
+/* =====================================================================
+   10 · 3D LOBBY HUB — RIVALS-style dock & action buttons
+   vector icons · colour accents · soft glow · pressed lift
+   ===================================================================== */
+#hub .hub-dock {
+  bottom: calc(var(--ru) * 2 + var(--safe-b)); gap: calc(var(--ru) * 1.2); padding: calc(var(--ru) * 1.4) calc(var(--ru) * 1.6);
+  border-radius: calc(var(--ru) * 3.4); background: rgba(8, 11, 18, .74);
+  border: 1px solid rgba(255, 255, 255, .12);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25); backdrop-filter: blur(16px) saturate(1.25);
+  box-shadow: 0 calc(var(--ru) * 2.4) calc(var(--ru) * 6) rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .09);
+}
+#hub .dock-btn {
+  --dk-c: #e9f1ff; --dk-glow: rgba(255, 255, 255, .25);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--ru) * .9);
+  min-width: calc(var(--ru) * 13.4); height: calc(var(--ru) * 11.4); padding: 0 calc(var(--ru) * 1.6);
+  border-radius: calc(var(--ru) * 2); border: 1px solid rgba(255, 255, 255, .10);
+  background: linear-gradient(180deg, rgba(48, 58, 82, .92), rgba(20, 26, 40, .95));
+  box-shadow: 0 calc(var(--ru) * .7) 0 rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .14);
+  color: #eef4ff; font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif; font-weight: 800; font-size: calc(var(--ru) * 2.4); letter-spacing: .01em;
+  transition: transform .08s ease, box-shadow .08s ease, border-color .12s, background .12s;
+}
+#hub .dock-btn .dk-ic { display: flex; align-items: center; justify-content: center; width: calc(var(--ru) * 5.6); height: calc(var(--ru) * 5.6); color: var(--dk-c); filter: drop-shadow(0 0 calc(var(--ru) * .9) var(--dk-glow)); font-size: 0; line-height: 0; }
+#hub .dock-btn .dk-ic svg { width: 100%; height: 100%; display: block; fill: currentColor; }
+#hub .dock-btn .dk-tx { line-height: 1; white-space: nowrap; }
+#hub #dockMatch { --dk-c: #ffd24a; --dk-glow: rgba(255, 210, 74, .6); }
+#hub #dockArmory { --dk-c: #55cbff; --dk-glow: rgba(85, 203, 255, .6); }
+#hub #dockAvatar { --dk-c: #bb9dff; --dk-glow: rgba(187, 157, 255, .6); }
+#hub #dockRank { --dk-c: #ffb347; --dk-glow: rgba(255, 179, 71, .6); }
+#hub #dockSettings { --dk-c: #d3dcec; --dk-glow: rgba(211, 220, 236, .45); }
+#hub .dock-btn:hover { border-color: rgba(255, 255, 255, .32); background: linear-gradient(180deg, rgba(64, 78, 108, .95), rgba(28, 36, 56, .96)); }
+#hub .dock-btn:active { transform: translateY(calc(var(--ru) * .6)) scale(.96); box-shadow: 0 calc(var(--ru) * .1) 0 rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08); }
+
+#hub .hub-train-btn, #hub .hub-emote-toggle {
+  height: calc(var(--ru) * 11.4); padding: 0 calc(var(--ru) * 2) 0 calc(var(--ru) * 1.6); gap: calc(var(--ru) * 1);
+  border-radius: calc(var(--ru) * 2); border: 1px solid rgba(255, 255, 255, .12);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif; font-weight: 800; font-size: calc(var(--ru) * 2.9); letter-spacing: .01em; white-space: nowrap;
+  box-shadow: 0 calc(var(--ru) * .7) 0 rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .12);
+  transition: transform .08s ease, box-shadow .08s ease, border-color .12s;
+}
+#hub .hub-train-btn { right: calc(var(--ru) * 44 + var(--safe-r)); bottom: calc(var(--ru) * 2 + var(--safe-b)); background: linear-gradient(180deg, rgba(22, 62, 54, .94), rgba(10, 30, 27, .96)); color: #d9fff0; }
+#hub .hub-emote-toggle { right: calc(var(--ru) * 20 + var(--safe-r)); bottom: calc(var(--ru) * 2 + var(--safe-b)); background: linear-gradient(180deg, rgba(48, 58, 82, .92), rgba(20, 26, 40, .95)); color: #eef4ff; }
+#hub .hub-train-btn .htb-ic, #hub .hub-emote-toggle .het-ic { display: flex; align-items: center; justify-content: center; width: calc(var(--ru) * 5); height: calc(var(--ru) * 5); font-size: 0; line-height: 0; }
+#hub .hub-train-btn .htb-ic { color: #3ee8a5; filter: drop-shadow(0 0 calc(var(--ru) * .8) rgba(62, 232, 165, .6)); }
+#hub .hub-emote-toggle .het-ic { color: #ffb0c8; filter: drop-shadow(0 0 calc(var(--ru) * .8) rgba(255, 176, 200, .55)); }
+#hub .hub-train-btn .htb-ic svg, #hub .hub-emote-toggle .het-ic svg { width: 100%; height: 100%; display: block; fill: currentColor; }
+#hub .hub-train-btn:active, #hub .hub-emote-toggle:active { transform: translateY(calc(var(--ru) * .6)) scale(.96); box-shadow: 0 calc(var(--ru) * .1) 0 rgba(0, 0, 0, .5); }
+#hub .hub-emote-toggle.open { background: linear-gradient(180deg, #ffe866, #ffc72c); color: #1b2b45; }
+#hub .hub-emote-toggle.open .het-ic { color: #1b2b45; filter: none; }
+#hub .emote-bar.hub { bottom: calc(var(--ru) * 15.4 + var(--safe-b)); right: calc(var(--ru) * 20 + var(--safe-r)); border-radius: calc(var(--ru) * 2); }
+#hub .hub-jump {
+  width: calc(var(--ru) * 15); height: calc(var(--ru) * 15); right: calc(var(--ru) * 2.4 + var(--safe-r)); bottom: calc(var(--ru) * 2 + var(--safe-b));
+  background: rgba(10, 13, 19, .46); border: 0; box-shadow: none; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif; font-weight: 800; font-size: calc(var(--ru) * 2); gap: calc(var(--ru) * .2); color: #fff;
+}
+#hub .hub-jump .ic { width: calc(var(--ru) * 6.2); height: calc(var(--ru) * 6.2); fill: currentColor; }
+#hub .hub-jump:active { transform: scale(.93); background: rgba(240, 244, 250, .3); }
+/* v22.1 — bottomHud is now a zero-height anchor on the viewport bottom line, so its absolutely
+   positioned children (ammo · HP · weapon toast) measure `bottom` from the screen edge exactly */
+#hud #bottomHud { bottom: 0; }
+/* v22.1 — desktop ability cooldown chips sit just above the bottom edge (bottomHud is now a zero-height anchor) */
+#hud #abilityBar { position: absolute; left: 50%; bottom: calc(var(--ru) * 2.6 + var(--safe-b)); transform: translateX(-50%); }
+/* v22.1 — keep the centered HUD text clear of the right-thumb arc on narrow landscape phones */
+#hud #hint { max-width: calc(100% - var(--ru) * 114); }
+@media (max-width: 720px) {
+  #hud .rb-tag { display: none; }
+  #hud .rb-side { padding: 0 calc(var(--ru) * 1.8); gap: calc(var(--ru) * 1); }
+  #hud .rb-side.rb-a { padding-left: calc(var(--ru) * 1.8); }
+  #hud .rb-side.rb-b { padding-right: calc(var(--ru) * 1.8); }
+  #hud .rb-mid { min-width: calc(var(--ru) * 15); padding: 0 calc(var(--ru) * 1.4); }
+  #hud .rb-score { font-size: calc(var(--ru) * 6); }
+}

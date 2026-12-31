@@ -3163,7 +3163,7 @@ window.RA = window.RA || {};
     var sprRZ = Math.sin(p.bobPhase * 0.5) * 0.11 * sprintAmt;
     var ox, oy, oz, rx, ry, rz;
     var VS = 0.88;
-    var baseX = 0.205, baseY = -0.205, baseZ = -0.55;
+    var baseX = 0.232, baseY = -0.222, baseZ = -0.55;
     if (w.melee) {
       var isKn = p.weapon === 'knife';
       var heavyW = (p.weapon === 'hammer' || p.weapon === 'axe' || p.weapon === 'baseball');
@@ -3254,8 +3254,15 @@ window.RA = window.RA || {};
     var sleeveHex = avOut ? avOut.sleeve : '#27344a';
     var steelHex = mixHexJS(skin.accent, '#ffffff', 0.5);
     var woodHex = VM_WOOD[p.weapon] ? mixHexJS(skin.dark, '#a06a38', 0.72) : steelHex;
+    /* v21.0 — RIVALS-style two-tone viewmodel: bright 'lite' metal, dark tactical gloves, grip tape */
+    var liteHex = mixHexJS(skin.body, '#ffffff', 0.62);
+    var gloveHex = mixHexJS(skin.dark, '#131c29', 0.55);
+    var tapeHex = mixHexJS(skin.dark, '#000000', 0.42);
     function colorFor(tag) {
-      if (tag === 'glove' || tag === 'sleeve') return sleeveHex;
+      if (tag === 'glove') return gloveHex;
+      if (tag === 'sleeve') return sleeveHex;
+      if (tag === 'lite') return liteHex;
+      if (tag === 'tape') return tapeHex;
       if (tag === 'dark') return skin.dark;
       if (tag === 'body') return skin.body;
       if (tag === 'accent') return skin.accent;

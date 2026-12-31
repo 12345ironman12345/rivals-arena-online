@@ -33,6 +33,93 @@ window.RA = window.RA || {};
     };
     for (var lg in V20) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V20[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V20[lg][k]; } }
   })();
+  /* v22.2 — pattern weapon skins + anonymous visitor counter (4-language keys) */
+  (function () {
+    var V222 = {
+      en: {
+        "골드 다마스쿠스": "Gold Damascus", "GOLD DAMASCUS": "GOLD DAMASCUS", "흐르는 황금 물결 무늬": "Flowing golden wave pattern",
+        "사이버 회로": "Cyber Circuit", "CYBER CIRCUIT": "CYBER CIRCUIT", "발광 PCB 회로 네온": "Glowing PCB circuit neon",
+        "미드나잇 카본": "Midnight Carbon", "MIDNIGHT CARBON": "MIDNIGHT CARBON", "심야 전술 카본 위브": "Midnight tactical carbon weave",
+        "크로마 프리즘": "Chroma Prism", "CHROMA PRISM": "CHROMA PRISM", "무지개빛 프리즘 순환 코팅": "Cycling rainbow prism coat",
+        "카본 파이버": "Carbon Fiber", "CARBON FIBER": "CARBON FIBER", "대각선 우븐 카본 + 실버 스레드": "Diagonal woven carbon + silver thread",
+        "갤럭시 성운": "Galaxy Nebula", "GALAXY NEBULA": "GALAXY NEBULA", "별빛과 성운이 흐르는 우주": "Drifting stars and nebula space",
+        "용암 크랙": "Magma Crack", "MAGMA CRACK": "MAGMA CRACK", "흑요석을 가르는 발광 균열": "Glowing cracks across obsidian",
+        "타이거 스트라이프": "Tiger Stripe", "TIGER STRIPE": "TIGER STRIPE", "호랑이 줄무늬 오렌지": "Tiger-striped orange",
+        "디지털 카모": "Digital Camo", "DIGITAL CAMO": "DIGITAL CAMO", "픽셀 블록 디지털 위장": "Pixel-block digital camouflage",
+        "홀로그램": "Hologram", "HOLOGRAM": "HOLOGRAM", "무지갯빛 스캔라인 홀로그램": "Iridescent scanline hologram",
+        "사쿠라 에디션": "Sakura Edition", "SAKURA EDITION": "SAKURA EDITION", "파스텔 벚꽃잎 + 골드 포인트": "Pastel petals + gold accents",
+        "보이드 글로우": "Void Glow", "VOID GLOW": "VOID GLOW", "심연의 보랏빛 소용돌이": "Abyssal violet swirl",
+        "크림슨 드래곤": "Crimson Dragon", "CRIMSON DRAGON": "CRIMSON DRAGON", "용비늘 크림슨 + 골드 엣지": "Dragon-scale crimson + gold edge",
+        "일렉트릭 시안 발광 격자": "Electric cyan glowing lattice",
+        "핏빛 크림슨 에너지 핏줄": "Blood-crimson energy veins",
+        "빙결 결정 패싯 코팅": "Frozen crystal facet coating",
+        "보석 패싯 에메랄드 발광": "Gem-facet emerald glow",
+        "열쇠가 부족합니다 · 🔑 ": "Not enough Keys · 🔑 ", "개 더 필요": " more needed",
+        "👣 방문자 현황": "👣 Visitors", "KST 기준": "KST",
+        "👥 총 방문": "👥 Total Visitors", "📅 오늘 방문": "📅 Today", "🟢 실시간 동접": "🟢 Online Now",
+        "📈 최근 7일 방문자 추이": "📈 7-day visitor trend", "일별 방문자": "Daily visitors",
+        "막대 위 숫자 = 그날 방문자 수": "Number above bar = visitors that day",
+        "방문 통계는 최고관리자 전용입니다": "Visit stats are owner-admin only",
+        "방문 통계를 불러오지 못했어요": "Could not load visit stats",
+        "스킨 해금 · 장착 완료! · 🔑 ": "Skin unlocked & equipped! · 🔑 ", " 사용": " used"
+      },
+      ja: {
+        "골드 다마스쿠스": "ゴールドダマスカス", "GOLD DAMASCUS": "GOLD DAMASCUS", "흐르는 황금 물결 무늬": "流れる黄金の波紋",
+        "사이버 회로": "サイバー回路", "CYBER CIRCUIT": "CYBER CIRCUIT", "발광 PCB 회로 네온": "発光PCB回路ネオン",
+        "미드나잇 카본": "ミッドナイトカーボン", "MIDNIGHT CARBON": "MIDNIGHT CARBON", "심야 전술 카본 위브": "深夜戦術カーボン織り",
+        "크로마 프리즘": "クロマプリズム", "CHROMA PRISM": "CHROMA PRISM", "무지개빛 프리즘 순환 코팅": "虹色プリズム循環コート",
+        "카본 파이버": "カーボンファイバー", "CARBON FIBER": "CARBON FIBER", "대각선 우븐 카본 + 실버 스레드": "斜め織りカーボン＋シルバー糸",
+        "갤럭시 성운": "ギャラクシー星雲", "GALAXY NEBULA": "GALAXY NEBULA", "별빛과 성운이 흐르는 우주": "星明かりと星雲が流れる宇宙",
+        "용암 크랙": "マグマクラック", "MAGMA CRACK": "MAGMA CRACK", "흑요석을 가르는 발광 균열": "黒曜石を割る発光亀裂",
+        "타이거 스트라이프": "タイガーストライプ", "TIGER STRIPE": "TIGER STRIPE", "호랑이 줄무늬 오렌지": "虎縞模様のオレンジ",
+        "디지털 카모": "デジタルカモ", "DIGITAL CAMO": "DIGITAL CAMO", "픽셀 블록 디지털 위장": "ピクセルブロック迷彩",
+        "홀로그램": "ホログラム", "HOLOGRAM": "HOLOGRAM", "무지갯빛 스캔라인 홀로그램": "虹色スキャンラインホログラム",
+        "사쿠라 에디션": "サクラエディション", "SAKURA EDITION": "SAKURA EDITION", "파스텔 벚꽃잎 + 골드 포인트": "パステル桜花びら＋ゴールド",
+        "보이드 글로우": "ヴォイドグロー", "VOID GLOW": "VOID GLOW", "심연의 보랏빛 소용돌이": "深淵の紫の渦",
+        "크림슨 드래곤": "クリムゾンドラゴン", "CRIMSON DRAGON": "CRIMSON DRAGON", "용비늘 크림슨 + 골드 엣지": "龍鱗クリムゾン＋ゴールド縁",
+        "일렉트릭 시안 발광 격자": "エレクトリックシアンの発光格子",
+        "핏빛 크림슨 에너지 핏줄": "血色クリムゾンのエネルギーの血管",
+        "빙결 결정 패싯 코팅": "氷結結晶ファセットコート",
+        "보석 패싯 에메랄드 발광": "宝石ファセットのエメラルド発光",
+        "열쇠가 부족합니다 · 🔑 ": "鍵が足りません · 🔑 ", "개 더 필요": "個不足",
+        "👣 방문자 현황": "👣 訪問者状況", "KST 기준": "KST基準",
+        "👥 총 방문": "👥 総訪問", "📅 오늘 방문": "📅 今日の訪問", "🟢 실시간 동접": "🟢 同時接続",
+        "📈 최근 7일 방문자 추이": "📈 直近7日間の訪問者推移", "일별 방문자": "日別訪問者",
+        "막대 위 숫자 = 그날 방문자 수": "棒の上の数字＝その日の訪問者数",
+        "방문 통계는 최고관리자 전용입니다": "訪問統計は最高管理者専用です",
+        "방문 통계를 불러오지 못했어요": "訪問統計を読み込めませんでした",
+        "스킨 해금 · 장착 완료! · 🔑 ": "スキン解除・装着完了！ · 🔑 ", " 사용": "使用"
+      },
+      zh: {
+        "골드 다마스쿠스": "黄金大马士革", "GOLD DAMASCUS": "GOLD DAMASCUS", "흐르는 황금 물결 무늬": "流动的黄金波纹",
+        "사이버 회로": "赛博电路", "CYBER CIRCUIT": "CYBER CIRCUIT", "발광 PCB 회로 네온": "发光PCB电路霓虹",
+        "미드나잇 카본": "午夜碳纤维", "MIDNIGHT CARBON": "MIDNIGHT CARBON", "심야 전술 카본 위브": "午夜战术碳纤编织",
+        "크로마 프리즘": "彩光棱镜", "CHROMA PRISM": "CHROMA PRISM", "무지개빛 프리즘 순환 코팅": "彩虹棱镜循环涂层",
+        "카본 파이버": "碳纤维", "CARBON FIBER": "CARBON FIBER", "대각선 우븐 카본 + 실버 스레드": "对角编织碳纤 + 银色丝线",
+        "갤럭시 성운": "银河星云", "GALAXY NEBULA": "GALAXY NEBULA", "별빛과 성운이 흐르는 우주": "星光与星云流动的宇宙",
+        "용암 크랙": "熔岩裂纹", "MAGMA CRACK": "MAGMA CRACK", "흑요석을 가르는 발광 균열": "划破黑曜石的发光裂隙",
+        "타이거 스트라이프": "虎纹", "TIGER STRIPE": "TIGER STRIPE", "호랑이 줄무늬 오렌지": "虎纹橙色",
+        "디지털 카모": "数码迷彩", "DIGITAL CAMO": "DIGITAL CAMO", "픽셀 블록 디지털 위장": "像素块数码伪装",
+        "홀로그램": "全息", "HOLOGRAM": "HOLOGRAM", "무지갯빛 스캔라인 홀로그램": "彩虹扫描线全息",
+        "사쿠라 에디션": "樱花限定", "SAKURA EDITION": "SAKURA EDITION", "파스텔 벚꽃잎 + 골드 포인트": "粉彩花瓣 + 金色点缀",
+        "보이드 글로우": "虚空辉光", "VOID GLOW": "VOID GLOW", "심연의 보랏빛 소용돌이": "深渊紫色漩涡",
+        "크림슨 드래곤": "绯红巨龙", "CRIMSON DRAGON": "CRIMSON DRAGON", "용비늘 크림슨 + 골드 엣지": "龙鳞绯红 + 金色镶边",
+        "일렉트릭 시안 발광 격자": "电光青色发光网格",
+        "핏빛 크림슨 에너지 핏줄": "血色绯红能量脉络",
+        "빙결 결정 패싯 코팅": "冰晶切面涂层",
+        "보석 패싯 에메랄드 발광": "宝石切面翡翠发光",
+        "열쇠가 부족합니다 · 🔑 ": "钥匙不足 · 🔑 ", "개 더 필요": "个还不够",
+        "👣 방문자 현황": "👣 访客情况", "KST 기준": "KST标准",
+        "👥 총 방문": "👥 总访问", "📅 오늘 방문": "📅 今日访问", "🟢 실시간 동접": "🟢 实时在线",
+        "📈 최근 7일 방문자 추이": "📈 近7天访客趋势", "일별 방문자": "每日访客",
+        "막대 위 숫자 = 그날 방문자 수": "柱上数字 = 当日访客数",
+        "방문 통계는 최고관리자 전용입니다": "访问统计仅限最高管理员",
+        "방문 통계를 불러오지 못했어요": "无法加载访问统计",
+        "스킨 해금 · 장착 완료! · 🔑 ": "皮肤解锁并装备完成！ · 🔑 ", " 사용": " 已使用"
+      }
+    };
+    for (var lg in V222) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V222[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V222[lg][k]; } }
+  })();
   ['en', 'ja', 'zh'].forEach(function (lg) { var ex = DICT_EXTRA[lg] || {}, d = DICT[lg]; for (var kk in ex) { if (ex.hasOwnProperty(kk) && !d[kk]) d[kk] = ex[kk]; } });
   var PATTERNS = [
     { re: /^🏅 업적 해금! (\S+) (.+?) · \+(\d+) 🔑$/, tr: [2], out: {"en": "🏅 Achievement unlocked! $1 $2 · +$3 🔑", "ja": "🏅 実績解除! $1 $2 · +$3 🔑", "zh": "🏅 成就解锁! $1 $2 · +$3 🔑"} },
@@ -76,6 +163,10 @@ window.RA = window.RA || {};
     { re: new RegExp("^(\\d+)명 기준 · 온라인 (\\d+) · 7일 활동 (\\d+)명$"), tr: [], out: {"en": "$1 players · online $2 · active 7d $3", "ja": "$1人基準 · オンライン $2 · 7日活動 $3人", "zh": "$1人基准 · 在线 $2 · 7日活跃 $3人"} },
     { re: new RegExp("^⏰ 기간 차단이 (.+) 에 만료되었습니다 — 아직 차단 플래그가 남아 있으니 지금 해제를 권장합니다$"), tr: [], out: {"en": "⏰ Timed ban expired at $1 — the ban flag is still set; unban recommended", "ja": "⏰ 期限付き禁止が $1 に期限切れ — 禁止フラグが残っています。解除を推奨", "zh": "⏰ 限时封禁已于 $1 到期 — 封禁标记仍存在，建议解封"} },
     { re: new RegExp("^⏰ 기간 차단이 (.+) 에 만료되었습니다 — 아직 차단 플래그가 남아 있으니 지금 해제를 권장합니다 · 사유: (.+)$"), tr: [], out: {"en": "⏰ Timed ban expired at $1 — the ban flag is still set; unban recommended · Reason: $2", "ja": "⏰ 期限付き禁止が $1 に期限切れ — 禁止フラグが残っています。解除を推奨 · 理由: $2", "zh": "⏰ 限时封禁已于 $1 到期 · 封禁标记仍存在，建议解封 · 原因: $2"} },
+    { re: /^누적 방문 ([\d,]+)회$/, tr: [], out: {"en": "Total visits $1", "ja": "累計訪問 $1回", "zh": "累计访问 $1次"} },
+    { re: /^오늘 ([\d,]+)회$/, tr: [], out: {"en": "$1 today", "ja": "今日 $1回", "zh": "今天 $1次"} },
+    { re: /^오늘 (\d{4}-\d{2}-\d{2})$/, tr: [], out: {"en": "Today $1", "ja": "今日 $1", "zh": "今天 $1"} }
+
   ];
 
   var lang = 'ko';

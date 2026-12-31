@@ -3403,7 +3403,9 @@ window.RA = window.RA || {};
     vmMuzzle[0] = R[0] * m0 + R[1] * m1 + R[2] * m2 + ox;
     vmMuzzle[1] = R[3] * m0 + R[4] * m1 + R[5] * m2 + oy;
     vmMuzzle[2] = R[6] * m0 + R[7] * m1 + R[8] * m2 + oz;
-    return new Float32Array(arr);
+    var vmOut = new Float32Array(arr);
+    vmOut._pat = (skin && skin.pat) ? skin.pat : 0; // v22.2 — procedural skin pattern id for the viewmodel shader
+    return vmOut;
   }
 
   /* ============================================================
@@ -3958,7 +3960,7 @@ window.RA = window.RA || {};
         r.drawDynamic(buildDyn(time));
         if (!scoped && p.alive) {
           var vmArr = buildViewmodel(p, time);
-          if (vmArr.length) r.drawViewmodel(vmArr);
+          if (vmArr.length) r.drawViewmodel(vmArr, vmArr._pat || 0);
         }
         r.sampleGL();
       } catch (err) {

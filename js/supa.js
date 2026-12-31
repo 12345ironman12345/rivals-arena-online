@@ -34,6 +34,7 @@ window.RA = window.RA || {};
     players: null, stats: null, settingsDraft: null,
     playerQuery: '', editId: null, confirm: null, searchTimer: 0,
     audit: null, auditFilter: 'all', auditQuery: '', auditErr: false,
+    visits: null,
     dash: { q: '', filter: 'all', sort: 'rp', sel: null, draft: null, confirm: null }
   };
 
@@ -379,6 +380,25 @@ window.RA = window.RA || {};
   Supa.adminLogout = function () { return rpc('admin_logout', { p_token: authArg() }); };
   Supa.subadminEnter = function () { return rpc('subadmin_enter', { p_player_id: IDN.id, p_player_token: IDN.token }); };
   Supa.adminStats = function () { return rpc('admin_stats', { p_auth: authArg() }); };
+
+  /* ============================================================ v22.2 ANONYMOUS VISITOR COUNTER
+     Anonymous visit tracking (no nickname needed): each browser records one visit per KST day per
+     session through the SECURITY DEFINER RPC record_visit(<browser uuid>) — failures are ignored so
+     the game always boots offline. The admin dashboard reads totals + a 7-day series from
+     admin_visit_stats(auth) and live concurrent players from the Realtime presence bus (Mod.online). */
+  Supa.visits = null;
+  Supa.recordVisit = function (force) {
+    try {
+      var kst = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+      var sent = null; try { sent = sessionStorage.getItem('ra_visit_sent_v1'); } catch (e0) {}
+      if (!force && sent === kst) return Promise.resolve(Supa.visits || { ok: true, skipped: true });
+      return rpc('record_visit', { p_anon_id: IDN.id }).then(function (r) {
+        if (r && r.ok) { Supa.visits = r; try { sessionStorage.setItem('ra_visit_sent_v1', kst); } catch (e1) {} }
+        return r;
+      });
+    } catch (e) { return Promise.resolve(null); }
+  };
+  Supa.adminVisitStats = function () { return rpc('admin_visit_stats', { p_auth: authArg() }); };
   Supa.adminListPlayers = function (search) {
     return rpc('admin_list_players', { p_auth: authArg(), p_limit: 200, p_search: (search && String(search).trim()) ? String(search).trim() : null });
   };
@@ -582,6 +602,7 @@ window.RA = window.RA || {};
       ch.subscribe();
     } catch (e1) { Mod.ready = false; Mod.ch = null; return; }
     Mod.timer = setInterval(function () { try { Mod.push(); } catch (e2) {} }, 3000);
+    setTimeout(function () { try { Supa.recordVisit(); } catch (e4) {} }, 1200); // v22.2 anonymous visitor count
     window.addEventListener('ra:modpush', function () { try { Mod.push(); } catch (e3) {} });
   };
   if (document.readyState === 'complete') setTimeout(Mod.init, 0);
@@ -848,9 +869,58 @@ window.RA = window.RA || {};
     return h;
   }
 
+  /* ============================================================ v22.2 — VISITOR PANEL (total · today · live presence · 7-day chart) */
+  function visitDaysHtml(v) {
+    var days = (v && v.days) || [];
+    var maxN = 1; days.forEach(function (d) { if ((d.n | 0) > maxN) maxN = d.n | 0; });
+    var dow = ['일', '월', '화', '수', '목', '금', '토'];
+    var h = '<div class="adm-cols visit-cols">';
+    for (var i = 0; i < days.length; i++) {
+      var d = days[i] || {}, n = d.n | 0, hits = d.h | 0;
+      var dt = new Date(String(d.day || '') + 'T00:00:00+09:00');
+      var lbl = isNaN(dt.getTime()) ? '-' : dow[dt.getDay()];
+      var pct = n ? Math.max(14, Math.round(n / maxN * 100)) : 4;
+      h += '<div class="ac-col vc-col' + (i === days.length - 1 ? ' today' : '') + '" title="' + esc(d.day || '') + ' · 👥 ' + n + ' · 👣 ' + hits + '">' +
+        '<div class="ac-stack"><i class="ac-vis" style="height:' + pct + '%"></i></div>' +
+        '<span class="ac-v">' + n + '</span><em>' + lbl + '</em></div>';
+    }
+    h += '</div>';
+    return h;
+  }
+  function visitOnlineTxt() {
+    var ol = Mod.onlineList(), lobbyN = 0, roomN = 0;
+    for (var i = 0; i < ol.length; i++) { if (ol[i].where === 'lobby') lobbyN++; else if (ol[i].where === 'room' || ol[i].where === 'match') roomN++; }
+    return { n: ol.length, sub: '로비 ' + lobbyN + ' · 대전 ' + roomN };
+  }
+  function sacVisitHtml() {
+    var v = Supa.ui.visits, on = visitOnlineTxt();
+    var h = '<div class="adm-stats adm-visits" id="admVisits">';
+    h += '<div class="adm-stats-head"><b>👣 방문자 현황</b><em>' + (v && v.ok ? ('오늘 ' + esc(String(v.day || '')) + ' · KST 기준') : '불러오는 중...') + '</em></div>';
+    h += '<div class="sac-kpis visit-kpis">' +
+      '<div class="sac-kpi blue visit-kpi"><span>👥 총 방문</span><b id="visitTotalVal">' + (v && v.ok ? fmt(v.total) : '-') + '</b><small>누적 방문 ' + (v && v.ok ? fmt(v.total_hits) : '-') + '회</small></div>' +
+      '<div class="sac-kpi green visit-kpi"><span>📅 오늘 방문</span><b id="visitTodayVal">' + (v && v.ok ? fmt(v.today) : '-') + '</b><small>오늘 ' + (v && v.ok ? fmt(v.today_hits) : '-') + '회</small></div>' +
+      '<div class="sac-kpi gold visit-kpi"><span>🟢 실시간 동접</span><b id="visitOnlineVal">' + fmt(on.n) + '</b><small id="visitOnlineSub">' + on.sub + '</small></div>' +
+      '</div>';
+    if (v && v.ok) {
+      h += '<section class="adm-chart adm-week visit-week"><h5>📈 최근 7일 방문자 추이</h5>' + visitDaysHtml(v) +
+        '<div class="adm-legend"><span><i class="lg vis"></i>일별 방문자</span><span>막대 위 숫자 = 그날 방문자 수</span></div></section>';
+    } else if (v && !v.ok) {
+      h += '<div class="auth-note">방문 통계를 불러오지 못했어요' + (v.error ? ' · ' + esc(String(v.error)) : '') + '</div>';
+    }
+    h += '</div>';
+    return h;
+  }
+  function visitTicker() {
+    if (!(Supa.ui.view === 'admin' && Supa.ui.adminTab === 'stats' && Supa.isAdminSession())) return;
+    var on = visitOnlineTxt();
+    var el = $('visitOnlineVal'); if (el) el.textContent = fmt(on.n);
+    var sub = $('visitOnlineSub'); if (sub) sub.textContent = on.sub;
+  }
+
   function sacStatsHtml(owner, st) {
     var stt = Supa.ui.stats;
     var h = '<div class="sac-panel" data-sac-panel="stats">';
+    h += sacVisitHtml();
     if (!stt) h += '<div class="auth-note">통계 불러오는 중...</div>';
     else {
       var top = stt.top_player ? (esc(stt.top_player.nickname) + ' · ' + fmt(stt.top_player.rp) + ' RP') : '-';
@@ -1280,7 +1350,9 @@ window.RA = window.RA || {};
   /* live online changes → refresh dashboard dots / online filter list */
   try {
     Mod.onChange(function () {
-      if (!(Supa.ui.view === 'admin' && Supa.ui.adminTab === 'players' && Supa.isAdminSession())) return;
+      if (!Supa.isAdminSession()) return;
+      if (Supa.ui.view === 'admin' && Supa.ui.adminTab === 'stats') { visitTicker(); return; }
+      if (!(Supa.ui.view === 'admin' && Supa.ui.adminTab === 'players')) return;
       if ((Supa.ui.dash.filter || 'all') === 'online') dashPaintList(); else dashTicker();
     });
   } catch (eModOn) {}
@@ -1380,6 +1452,14 @@ window.RA = window.RA || {};
         if (Supa.ui.view === 'admin' && Supa.ui.adminTab === 'players') Supa.rerender();
       } else sessionLost(r);
     });
+    if (Supa.isOwner()) {
+      Supa.adminVisitStats().then(function (r) {
+        Supa.ui.visits = (r && typeof r === 'object') ? r : { ok: false };
+        if (Supa.ui.view === 'admin' && (Supa.ui.adminTab === 'stats' || Supa.ui.adminTab === 'players')) Supa.rerender();
+      });
+    } else {
+      Supa.ui.visits = { ok: false, error: '방문 통계는 최고관리자 전용입니다' };
+    }
     if (Supa.ui.adminTab === 'audit' || Supa.ui.audit === null) loadAudit();
   }
   Supa.loadAdminData = loadAdminData;
@@ -1422,7 +1502,7 @@ window.RA = window.RA || {};
       Supa.ui.busy = false;
       if (r && r.ok && r.token) {
         setAdminSession({ token: r.token, role: r.role || 'owner', label: r.label || '최고관리자' });
-        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null;
+        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null;
         Supa.ui.settingsDraft = null; Supa.ui.msg = ''; Supa.ui.msgCls = '';
         Supa.ui.view = 'admin';
         Supa.rerender();
@@ -1442,7 +1522,7 @@ window.RA = window.RA || {};
       Supa.ui.busy = false;
       if (r && r.ok && r.token) {
         setAdminSession({ token: r.token, role: 'sub', label: r.label || IDN.nickname });
-        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null;
+        Supa.ui.adminTab = 'stats'; Supa.ui.players = null; Supa.ui.stats = null; Supa.ui.visits = null;
         Supa.ui.settingsDraft = null; Supa.ui.msg = ''; Supa.ui.msgCls = '';
         Supa.ui.view = 'admin';
         Supa.rerender();

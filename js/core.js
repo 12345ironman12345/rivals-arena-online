@@ -2776,26 +2776,49 @@ window.RA = window.RA || {};
       card.dataset.rarity = rar.id;
       var btnCls = equipped ? 'equipped' : (owned ? 'owned' : 'locked');
       var adm2 = Core.canCheat();
-      var btnTxt = equipped ? '<svg class="ic"><use href="#i-check"></use></svg> 장착 중' : (owned ? '장착' : '<svg class="ic"><use href="#i-pickles"></use></svg>' + Core.priceLabelHtml(sk.price, adm2));
+      /* v22.2 — pattern skins unlock with 🔑 Keys (play-earned); legacy Riva price kept as fallback */
+      var skKp = sk.keyPrice || 0;
+      var skPrice = Core.priceOf(sk.price || 0);
+      var btnTxt = equipped ? '<svg class="ic"><use href="#i-check"></use></svg> 장착 중' : (owned ? '장착' :
+        (skKp > 0 ? '<svg class="ic"><use href="#i-key"></use></svg>' + (adm2 ? '∞' : skKp) : '<svg class="ic"><use href="#i-pickles"></use></svg>' + Core.priceLabelHtml(sk.price, adm2)));
       var skArt = (RA.WeaponArt && RA.WeaponArt.svg) ? RA.WeaponArt.svg(wid, sk, { cls: 'wa-svg wa-card-svg' }) : '<svg viewBox="0 0 64 24" style="color:' + sk.accent + '"><use href="#i-' + w.icon + '"></use></svg>';
       var html = '<div class="skin-preview">' +
         '<span class="rar-badge">' + rar.name + '</span>' +
+        (sk.pat ? '<span class="pat-badge">✦ PATTERN</span>' : '') +
         skArt +
         '</div><div class="skin-body"><div class="skin-name"><b>' + sk.name + '</b><em>' + sk.sub + ' · ' + rar.en + '</em></div><div class="skin-desc">' + sk.desc + ' · ' + w.name + '</div>';
       html += '<button class="skin-btn ' + btnCls + '" data-act-skin="' + sk.id + '">' + btnTxt + '</button></div>';
       card.innerHTML = html;
-      card.querySelector('.skin-preview').style.background = 'radial-gradient(ellipse at 50% 62%, #ffffff 0%, #eef5fd 52%, ' + sk.accent + '66 100%), linear-gradient(160deg, #f7fbff, ' + sk.dark + '22)';
+      card.querySelector('.skin-preview').style.background = (sk.bg ? sk.bg + ', ' : '') + 'radial-gradient(ellipse at 50% 62%, rgba(255,255,255,.72) 0%, rgba(238,245,253,.5) 52%, ' + sk.accent + '66 100%), linear-gradient(160deg, #f7fbff, ' + sk.dark + '22)';
       card.querySelector('.skin-btn').addEventListener('click', function (ev) {
         ev.stopPropagation();
         if (equipped) return;
-        var skPrice = Core.priceOf(sk.price);
         if (owned) {
           Core.saveSet('skin_' + wid, sk.id); RA.Sfx.play('equip'); toast(sk.name + ' 스킨 장착 완료'); renderArmory(); drawShowcase();
-        } else if (Core.canCheat() || s.coins >= skPrice) {
-          if (!Core.canCheat()) { s.coins -= skPrice; Core.saveSet('coins', s.coins); }
+          return;
+        }
+        if (Core.canCheat()) {
           Core.saveSet('skin_own_' + sk.id, 1); Core.saveSet('skin_' + wid, sk.id);
           Core.questEvent('purchase', 1);
-          RA.Sfx.play('buy'); toast(sk.name + ' 스킨 해금 · 장착 완료!' + (Core.canCheat() ? ' (관리자 ∞ 해금)' : '')); renderArmory(); drawShowcase();
+          RA.Sfx.play('buy'); toast(sk.name + ' 스킨 해금 · 장착 완료! (관리자 ∞ 해금)'); renderArmory(); drawShowcase();
+          return;
+        }
+        if (skKp > 0) {
+          if (s.keys >= skKp) {
+            Core.addKeys(-skKp);
+            Core.saveSet('skin_own_' + sk.id, 1); Core.saveSet('skin_' + wid, sk.id);
+            Core.questEvent('purchase', 1);
+            RA.Sfx.play('buy'); toast(sk.name + ' 스킨 해금 · 장착 완료! · 🔑 ' + skKp + ' 사용'); renderArmory(); drawShowcase();
+          } else {
+            RA.Sfx.play('deny'); toast('열쇠가 부족합니다 · 🔑 ' + (skKp - (s.keys || 0)) + '개 더 필요');
+          }
+          return;
+        }
+        if (s.coins >= skPrice) {
+          s.coins -= skPrice; Core.saveSet('coins', s.coins);
+          Core.saveSet('skin_own_' + sk.id, 1); Core.saveSet('skin_' + wid, sk.id);
+          Core.questEvent('purchase', 1);
+          RA.Sfx.play('buy'); toast(sk.name + ' 스킨 해금 · 장착 완료!'); renderArmory(); drawShowcase();
         } else {
           RA.Sfx.play('deny'); toast('리바가 부족합니다 · ' + (skPrice - s.coins) + ' 리바 더 필요');
         }

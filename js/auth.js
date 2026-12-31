@@ -309,7 +309,9 @@ window.RA = window.RA || {};
       var skinMap = {}; ownSkins.forEach(function (id) { skinMap[id] = 1; });
       if (RA.SKINS) {
         RA.SKINS.forEach(function (sk) {
-          var own = sk.price === 0 || sk.id === 'classic' || !!skinMap[sk.id];
+          var freeSk = sk.price === 0 || sk.id === 'classic';
+          // v22.2 — key-bought pattern skins stay owned on this device even if the old profile lacks the list
+          var own = freeSk || !!skinMap[sk.id] || (sk.keyPrice ? !!s['skin_own_' + sk.id] : false);
           s['skin_own_' + sk.id] = own ? 1 : 0;
           try {
             if (own) acctSet('ra_skin_own_' + sk.id, '1');

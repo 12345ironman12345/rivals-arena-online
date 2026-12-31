@@ -462,7 +462,143 @@ window.RA = window.RA || {};
   var FS_WORLD = [
     FS_PREC,
     'varying vec3 vN; varying vec2 vUV; varying vec4 vCol; varying float vTile; varying float vFog; varying vec3 vWP;',
-    'uniform sampler2D uTex; uniform vec3 uFog; uniform vec3 uLight; uniform float uTime; uniform float uAlpha; uniform vec3 uCam; uniform float uFlash;',
+    'uniform sampler2D uTex; uniform vec3 uFog; uniform vec3 uLight; uniform float uTime; uniform float uAlpha; uniform vec3 uCam; uniform float uFlash; uniform float uSkin;',
+    /* ---- v22.2 WEAPON SKIN PATTERNS (procedural, viewmodel-only: uSkin = skin.pat) ---- */
+    'float skHash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
+    'float skNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
+    '  float a = skHash(i), b = skHash(i + vec2(1.0, 0.0)), c = skHash(i + vec2(0.0, 1.0)), d = skHash(i + vec2(1.0, 1.0));',
+    '  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }',
+    'vec3 skRainbow(float t){ return 0.55 + 0.45 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67))); }',
+    'void skinApply(inout vec3 base, inout vec3 emis, vec2 u, float m, float tm){',
+    '  if (m < 1.5) {',                                     /* 1 neon — glowing lattice */
+    '    vec2 g = u * 72.0;',
+    '    float l1 = smoothstep(0.40, 0.50, abs(fract(g.x + sin(g.y * 0.55) * 0.35) - 0.5));',
+    '    float l2 = smoothstep(0.40, 0.50, abs(fract(g.y) - 0.5));',
+    '    float ln = max(l1, l2);',
+    '    float pulse = 0.6 + 0.4 * sin(tm * 4.0 + u.x * 40.0 + u.y * 25.0);',
+    '    base *= 0.55 + 0.30 * ln;',
+    '    emis += vec3(0.05, 0.85, 1.0) * ln * pulse * 0.55;',
+    '  } else if (m < 2.5) {',                              /* 2 crimson — energy veins */
+    '    float n = skNoise(u * 68.0) + 0.5 * skNoise(u * 138.0);',
+    '    float v = clamp(1.0 - abs(n - 0.72) * 6.0, 0.0, 1.0);',
+    '    float pulse = 0.65 + 0.35 * sin(tm * 3.0 + u.x * 18.0);',
+    '    base *= 0.62 + 0.45 * v;',
+    '    base += vec3(0.25, 0.02, 0.05) * v;',
+    '    emis += vec3(1.0, 0.12, 0.22) * v * v * pulse * 0.55;',
+    '  } else if (m < 3.5) {',                              /* 3 gold — damascus waves */
+    '    float w = sin(u.x * 95.0 + sin(u.y * 80.0) * 2.4 + sin(u.x * 38.0 + u.y * 55.0) * 1.6);',
+    '    float w2 = sin(u.x * 210.0 + u.y * 130.0 + w * 1.2);',
+    '    float band = 0.5 + 0.5 * w, fine = 0.5 + 0.5 * w2;',
+    '    base = mix(base * 0.58, base * 1.30 + vec3(0.22, 0.16, 0.02), band * 0.72 + fine * 0.28);',
+    '    emis += vec3(0.25, 0.18, 0.03) * band * 0.22;',
+    '  } else if (m < 4.5) {',                              /* 4 cyber — PCB circuit */
+    '    vec2 g = u * 56.0; vec2 id = floor(g); vec2 f = fract(g); float h = skHash(id);',
+    '    float line = 0.0;',
+    '    if (h < 0.30) line = step(f.y, 0.16); else if (h < 0.55) line = step(f.x, 0.16);',
+    '    float pad = step(length(f - vec2(0.5)), 0.16) * step(h, 0.72);',
+    '    float tr = max(line, pad);',
+    '    float pulse = 0.7 + 0.3 * sin(tm * 5.0 + id.x * 1.7 + id.y * 2.3);',
+    '    base *= 0.42 + 0.25 * tr;',
+    '    emis += vec3(0.35, 0.55, 1.0) * tr * pulse * 0.62;',
+    '  } else if (m < 5.5) {',                              /* 5 ice — crystal facets */
+    '    vec2 g = u * 42.0;',
+    '    float f1 = abs(fract(g.x + g.y * 0.6) - 0.5) * 2.0;',
+    '    float f2 = abs(fract(g.x * 0.8 - g.y * 0.7 + 0.3) - 0.5) * 2.0;',
+    '    float facet = floor(fract(g.x * 0.5 + g.y * 0.5) * 3.0) / 3.0;',
+    '    float edge = smoothstep(0.86, 1.0, f1) + smoothstep(0.9, 1.0, f2);',
+    '    base = mix(base * 0.68, min(vec3(1.0), base * 1.35 + vec3(0.12, 0.18, 0.2)), facet);',
+    '    base += vec3(0.55, 0.85, 1.0) * edge * 0.35;',
+    '    emis += vec3(0.12, 0.35, 0.5) * edge * 0.25;',
+    '  } else if (m < 6.5) {',                              /* 6 sunset — warm gradient bands */
+    '    float t = fract(u.y * 26.0 + sin(u.x * 22.0) * 0.25 + tm * 0.05);',
+    '    vec3 c1 = vec3(1.0, 0.86, 0.35), c2 = vec3(1.0, 0.42, 0.12), c3 = vec3(0.85, 0.16, 0.42);',
+    '    vec3 grad = t < 0.5 ? mix(c1, c2, t * 2.0) : mix(c2, c3, (t - 0.5) * 2.0);',
+    '    base = mix(base, base * grad * 1.8, 0.62);',
+    '    emis += grad * 0.07;',
+    '  } else if (m < 7.5) {',                              /* 7 emerald — gem facets */
+    '    vec2 g = u * 52.0;',
+    '    float d1 = abs(fract(g.x + g.y * 0.5) - 0.5), d2 = abs(fract(g.x - g.y * 0.5) - 0.5);',
+    '    float edge = smoothstep(0.42, 0.5, d1) + smoothstep(0.42, 0.5, d2);',
+    '    float facet = skHash(floor(g * 0.5));',
+    '    base = mix(base * 0.6, base * 1.32, facet);',
+    '    base += vec3(0.22, 0.95, 0.55) * edge * 0.24;',
+    '    emis += vec3(0.05, 0.45, 0.22) * edge * 0.3 + vec3(0.02, 0.12, 0.06) * facet;',
+    '  } else if (m < 8.5) {',                              /* 8 midnight — dark carbon weave */
+    '    vec2 g = u * 85.0;',
+    '    float a1 = step(0.5, fract((g.x + g.y) * 0.5)); float a2 = step(0.5, fract((g.x - g.y) * 0.5));',
+    '    float weave = mix(a1, a2, step(0.5, fract((g.x + g.y) * 0.25)));',
+    '    base *= 0.52 + 0.32 * weave;',
+    '    emis += vec3(0.25, 0.35, 0.9) * smoothstep(0.9, 1.0, weave) * 0.07;',
+    '  } else if (m < 9.5) {',                              /* 9 prism / chroma — cycling rainbow */
+    '    vec3 rb = skRainbow(u.x * 1.6 + u.y * 1.1 + tm * 0.12);',
+    '    base = base * (0.55 + 0.80 * rb);',
+    '    emis += rb * 0.11;',
+    '  } else if (m < 10.5) {',                             /* 10 carbon — twill weave + silver thread */
+    '    vec2 g = u * 80.0;',
+    '    float chk = floor(mod(floor(g.x) + floor(g.y), 2.0));',
+    '    float tw = chk > 0.5 ? fract(g.x) : fract(g.y);',
+    '    float ridge = 0.5 + 0.5 * sin(tw * 18.85);',
+    '    float hi = smoothstep(0.72, 1.0, ridge) * (0.4 + 0.6 * chk);',
+    '    base *= 0.60 + 0.30 * ridge + 0.12 * chk;',
+    '    base += vec3(0.55, 0.6, 0.68) * hi * 0.28;',
+    '  } else if (m < 11.5) {',                             /* 11 galaxy — nebula + stars */
+    '    float n1 = skNoise(u * 22.0 + vec2(tm * 0.03, 0.0));',
+    '    float n2 = skNoise(u * 48.0 - vec2(0.0, tm * 0.02));',
+    '    vec3 neb = mix(vec3(0.20, 0.08, 0.55), vec3(0.55, 0.20, 0.85), n1);',
+    '    neb = mix(neb, vec3(0.10, 0.45, 0.85), n2 * 0.5);',
+    '    base = mix(base * 0.55, base * 1.2 + neb * 0.9, 0.72);',
+    '    vec2 sg = floor(u * 240.0);',
+    '    float sh = skHash(sg);',
+    '    float star = step(0.982, sh) * (0.55 + 0.45 * sin(tm * 6.0 + sh * 90.0));',
+    '    emis += vec3(0.85, 0.9, 1.0) * star * 1.4 + neb * 0.12;',
+    '  } else if (m < 12.5) {',                             /* 12 magma — glowing lava cracks */
+    '    float n = skNoise(u * 46.0 + vec2(0.0, tm * 0.05)) + 0.55 * skNoise(u * 95.0);',
+    '    float crack = clamp(1.0 - abs(n - 0.95) * 7.0, 0.0, 1.0);',
+    '    float pulse = 0.7 + 0.3 * sin(tm * 3.5 + u.x * 25.0 + u.y * 15.0);',
+    '    base *= 0.38; base += vec3(0.9, 0.25, 0.02) * crack;',
+    '    emis += vec3(1.0, 0.35, 0.05) * crack * crack * pulse * 1.1;',
+    '  } else if (m < 13.5) {',                             /* 13 tiger stripes */
+    '    float s1 = sin(u.x * 70.0 + sin(u.y * 35.0) * 2.6 + sin(u.x * 22.0) * 1.3);',
+    '    float stripe = smoothstep(0.10, 0.34, s1);',
+    '    base = mix(vec3(0.06, 0.05, 0.04), base * 1.35 + vec3(0.25, 0.16, 0.02), stripe);',
+    '  } else if (m < 14.5) {',                             /* 14 digital pixel camo */
+    '    vec2 g = u * 58.0; vec2 b2 = floor(g * 0.5);',
+    '    float h1 = skHash(g), h2 = skHash(b2 + 17.0);',
+    '    float cell = mix(h1, h2, step(0.5, fract((g.x + g.y) * 0.5)));',
+    '    float k = cell > 0.66 ? 1.45 : (cell > 0.36 ? 0.5 : 0.95);',
+    '    base = mix(base, base * k + vec3(0.04 * step(0.66, cell)), 0.85);',
+    '  } else if (m < 15.5) {',                             /* 15 hologram — rainbow scanlines */
+    '    float scan = 0.5 + 0.5 * sin(u.y * 170.0 - tm * 6.0);',
+    '    vec3 rb = skRainbow(u.x * 1.2 + u.y * 0.8 + tm * 0.25);',
+    '    base = base * (0.5 + 0.6 * scan) + rb * 0.35 * scan;',
+    '    emis += rb * (0.10 + 0.22 * scan);',
+    '  } else if (m < 16.5) {',                             /* 16 sakura — petals + gold flakes */
+    '    vec2 g = u * 34.0; vec2 id = floor(g); vec2 f = fract(g) - 0.5;',
+    '    float h = skHash(id); float ang = h * 6.2831; float cs = cos(ang), sn = sin(ang);',
+    '    vec2 r = vec2(f.x * cs - f.y * sn, f.x * sn + f.y * cs);',
+    '    float petal = smoothstep(0.42, 0.16, length(r * vec2(1.0, 1.9)));',
+    '    vec3 pink = mix(vec3(1.0, 0.55, 0.72), vec3(1.0, 0.88, 0.94), h);',
+    '    base = mix(base * 1.35 + vec3(0.30, 0.12, 0.18), pink * 1.25, 0.35 + petal * 0.6);',
+    '    emis += pink * (0.16 + petal * 0.22);',
+    '    float gold = step(0.94, skHash(floor(u * 140.0)));',
+    '    emis += vec3(1.0, 0.82, 0.35) * gold * 0.8;',
+    '  } else if (m < 17.5) {',                             /* 17 void — abyss swirl */
+    '    float sw = sin(u.x * 30.0 + sin(u.y * 26.0 + tm * 0.4) * 2.5 + tm * 0.2);',
+    '    float n = skNoise(u * 40.0 + vec2(sw * 0.5, 0.0));',
+    '    float core = smoothstep(0.55, 0.95, n);',
+    '    base *= 0.28 + 0.22 * n;',
+    '    emis += vec3(0.55, 0.18, 1.0) * core * 0.55 + vec3(0.15, 0.05, 0.4) * sw * 0.12;',
+    '  } else {',                                           /* 18 crimson dragon — scales */
+    '    vec2 g = u * 46.0; g.x += 0.5 * mod(floor(g.y), 2.0);',
+    '    vec2 f = fract(g) - vec2(0.5, 0.62);',
+    '    float r = length(f * vec2(1.0, 0.85));',
+    '    float edge = smoothstep(0.46, 0.40, r) * (1.0 - smoothstep(0.36, 0.30, r));',
+    '    float bodyS = smoothstep(0.5, 0.3, r);',
+    '    base = mix(base * 0.45, base * 1.22 + vec3(0.25, 0.02, 0.02), bodyS);',
+    '    base += vec3(0.95, 0.65, 0.2) * edge * 0.35;',
+    '    emis += vec3(0.9, 0.1, 0.08) * bodyS * 0.12 + vec3(1.0, 0.7, 0.2) * edge * 0.25;',
+    '  }',
+    '}',
     'void main(){',
     '  vec2 cell = vec2(mod(vTile, 4.0), floor(vTile / 4.0));',
     '  vec2 f = fract(vUV) * 0.96 + 0.02;',
@@ -500,9 +636,12 @@ window.RA = window.RA || {};
     '  base = clamp((base - 0.5) * 1.10 + 0.5, 0.0, 1.0);',
     '  float luma = dot(base, vec3(0.299, 0.587, 0.114));',
     '  base = clamp(mix(vec3(luma), base, 1.08), 0.0, 1.0);',
+    '  vec3 emis = vec3(0.0);',
+    '  if (uSkin > 0.5 && em < 0.5) skinApply(base, emis, vUV, uSkin, uTime);',
     '  vec3 litC = base * lit;',
     '  litC = litC / (1.0 + 0.22 * litC);',            // v22.0 — filmic highlight rolloff: bright whites keep texture + seams instead of clipping
     '  vec3 col = mix(min(vec3(1.06), litC), min(vec3(1.30), base * vec3(1.24, 1.21, 1.16) * pulse), em);',
+    '  col = min(vec3(1.0), col + emis);',
     '  if (gm > 0.5) col = min(vec3(1.0), base * (0.55 + 0.45 * diff + 0.22 * rim) + vec3(0.07, 0.09, 0.12));',
     /* muzzle flash light: warm pulse that briefly lights geometry around the camera */
     '  float fd = length(vWP - uCam);',
@@ -655,7 +794,8 @@ window.RA = window.RA || {};
         uFogDensity: gl.getUniformLocation(this.pWorld, 'uFogDensity'), uTex: gl.getUniformLocation(this.pWorld, 'uTex'),
         uFog: gl.getUniformLocation(this.pWorld, 'uFog'), uLight: gl.getUniformLocation(this.pWorld, 'uLight'),
         uTime: gl.getUniformLocation(this.pWorld, 'uTime'), uAlpha: gl.getUniformLocation(this.pWorld, 'uAlpha'),
-        uFlash: gl.getUniformLocation(this.pWorld, 'uFlash')
+        uFlash: gl.getUniformLocation(this.pWorld, 'uFlash'),
+        uSkin: gl.getUniformLocation(this.pWorld, 'uSkin')
       };
       this.pSky = this._compile(VS_SKY, FS_SKY);
       if (!this.pSky) return;
@@ -917,6 +1057,7 @@ window.RA = window.RA || {};
     gl.uniform1f(l.uTime, this.time);
     gl.uniform1f(l.uAlpha, 1.0);
     gl.uniform1f(l.uFlash, this._flash || 0);
+    gl.uniform1f(l.uSkin, 0.0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vboWorld);
     this._bindWorldAttribs();
     gl.drawArrays(gl.TRIANGLES, 0, this.worldCount);
@@ -939,6 +1080,7 @@ window.RA = window.RA || {};
     gl.uniform1f(l.uTime, this.time);
     gl.uniform1f(l.uAlpha, 0.5);
     gl.uniform1f(l.uFlash, this._flash || 0);
+    gl.uniform1f(l.uSkin, 0.0);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
@@ -950,7 +1092,7 @@ window.RA = window.RA || {};
     gl.uniform1f(l.uAlpha, 1.0);
   };
 
-  Renderer.prototype._drawArr = function (arr, count, vp, isVM) {
+  Renderer.prototype._drawArr = function (arr, count, vp, isVM, skinPat) {
     if (!this.ok || !count) return;
     var gl = this.gl, l = this.lWorld, m = this.map;
     gl.useProgram(this.pWorld);
@@ -963,6 +1105,7 @@ window.RA = window.RA || {};
       gl.uniform3f(l.uFog, 0, 0, 0);
       gl.uniform3f(l.uLight, 0.25, 0.65, 1.0);
       gl.uniform1f(l.uFlash, 0.0);
+      gl.uniform1f(l.uSkin, skinPat || 0.0);
     } else {
       gl.uniform1f(l.uFlash, this._flash || 0);
       gl.uniform3f(l.uCam, this.cam[0], this.cam[1], this.cam[2]);
@@ -995,11 +1138,11 @@ window.RA = window.RA || {};
     this._drawArr(arr, arr.length / 13, this.vp, false);
   };
 
-  Renderer.prototype.drawViewmodel = function (arr) {
+  Renderer.prototype.drawViewmodel = function (arr, skinPat) {
     if (!arr || !arr.length) return;
     var gl = this.gl;
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    this._drawArr(arr, arr.length / 13, this.proj, true);
+    this._drawArr(arr, arr.length / 13, this.proj, true, skinPat);
   };
 
   // Silent-failure guard: context lost / GL errors always switch to the 2D fallback.

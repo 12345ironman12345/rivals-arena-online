@@ -507,6 +507,68 @@ window.RA = window.RA || {};
     op_star_blaster: energy('star')
   };
 
+  /* ============================================================
+     v22.2 — SKIN PATTERN TILES · SVG <pattern> defs so the armory art shows real
+     weave / circuit / scales / nebula / lava textures instead of flat colours.
+     One tile per paint role (body B · dark D · accent A); `c` is that role's hex,
+     `sk` carries the skin palette for highlight colours.
+     ============================================================ */
+  function patTile(id, pat, c, sk, role) {
+    var lo = mix(c, '#000000', 0.45), hi = mix(c, '#ffffff', 0.55);
+    var gl = sk.glow || '#ffffff', ac = sk.accent || c;
+    var body = '';
+    var W = 14, H = 14, extra = '';
+    if (pat === 1) { W = 14; H = 14;
+      body = '<path d="M0 14 L14 0" stroke="' + mix(gl, '#ffffff', 0.35) + '" stroke-width="2.4" opacity=".9"/><circle cx="3.5" cy="3.5" r="1.3" fill="#ffffff" opacity=".9"/>';
+    } else if (pat === 2) { W = 18; H = 12;
+      body = '<path d="M0 6 Q4.5 1 9 6 T18 6" fill="none" stroke="' + mix(ac, '#ff9db0', 0.4) + '" stroke-width="2.4" opacity=".9"/><path d="M0 11 Q4.5 7 9 11 T18 11" fill="none" stroke="' + lo + '" stroke-width="1.6" opacity=".8"/>';
+    } else if (pat === 3) { W = 16; H = 10;
+      body = '<path d="M0 3 Q4 0 8 3 T16 3" fill="none" stroke="' + mix(ac, '#fff3b0', 0.55) + '" stroke-width="2.2"/><path d="M0 8 Q4 5 8 8 T16 8" fill="none" stroke="' + lo + '" stroke-width="2.2"/><path d="M0 5.5 H16" stroke="#fff6c8" stroke-width=".6" opacity=".7"/>';
+    } else if (pat === 4) { W = 16; H = 16;
+      body = '<path d="M2 2 H8 V8 H14" fill="none" stroke="#7df9ff" stroke-width="1.6"/><path d="M2 14 H8 V12" fill="none" stroke="#c77dff" stroke-width="1.4" opacity=".9"/><circle cx="2" cy="2" r="1.9" fill="#d8fdff"/><circle cx="14" cy="8" r="1.6" fill="#d8fdff"/><circle cx="8" cy="12" r="1.4" fill="#e3c8ff"/>';
+    } else if (pat === 5) { W = 16; H = 16;
+      body = '<path d="M0 16 L8 0 L16 16 Z" fill="#dff8ff" opacity=".42"/><path d="M0 0 L4 6 L0 12 Z" fill="#ffffff" opacity=".62"/><path d="M16 0 L12 4 L16 10 Z" fill="' + mix(ac, '#ffffff', 0.3) + '" opacity=".6"/><path d="M8 0 L11 6" stroke="#ffffff" stroke-width=".8" opacity=".8"/>';
+    } else if (pat === 6) { W = 18; H = 12;
+      body = '<rect x="0" y="0" width="18" height="4" fill="#ffd99e" opacity=".82"/><rect x="0" y="4" width="18" height="4" fill="#ff8a3d" opacity=".82"/><rect x="0" y="8" width="18" height="4" fill="#a1264f" opacity=".82"/>';
+    } else if (pat === 7) { W = 14; H = 14;
+      body = '<path d="M7 0 L14 7 L7 14 L0 7 Z" fill="' + mix(ac, '#ffffff', 0.4) + '" opacity=".5"/><path d="M7 3 L11 7 L7 11 L3 7 Z" fill="' + lo + '" opacity=".62"/><path d="M7 0 L7 3 M14 7 L11 7 M7 14 L7 11 M0 7 L3 7" stroke="#c8ffe2" stroke-width=".7" opacity=".8"/>';
+    } else if (pat === 8) { W = 8; H = 8;
+      body = '<path d="M0 8 L8 0" stroke="' + mix(ac, '#ffffff', 0.15) + '" stroke-width="1.4" opacity=".62"/><path d="M0 0 L8 8" stroke="#05070c" stroke-width="1.4" opacity=".8"/>';
+    } else if (pat === 9) { W = 24; H = 16;
+      body = '<rect x="0" y="0" width="4" height="16" fill="#ff5cf0" opacity=".88"/><rect x="4" y="0" width="4" height="16" fill="#ffe45c" opacity=".88"/><rect x="8" y="0" width="4" height="16" fill="#7df9ff" opacity=".88"/><rect x="12" y="0" width="4" height="16" fill="#8f7bff" opacity=".88"/><rect x="16" y="0" width="4" height="16" fill="#ff5c8a" opacity=".88"/><rect x="20" y="0" width="4" height="16" fill="#5cffc8" opacity=".88"/>';
+      extra = '<animateTransform attributeName="patternTransform" type="translate" from="0 0" to="24 0" dur="4s" repeatCount="indefinite"/>';
+    } else if (pat === 10) { W = 10; H = 10;
+      body = '<path d="M0 10 L10 0" stroke="' + mix(c, '#ffffff', 0.28) + '" stroke-width="2.2"/><path d="M0 0 L10 10" stroke="' + mix(c, '#000000', 0.62) + '" stroke-width="1.6"/><path d="M1 4 H4 M6 9 H9" stroke="#c7d2df" stroke-width=".8" opacity=".85"/>';
+    } else if (pat === 11) { W = 20; H = 20;
+      body = '<circle cx="6" cy="6" r="5.2" fill="#7a4dff" opacity=".55"/><circle cx="15" cy="14" r="4.6" fill="#2e8fd6" opacity=".5"/><circle cx="4" cy="15" r=".9" fill="#fff"/><circle cx="12" cy="4" r=".8" fill="#fff"/><circle cx="17" cy="9" r=".7" fill="#d6c8ff"/><circle cx="9" cy="12" r=".6" fill="#fff"/><circle cx="18" cy="18" r=".5" fill="#fff"/>';
+      extra = '<animateTransform attributeName="patternTransform" type="translate" from="0 0" to="20 20" dur="9s" repeatCount="indefinite"/>';
+    } else if (pat === 12) { W = 16; H = 16;
+      body = '<path d="M0 4 L5 7 L3 11 L9 14 L16 11" fill="none" stroke="#ff7a1a" stroke-width="2.2"/><path d="M2 15 L7 9 L12 6 L16 2" fill="none" stroke="#ffcf4a" stroke-width="1.3" opacity=".9"/><circle cx="9" cy="14" r="1.4" fill="#ffe08a"/>';
+      extra = '<animate attributeName="opacity" values="1;.62;1" dur="1.8s" repeatCount="indefinite"/>';
+    } else if (pat === 13) { W = 12; H = 16;
+      body = '<path d="M2 0 Q6 4 2 8 Q-1 12 3 16" fill="none" stroke="' + mix(c, '#000000', 0.68) + '" stroke-width="4"/><path d="M9 0 Q13 4 9 8 Q6 12 10 16" fill="none" stroke="' + mix(c, '#000000', 0.68) + '" stroke-width="3"/>';
+    } else if (pat === 14) { W = 12; H = 12;
+      body = '<rect x="0" y="0" width="6" height="6" fill="#97a86b" opacity=".88"/><rect x="6" y="6" width="6" height="6" fill="#20261c" opacity=".88"/><rect x="6" y="0" width="6" height="3" fill="#3f4a2e" opacity=".8"/><rect x="0" y="8" width="3" height="4" fill="#c6d6a0" opacity=".7"/>';
+    } else if (pat === 15) { W = 16; H = 10;
+      body = '<rect x="0" y="0" width="16" height="2" fill="#62f0ff" opacity=".85"/><rect x="0" y="2" width="16" height="2" fill="#c77dff" opacity=".72"/><rect x="0" y="4" width="16" height="2" fill="#ff9df5" opacity=".72"/><rect x="0" y="6" width="16" height="2" fill="#ffe45c" opacity=".72"/><rect x="0" y="8" width="16" height="2" fill="#62f0ff" opacity=".7"/>';
+      extra = '<animateTransform attributeName="patternTransform" type="translate" from="0 0" to="0 10" dur="1.4s" repeatCount="indefinite"/>';
+    } else if (pat === 16) { W = 16; H = 16;
+      body = '<circle cx="5" cy="5" r="3.3" fill="#ffe3ee" opacity=".95"/><circle cx="5" cy="5" r="1.2" fill="#ff8fb1"/><circle cx="12" cy="11" r="2.7" fill="#fff6fa" opacity=".92"/><circle cx="12" cy="11" r=".9" fill="#ffc0d6"/><circle cx="13" cy="3" r=".9" fill="#ffd34d"/><circle cx="2" cy="13" r=".7" fill="#ffd34d"/>';
+    } else if (pat === 17) { W = 18; H = 18;
+      body = '<circle cx="9" cy="9" r="7" fill="none" stroke="#a76bff" stroke-width="2.2" opacity=".78"/><circle cx="9" cy="9" r="3.2" fill="#4b1f9e" opacity=".85"/><circle cx="9" cy="9" r="1.2" fill="#e3d1ff"/><circle cx="1" cy="1" r=".7" fill="#c9a6ff"/>';
+    } else if (pat === 18) { W = 12; H = 10;
+      body = '<path d="M0 10 A6 6 0 0 1 12 10" fill="' + mix(ac, '#000000', 0.35) + '" stroke="#ffcf6b" stroke-width="1.3"/><path d="M-6 5 A6 6 0 0 1 6 5" fill="none" stroke="#ffcf6b" stroke-width="1.1" opacity=".85"/><path d="M6 5 A6 6 0 0 1 18 5" fill="none" stroke="#ffcf6b" stroke-width="1.1" opacity=".85"/>';
+    }
+    if (!body) return '';
+    return '<pattern id="' + id + '" width="' + W + '" height="' + H + '" patternUnits="userSpaceOnUse">' +
+      '<rect width="' + W + '" height="' + H + '" fill="' + c + '"/>' + body + (extra || '') + '</pattern>';
+  }
+  function patDefs(uid, sk) {
+    var pat = sk.pat | 0;
+    if (!pat) return '';
+    return patTile('pB' + uid, pat, sk.body, sk, 'b') + patTile('pD' + uid, pat, sk.dark, sk, 'd') + patTile('pA' + uid, pat, sk.accent, sk, 'a');
+  }
+
   RA.WeaponArt = {
     has: function (wid) { return !!SPEC[wid]; },
     svg: function (wid, skin, opts) {
@@ -515,17 +577,21 @@ window.RA = window.RA || {};
       if (!fn) return '';
       var uid = 'wa' + (++UID);
       skin = skin || (RA.SKIN_BY_ID && RA.SKIN_BY_ID.classic) || { dark: '#2b3444', body: '#4a596e', accent: '#93abc6', glow: '#cfe6ff' };
+      var patOn = (skin.pat | 0) > 0;
       var c = {
         uid: uid, dark: skin.dark, body: skin.body, accent: skin.accent, glow: skin.glow,
         steel: mix(skin.accent, '#ffffff', 0.55), wood: mix(skin.dark, '#a06a38', 0.72),
         hi: mix(skin.body, '#ffffff', 0.66), tape: mix(skin.dark, '#000000', 0.4)
       };
+      // v22.2 — patterned skins paint body / dark / accent with SVG <pattern> tiles
+      if (patOn) { c.dark = 'url(#pD' + uid + ')'; c.body = 'url(#pB' + uid + ')'; c.accent = 'url(#pA' + uid + ')'; }
       var cls = opts.cls || 'wa-svg';
       var body = fn(c);
       return '<svg class="' + cls + '" viewBox="0 0 240 110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
         '<defs>' +
-        '<linearGradient id="ag' + uid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c.dark + '"/><stop offset=".5" stop-color="' + c.accent + '"/><stop offset="1" stop-color="' + c.dark + '"/></linearGradient>' +
-        '<linearGradient id="bg' + uid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + mix(c.body, '#ffffff', 0.18) + '"/><stop offset="1" stop-color="' + c.dark + '"/></linearGradient>' +
+        patDefs(uid, skin) +
+        '<linearGradient id="ag' + uid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + skin.dark + '"/><stop offset=".5" stop-color="' + skin.accent + '"/><stop offset="1" stop-color="' + skin.dark + '"/></linearGradient>' +
+        '<linearGradient id="bg' + uid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + mix(skin.body, '#ffffff', 0.18) + '"/><stop offset="1" stop-color="' + skin.dark + '"/></linearGradient>' +
         '<filter id="gl' + uid + '" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
         '</defs>' +
         '<ellipse cx="120" cy="98" rx="82" ry="6" fill="' + c.glow + '" opacity=".14"/>' +

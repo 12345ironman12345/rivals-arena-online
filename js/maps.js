@@ -2600,7 +2600,7 @@ window.RA = window.RA || {};
   RA.eligibleMaps = function (teamSize) {
     return (RA.MAP_ORDER || []).filter(function (id) { return RA.mapEligible(id, teamSize); });
   };
-  RA.VERSION = '25.0';
+  RA.VERSION = '26.0';
 
 
   /* ============================== WEAPONS (48) ============================== */
@@ -2786,7 +2786,7 @@ window.RA = window.RA || {};
   // catalogs, skin lists and store scans stay unchanged; they are merged in only at runtime
   // for verified admin/subadmin sessions.
   RA.OP_WEAPON_ORDER = ['op_railgun', 'op_mega_launcher', 'op_gold_minigun', 'op_lightsaber', 'op_blackhole_grenade', 'op_plasma_pistol', 'op_annihilator', 'op_orbital_laser', 'op_star_blaster'];
-  RA.VERSION = '25.0';
+  RA.VERSION = '26.0';
   RA.ALL_WEAPON_IDS = RA.WEAPON_ORDER.concat(RA.OP_WEAPON_ORDER);
   (function () {
     function op(id, name, code, slot, icon, o) {
@@ -2973,7 +2973,9 @@ window.RA = window.RA || {};
   /* v25.0 — skin-family decal glyphs + hitmarker/kill sound nuance tint.
      decal shapes: galaxy=star/nebula · magma=crack · ice=snowflake · sakura=petal · cyber/holo=hex circuit ·
      crimson_dragon/tiger=claw scratch · everything else = classic scorch ring. */
-  RA.SKIN_DECAL_SHAPE = { galaxy: 'star', magma: 'crack', ice: 'snow', sakura: 'petal', cyber: 'hex', holo: 'hex', crimson_dragon: 'claw', tiger: 'claw' };
+  /* v26.0 — 4 new decal glyphs (11 total): gold=crest (crown) · prism=prism (chroma) · void=void (accretion spiral) · pixel_camo=pixel (digital camo blocks) */
+  RA.SKIN_DECAL_SHAPE = { galaxy: 'star', magma: 'crack', ice: 'snow', sakura: 'petal', cyber: 'hex', holo: 'hex', crimson_dragon: 'claw', tiger: 'claw', gold: 'crest', prism: 'prism', void: 'void', pixel_camo: 'pixel' };
+  RA.DECAL_SHAPES = ['ring', 'star', 'crack', 'snow', 'petal', 'hex', 'claw', 'crest', 'prism', 'void', 'pixel'];
   RA.skinDecalShape = function (skin) {
     var id = (skin && typeof skin === 'object') ? skin.id : skin;
     return RA.SKIN_DECAL_SHAPE[id] || 'ring';

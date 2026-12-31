@@ -173,6 +173,9 @@ window.RA = window.RA || {};
     });
     var spc = parseInt(get('skin_preset_cur'), 10);
     s.skin_preset_cur = (spc >= 1 && spc <= 5) ? spc : 1;
+    /* v26.0 — bullet decal option: off / basic / long (default basic) */
+    var dcm = get('decal_mode');
+    s.decal_mode = (dcm === 'off' || dcm === 'long' || dcm === 'basic') ? dcm : 'basic';
     return s;
   }
   Core.saveSet = function (key, val) {
@@ -1665,6 +1668,8 @@ window.RA = window.RA || {};
       if (G.match && G.match.ffa) updateScoreboard(); // v5.0 — keep the FFA kill counter live
       if (G.match && G.match.gunGame && RA.FPS && RA.FPS.gunGameAdvance) { try { RA.FPS.gunGameAdvance(credit); } catch (eGg) {} }
       RA.Sfx.play('killChime', 0.9, (RA.FPS && RA.FPS.fxOf) ? RA.FPS.fxOf(weaponId).tint : '');
+      /* v26.0 — skin-coloured kill vignette pulse (gold mix on headshot) */
+      try { Core.killVignette(weaponId, !!isHead); } catch (eKv) {}
       /* v22.0 — hard-hitting kill feedback: single-kill confirm toast + hit-stop punch */
       if (!target.isPlayer) {
         Core.showElim(target.name, !!isHead, wname || '', false, weaponId);
@@ -1718,6 +1723,33 @@ window.RA = window.RA || {};
     var wspec = RA.WEAPONS[wid];
     var wicon = wspec ? wspec.icon : (wid || 'ar');
     addKillfeed(kName || 'PLAYER', kTeam || 0, vName || 'PLAYER', vTeam || 1, wid || 'ar', wicon, wspec ? wspec.label : 'AR', !!isHead, !!isMe, !!isBackstab);
+  };
+  /* v26.0 — kill vignette pulse: a very short skin-coloured edge flash on an elimination
+     (0.28s · headshot 0.34s with a gold mix). Subtle and sleek — does not cover the play area. */
+  function kvHexA(hex, a) {
+    try {
+      var h = String(hex || '#ffffff').replace('#', '');
+      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+      var n = parseInt(h, 16); if (isNaN(n)) return 'rgba(255,255,255,' + a + ')';
+      return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+    } catch (e) { return 'rgba(255,255,255,' + a + ')'; }
+  }
+  Core.killVignette = function (weaponId, isHead) {
+    var el = $('killVig'); if (!el) return null;
+    var col = '#ffffff', gold = '#ffd23f';
+    try {
+      var sk = RA.SKIN_BY_ID[(G.save && G.save['skin_' + weaponId]) || 'classic'] || RA.SKINS[0];
+      var fx = (RA.FPS && RA.FPS.skinFx) ? RA.FPS.skinFx(sk) : (sk && sk.fx);
+      col = (fx && (fx.feed || fx.hm || fx.tr)) || '#ffffff';
+    } catch (e1) {}
+    el.style.setProperty('--kv', col);
+    el.style.background = isHead
+      ? ('radial-gradient(ellipse at center, rgba(0,0,0,0) 44%, ' + kvHexA(col, 0.46) + ' 72%, ' + kvHexA(gold, 0.78) + ' 100%)')
+      : ('radial-gradient(ellipse at center, rgba(0,0,0,0) 50%, ' + kvHexA(col, 0.6) + ' 100%)');
+    el.classList.toggle('hs', !!isHead);
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    G.killVig = { weapon: weaponId || '', head: !!isHead, color: col, gold: !!isHead, dur: isHead ? 0.34 : 0.28, at: Date.now() };
+    return G.killVig;
   };
   Core.showHitmarker = function (head, kill, backstab, weaponId) {
     if (!hitmarkerEl) return;
@@ -2393,6 +2425,11 @@ window.RA = window.RA || {};
     html += Core.playerStatsCardHtml();
     html += '<div class="set-row"><div class="sl"><b>조준 감도</b><span>마우스 · 터치 드래그 민감도</span></div><div style="display:flex;align-items:center;gap:8px"><input type="range" class="slider" id="setSens" min="0.4" max="2.4" step="0.1" value="' + s.sens + '"><span class="sens-val" id="setSensVal">' + Number(s.sens).toFixed(1) + 'x</span></div></div>';
     html += '<div class="set-row"><div class="sl"><b>사운드</b><span>효과음 켜기 / 끄기</span></div><button class="switch' + (s.sound ? ' on' : '') + '" id="swSound" aria-label="사운드"></button></div>';
+    /* v26.0 — bullet decal option: 끄기 / 기본 / 길게 */
+    var DCAL = [['off', '끄기'], ['basic', '기본'], ['long', '길게']];
+    var dcmCur = (s.decal_mode === 'off' || s.decal_mode === 'long') ? s.decal_mode : 'basic';
+    html += '<div class="set-row"><div class="sl"><b>탄착 데칼</b><span>벽·바닥에 남는 총알 자국 · 끄기 / 기본 / 길게</span></div><div class="set-langs" id="setDecal">' +
+      DCAL.map(function (d) { return '<button type="button" class="set-lang-btn set-decal-btn' + (dcmCur === d[0] ? ' on' : '') + '" data-decal="' + d[0] + '" aria-pressed="' + (dcmCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
     // v9.0 — language picker (ko · en · ja · zh)
     var curLang = (RA.I18n && RA.I18n.getLang) ? RA.I18n.getLang() : 'ko';
     var LANGS4 = [['ko', '🇰🇷', '한국어'], ['en', '🇺🇸', 'English'], ['ja', '🇯🇵', '日本語'], ['zh', '🇨🇳', '中文']];
@@ -2421,6 +2458,18 @@ window.RA = window.RA || {};
     paint();
     sl.addEventListener('input', function () { paint(); G.save.sens = parseFloat(sl.value); Core.saveSet('sens', G.save.sens); });
     $('swSound').addEventListener('click', function () { var v = G.save.sound ? 0 : 1; G.save.sound = v; Core.saveSet('sound', v); RA.Sfx.setEnabled(!!v); this.classList.toggle('on', !!v); if (v) RA.Sfx.play('ui'); });
+    /* v26.0 — decal mode buttons (off / basic / long) */
+    var setDecal = $('setDecal');
+    if (setDecal) setDecal.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-decal]') : null;
+      if (!b) return;
+      var dm = b.getAttribute('data-decal');
+      if (dm !== 'off' && dm !== 'long') dm = 'basic';
+      G.save.decal_mode = dm;
+      Core.saveSet('decal_mode', dm);
+      Array.prototype.forEach.call(setDecal.querySelectorAll('.set-decal-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      RA.Sfx.play('ui');
+    });
     var swAuto = $('swAuto');
     if (swAuto) swAuto.addEventListener('click', function () { var v = G.save.autofire ? 0 : 1; G.save.autofire = v; Core.saveSet('autofire', v); this.classList.toggle('on', !!v); RA.Sfx.play('ui'); });
     var setAuthBtn = $('setAuthBtn');
@@ -2718,6 +2767,23 @@ window.RA = window.RA || {};
      ============================================================ */
   function skinOwnedBy(s, sk) { return !!sk && (sk.id === 'classic' || !!s['skin_own_' + sk.id]); }
   function sktEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  Core.skinPresetPeek = function (code) {
+    /* v26.0 — parse a share code WITHOUT applying it (used by the ?preset= link confirm modal) */
+    code = String(code == null ? '' : code).trim();
+    if (code.length < 10 || code.length > 4096) return { ok: false, error: 'BAD_CODE' };
+    var mm = /^RA-P([1-5]):([A-Za-z0-9_-]+)$/.exec(code);
+    if (!mm) return { ok: false, error: 'BAD_FORMAT' };
+    var payload;
+    try { payload = JSON.parse(sktB64Dec(mm[2])); } catch (e) { return { ok: false, error: 'BAD_DATA' }; }
+    if (!payload || typeof payload !== 'object' || !payload.s || typeof payload.s !== 'object' || Array.isArray(payload.s)) return { ok: false, error: 'BAD_DATA' };
+    var srcSlot = parseInt(mm[1], 10), list = [];
+    RA.ALL_WEAPON_IDS.forEach(function (wid) {
+      var sid = payload.s[wid];
+      if (typeof sid === 'string' && sid !== 'classic' && Object.prototype.hasOwnProperty.call(RA.SKIN_BY_ID, sid)) list.push({ wid: wid, sid: sid });
+    });
+    var nm = (typeof payload.n === 'string' ? payload.n : '').replace(/\s+/g, ' ').trim().slice(0, 12);
+    return { ok: true, slot: srcSlot, name: nm, count: list.length, items: list };
+  };
   function skinPresetMap(slot) {
     try {
       var raw = G.save['skin_preset_' + slot];
@@ -2862,6 +2928,7 @@ window.RA = window.RA || {};
     h += '<div class="skt-row skt-share-row">' +
       '<span class="skt-lbl">공유</span>' +
       '<button type="button" class="skt-btn" id="skinPresetExport" title="현재 프리셋을 공유 코드로 복사">📤 코드 복사</button>' +
+      '<button type="button" class="skt-btn" id="skinPresetLink" title="현재 프리셋을 ?preset= 공유 링크로 복사">🔗 링크 복사</button>' +
       '<input type="text" id="skinPresetCodeIn" class="skt-name-in skt-code-in" maxlength="2048" placeholder="공유 코드 붙여넣기 (RA-P1:...)" aria-label="프리셋 공유 코드" autocomplete="off">' +
       '<button type="button" class="skt-btn" id="skinPresetImport" title="공유 코드를 불러와 프리셋에 저장">📥 코드 불러오기</button>' +
       '</div>';
@@ -2948,7 +3015,100 @@ window.RA = window.RA || {};
       toast('프리셋 ' + res.slot + ' 불러오기 완료 · ' + res.count + '개 무기 스킨');
       renderArmory(); drawShowcase();
     });
+    /* v26.0 — share link: ?preset=RA-P... URL (opens a confirm modal on visit, never auto-applies) */
+    var blk = el.querySelector('#skinPresetLink');
+    if (blk) blk.addEventListener('click', function () {
+      var slot = G.armorySkinPreset || 1;
+      var code = Core.skinPresetExport(slot);
+      if (!code) { RA.Sfx.play('deny'); toast('프리셋 ' + slot + '이 비어 있습니다 · 먼저 💾 저장하세요'); return; }
+      var link = Core.skinPresetLink(slot);
+      var inp = el.querySelector('#skinPresetCodeIn'); if (inp) inp.value = code;
+      var done = function () { RA.Sfx.play('ui'); toast('프리셋 ' + slot + ' 공유 링크 복사 완료!'); };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(done).catch(function () { sktLegacyCopy(link); done(); });
+        } else { sktLegacyCopy(link); done(); }
+      } catch (eCopy2) { sktLegacyCopy(link); done(); }
+    });
   }
+
+  /* ============================================================
+     v26.0 — PRESET SHARE LINK: ?preset=RA-P... → confirm modal (적용 · 닫기)
+     ============================================================ */
+  Core.skinPresetLink = function (slot) {
+    var code = Core.skinPresetExport(slot);
+    if (!code) return '';
+    return location.origin + location.pathname + '?preset=' + encodeURIComponent(code);
+  };
+  function presetLinkCode() {
+    try {
+      var m = /[?&]preset=([^&#]*)/.exec(String(location.search || ''));
+      if (!m) return '';
+      return decodeURIComponent(m[1].replace(/\+/g, ' ')).trim();
+    } catch (e) { return ''; }
+  }
+  function stripPresetParam() {
+    try {
+      if (!/[?&]preset=/.test(location.search || '')) return;
+      if (window.history && history.replaceState) {
+        var u = new URL(location.href);
+        u.searchParams.delete('preset');
+        var qs = u.searchParams.toString();
+        history.replaceState(null, '', u.pathname + (qs ? '?' + qs : '') + u.hash);
+      }
+    } catch (e) {}
+  }
+  Core.openPresetLink = function (code) {
+    var pk = Core.skinPresetPeek(code);
+    if (!pk.ok) return false;
+    var nm = pk.name ? sktEsc(pk.name) : ('프리셋 ' + pk.slot);
+    var chips = pk.items.slice(0, 8).map(function (it) {
+      var w = RA.WEAPONS[it.wid], sk = RA.SKIN_BY_ID[it.sid];
+      return '<span class="pl-chip" style="--sc:' + sk.accent + '"><i></i>' + sktEsc((w && w.name) || it.wid) + ' · ' + sktEsc(sk.name) + '</span>';
+    }).join('');
+    if (pk.items.length > 8) chips += '<span class="pl-chip more">+' + (pk.items.length - 8) + '</span>';
+    var html = '<div class="modal-title"><div class="mt-kicker">SHARED SKIN PRESET</div><h2>🔗 스킨 프리셋 공유 링크</h2><p>프리셋 ' + pk.slot + ' · ' + nm + '</p></div>' +
+      '<div class="pl-body"><div class="pl-sum"><b>' + pk.count + '</b><span>개 무기 스킨이 적용됩니다 · 보유 중인 스킨만 반영</span></div>' +
+      (chips ? '<div class="pl-list">' + chips + '</div>' : '<div class="pl-empty">적용할 스킨이 없는 프리셋입니다</div>') +
+      '<p class="pl-note">링크로 접속해도 자동으로 적용되지 않습니다 · <b>적용</b>을 누르면 프리셋 ' + pk.slot + '에 저장되고 현재 스킨에 반영됩니다. (보유하지 않은 스킨은 제외)</p></div>' +
+      '<div class="modal-actions"><button class="mbtn" id="plClose">닫기</button><button class="mbtn primary" id="plApply">적용</button></div>';
+    openModal(html);
+    G.presetLink = { code: code, slot: pk.slot, name: pk.name, count: pk.count };
+    var bc = $('plClose'), ba = $('plApply'), mx = $('modalX');
+    if (mx) mx.addEventListener('click', function () { stripPresetParam(); });
+    if (bc) bc.addEventListener('click', function () { RA.Sfx.play('ui'); closeModal(); stripPresetParam(); });
+    if (ba) ba.addEventListener('click', function () {
+      var res = Core.skinPresetImport(code);
+      closeModal(); stripPresetParam();
+      if (!res.ok) { RA.Sfx.play('deny'); toast('공유 코드를 읽을 수 없습니다 · RA-P1:… 형식 확인'); return; }
+      RA.Sfx.play('equip'); toast('프리셋 ' + res.slot + ' 불러오기 완료 · ' + res.count + '개 무기 스킨');
+      if (Core.openSheet && G.screen === 'hub') { try { Core.openSheet('armory', { armoryTab: 'skins' }); } catch (eOs) {} }
+    });
+    return true;
+  };
+  Core.presetLinkBoot = function () {
+    var code = presetLinkCode();
+    if (!code) return false;
+    var pk = Core.skinPresetPeek(code);
+    if (!pk.ok) { stripPresetParam(); return false; }
+    var openedAt = 0, attempts = 0;
+    function show() {
+      attempts++;
+      try { Core.openPresetLink(code); openedAt = Date.now(); } catch (e) {}
+      setTimeout(verify, 800);
+    }
+    function verify() {
+      /* boot flows (hub fallback → toLobby) can close the modal right after opening — reopen briefly */
+      if (attempts >= 5) return;
+      if (!presetLinkCode()) return;            // applied / closed / dismissed → param stripped
+      var el = $('modal');
+      if (el && !el.classList.contains('hidden')) return;
+      if (Date.now() - openedAt > 2600) return;
+      show();
+    }
+    setTimeout(show, 1100);
+    return true;
+  };
 
   function renderArmory() {
     var s = G.save;
@@ -4116,6 +4276,84 @@ window.RA = window.RA || {};
   function crateSkinPool(rarity, patternOnly) {
     return RA.SKINS.filter(function (s) { return s.rarity === rarity && s.id !== 'classic' && (!patternOnly || (s.pat | 0) > 0); });
   }
+  /* ============================================================
+     v26.0 — 📊 내 상자 기록: personal crate history stored in ra_crate_history
+     { total, rare, epic, legendary, dupKeys, recent[20] = { t, kind, rar, name, skinId, dup, refund } }
+     ============================================================ */
+  var CRATE_HIST_MAX = 20;
+  function crateHistoryLoad() {
+    var h = null;
+    try { h = JSON.parse(Core.storageGet('ra_crate_history') || 'null'); } catch (e) { h = null; }
+    if (!h || typeof h !== 'object') h = {};
+    h.total = Math.max(0, parseInt(h.total, 10) || 0);
+    ['rare', 'epic', 'legendary'].forEach(function (r) { h[r] = Math.max(0, parseInt(h[r], 10) || 0); });
+    h.dupKeys = Math.max(0, parseInt(h.dupKeys, 10) || 0);
+    h.recent = Array.isArray(h.recent) ? h.recent.slice(0, CRATE_HIST_MAX) : [];
+    return h;
+  }
+  Core.crateHistory = crateHistoryLoad;
+  function crateHistoryReset() {
+    try { Core.storageRemove('ra_crate_history'); } catch (e) {}
+    G.crateHist = null;
+    return crateHistoryLoad();
+  }
+  Core.crateHistoryReset = crateHistoryReset;
+  function crateHistoryRecord(kind, reward) {
+    try {
+      var h = crateHistoryLoad();
+      var rar = (reward && reward.rarity) || 'common';
+      h.total++;
+      if (rar === 'rare' || rar === 'epic' || rar === 'legendary') h[rar]++;
+      if (reward.dup) h.dupKeys += (reward.refund || 1);
+      h.recent.unshift({
+        t: Date.now(), kind: kind || 'skin', rar: rar,
+        name: reward.skin ? reward.skin.name : String(reward.name || '').replace(' 스킨', ''),
+        skinId: reward.skin ? reward.skin.id : '', dup: !!reward.dup, refund: reward.dup ? (reward.refund || 1) : 0
+      });
+      if (h.recent.length > CRATE_HIST_MAX) h.recent.length = CRATE_HIST_MAX;
+      Core.storageSet('ra_crate_history', JSON.stringify(h));
+      G.crateHist = h;
+      return h;
+    } catch (e) { return null; }
+  }
+  function crateTimeStr(t) {
+    try {
+      var d = new Date(t), p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    } catch (e) { return ''; }
+  }
+  function renderCrateHistory() {
+    var el = $('crateHistory'); if (!el) return;
+    var h = crateHistoryLoad();
+    var o = '<div class="ch-head"><div class="ch-title"><b>📊 내 상자 기록</b><em>총 ' + h.total + '회 뽑기 · 최근 ' + CRATE_HIST_MAX + '건</em></div>' +
+      '<button type="button" class="skt-btn ch-reset" id="crateHistReset" title="내 상자 기록 지우기">🧹 기록 지우기</button></div>';
+    o += '<div class="ch-stats">' +
+      '<div class="ch-stat"><span>총 뽑기</span><b id="chTotal">' + h.total + '</b></div>' +
+      '<div class="ch-stat rare" style="--rc:' + RA.RARITIES.rare.color + '"><span>희귀</span><b id="chRare">' + h.rare + '</b></div>' +
+      '<div class="ch-stat epic" style="--rc:' + RA.RARITIES.epic.color + '"><span>영웅</span><b id="chEpic">' + h.epic + '</b></div>' +
+      '<div class="ch-stat legendary" style="--rc:' + RA.RARITIES.legendary.color + '"><span>전설</span><b id="chLegend">' + h.legendary + '</b></div>' +
+      '<div class="ch-stat keys"><span>중복 환급 🔑</span><b id="chDupKeys">' + h.dupKeys + '</b></div>' +
+      '</div>';
+    if (!h.recent.length) {
+      o += '<div class="ch-empty">아직 상자를 열지 않았습니다 · 상자를 열면 여기에 기록됩니다</div>';
+    } else {
+      o += '<div class="ch-recent">';
+      h.recent.forEach(function (r) {
+        var rar = RA.RARITIES[r.rar] || RA.RARITIES.common;
+        o += '<div class="ch-row rar-' + (r.rar || 'common') + '" style="--rc:' + rar.color + ';--rglow:' + rar.glow + '">' +
+          '<span class="ch-rar">' + rar.name + '</span><b>' + sktEsc(r.name || '-') + '</b>' +
+          '<span class="ch-tag ' + (r.dup ? 'dup' : 'new') + '">' + (r.dup ? '+' + (r.refund || 1) + ' 🔑' : 'NEW') + '</span>' +
+          '<em>' + crateTimeStr(r.t) + '</em></div>';
+      });
+      o += '</div>';
+    }
+    el.innerHTML = o;
+    var br = $('crateHistReset');
+    if (br) br.addEventListener('click', function () {
+      crateHistoryReset(); RA.Sfx.play('ui'); toast('내 상자 기록을 지웠습니다'); renderCrateHistory();
+    });
+  }
+  Core.crateHistoryRender = renderCrateHistory;
   function rollWeighted(list) {
     var tot = 0, i; for (i = 0; i < list.length; i++) tot += list[i].w;
     var rr = Math.random() * tot;
@@ -4160,6 +4398,7 @@ window.RA = window.RA || {};
         '<div class="cc-actions-wrap">' + actionHtml + '</div></div></section>';
     });
     grid.innerHTML = h;
+    renderCrateHistory();
     Array.prototype.forEach.call(grid.querySelectorAll('[data-buy]'), function (b) {
       b.addEventListener('click', function () { openCrate(b.dataset.buy); });
     });
@@ -4252,6 +4491,7 @@ window.RA = window.RA || {};
     }
     reward.name = String(reward.name).replace('리바', '리바');
     G.crateLast = { kind: kind, reward: reward };
+    crateHistoryRecord(kind, reward);
     G.crateBusy = true;
     paintWallets();
     startCrateRoulette(kind, reward);
@@ -4279,6 +4519,7 @@ window.RA = window.RA || {};
       reward.dup = false;
       reward.note = 'NEW! ' + wdef.name + '에 자동 장착됐습니다.';
     }
+    crateHistoryRecord('pattern', reward);
     return reward;
   }
   function summariseCrate10(list, kind) {
@@ -5309,6 +5550,8 @@ window.RA = window.RA || {};
     Core.loadConfig();
     // v9.0 — entry goes STRAIGHT into the walkable 3D lobby hub (no 2D menu screen first)
     if (RA.Hub && RA.Hub.enter) { try { RA.Hub.enter(); } catch (eHub0) {} }
+    /* v26.0 — ?preset=RA-P... share link → confirm modal (never auto-applies) */
+    try { Core.presetLinkBoot(); } catch (ePl0) {}
     RA.test = {
       G: G,
       start: function (opts) {

@@ -1057,6 +1057,7 @@ window.RA = window.RA || {};
       ctx.myKills++;
       if (G.pstats) { G.pstats.kills = (G.pstats.kills || 0) + 1; if (m.head) G.pstats.headshots = (G.pstats.headshots || 0) + 1; }
       try { RA.Sfx.play('killChime', 0.9, (RA.FPS && RA.FPS.fxOf) ? RA.FPS.fxOf(m.w || 'ar').tint : ''); } catch (e1) {}
+      try { if (RA.Core && RA.Core.killVignette) RA.Core.killVignette(m.w || 'ar', !!m.head); } catch (eKv) {}
       try { if (RA.Core && RA.Core.showCallout) RA.Core.showCallout('처치!', (m.name || 'ENEMY') + ' 격파', 1.5, 's2'); } catch (e2) {}
     }
     S.killsLog.push({ at: Date.now(), victim: m.victim, by: m.by, name: m.name || '', w: m.w || 'ar', head: !!m.head });

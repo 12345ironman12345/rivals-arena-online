@@ -888,11 +888,16 @@ window.RA = window.RA || {};
     if (m === dz0) return [0, 0, -1];
     return [0, 0, 1];
   }
+  /* v26.0 — bullet decal option (settings: 끄기 / 기본 / 길게) — stored in G.save.decal_mode */
+  function decalMode() { var m = (G && G.save && G.save.decal_mode) || 'basic'; return (m === 'off' || m === 'long') ? m : 'basic'; }
+  FPS.decalMode = decalMode;
+  FPS.decalLifeMul = function () { var m = decalMode(); return m === 'long' ? 1.8 : (m === 'off' ? 0 : 1); };
   function addDecal(x, y, z, nx, ny, nz, color, core, life, dist, shape) {
+    if (decalMode() === 'off') return null;
     var d = DECAL_POOL[decalCursor];
     decalCursor = (decalCursor + 1) % DECAL_MAX;
     d.active = true; d.x = x; d.y = y; d.z = z; d.nx = nx; d.ny = ny; d.nz = nz; d.t = 0;
-    d.life = life || 3.2;
+    d.life = (life || 3.2) * (decalMode() === 'long' ? 1.8 : 1);
     d.r = clamp(0.075 + (dist || 8) * 0.0045, 0.075, 0.26);
     d.color = color || '#ffffff'; d.core = core || color || '#ffffff';
     d.shape = shape || 'ring'; d.rot = Math.random() * 6.2832;
@@ -968,8 +973,8 @@ window.RA = window.RA || {};
     if (p.ammo[w.id] >= w.mag) return;
     p.reloading = true; p.reloadT = 0;
     p.reloadTotal = cheatNoCool() ? 0.05 : ((G.match && G.match.training && G.train.infiniteAmmo) ? 0.06 : w.reload);
-    RA.Sfx.play('reload');
-    RA.Sfx.play('reloadClick', 0.8);
+    RA.Sfx.play('reload', 1, (RA.skinTint ? RA.skinTint(skinOf(w.id)) : ''));
+    RA.Sfx.play('reloadClick', 0.8, (RA.skinTint ? RA.skinTint(skinOf(w.id)) : ''));
   }
 
   function updatePlayer(dt) {
@@ -1039,7 +1044,7 @@ window.RA = window.RA || {};
     p.vmInspect = Math.max(0, (p.vmInspect || 0) - dt);
     p.spinCd = Math.max(0, (p.spinCd || 0) - dt);
     p.hitFlash = Math.max(0, (p.hitFlash || 0) - dt * 2.5);
-    if (p.boltSfx > 0 && p.boltSfx - dt <= 0) RA.Sfx.play('reload', 0.6);
+    if (p.boltSfx > 0 && p.boltSfx - dt <= 0) RA.Sfx.play('reload', 0.6, (RA.skinTint ? RA.skinTint(skinOf(currentWeapon().id)) : ''));
 
     // ---- ADS ----
     var wantAds = playing && (IN.adsHeld || IN.adsLatched) && w.ads && !p.reloading;
@@ -3526,6 +3531,7 @@ window.RA = window.RA || {};
   function decalBasePaths(shape) {
     if (DECAL_PATHS[shape]) return DECAL_PATHS[shape];
     var paths = [], i, a;
+    function circlePts(cx, cy, r2, n2) { var out = []; for (var q = 0; q <= n2; q++) { var an2 = q / n2 * 6.2832; out.push([cx + Math.cos(an2) * r2, cy + Math.sin(an2) * r2]); } return out; }
     if (shape === 'star') {
       var st = [];
       for (i = 0; i < 8; i++) { a = i / 8 * 6.2832; var rr = (i % 2) ? 0.36 : 1.0; st.push([Math.cos(a) * rr, Math.sin(a) * rr]); }
@@ -3593,6 +3599,48 @@ window.RA = window.RA || {};
           cl.push([u3, v3 - 0.18]);
         }
         paths.push(cl);
+      }
+    } else if (shape === 'crest') {
+      /* v26.0 — gold damascus royal crest: crown silhouette + double band + gem diamond + peak studs */
+      paths.push([[-0.92, -0.42], [-0.92, 0.46], [-0.48, -0.04], [0, 0.78], [0.48, -0.04], [0.92, 0.46], [0.92, -0.42], [-0.92, -0.42]]);
+      paths.push([[-0.84, -0.66], [0.84, -0.66]]);
+      paths.push([[-0.84, -0.86], [0.84, -0.86]]);
+      paths.push([[0, 0.32], [0.21, 0.06], [0, -0.2], [-0.21, 0.06], [0, 0.32]]);
+      paths.push([[-0.62, 0.0], [-0.48, -0.16], [-0.62, -0.32], [-0.76, -0.16], [-0.62, 0.0]]);
+      paths.push([[0.62, 0.0], [0.76, -0.16], [0.62, -0.32], [0.48, -0.16], [0.62, 0.0]]);
+      paths.push(circlePts(0, 0.98, 0.1, 6));
+      paths.push(circlePts(-0.92, 0.66, 0.09, 6));
+      paths.push(circlePts(0.92, 0.66, 0.09, 6));
+    } else if (shape === 'prism') {
+      /* v26.0 — chroma prism: outer + inner triangle, one incoming beam split into three refracted rays */
+      paths.push([[0, 0.94], [-0.86, -0.62], [0.86, -0.62], [0, 0.94]]);
+      paths.push([[0, 0.42], [-0.42, -0.34], [0.42, -0.34], [0, 0.42]]);
+      paths.push([[-1.38, 0.16], [-0.46, 0.16]]);
+      paths.push([[0.44, 0.02], [1.34, 0.66]]);
+      paths.push([[0.44, 0.02], [1.38, 0.12]]);
+      paths.push([[0.44, 0.02], [1.28, -0.42]]);
+      paths.push([[0.06, 0.0], [0.44, 0.02]]);
+      paths.push([[-0.62, -0.62], [-0.78, -0.2], [-0.44, -0.2]]);
+      paths.push([[0.62, -0.62], [0.44, -0.2], [0.78, -0.2]]);
+    } else if (shape === 'void') {
+      /* v26.0 — void glow: accretion spiral + three outer arc fragments + event-horizon ring */
+      var vsp = [];
+      for (i = 0; i <= 36; i++) { var vt = i / 36, va = vt * 6.2832 * 1.75, vr = 0.07 + vt * 0.92; vsp.push([Math.cos(va) * vr, Math.sin(va) * vr]); }
+      paths.push(vsp);
+      for (var vk = 0; vk < 3; vk++) {
+        var varc = [], v0 = vk / 3 * 6.2832 + 0.28;
+        for (var vq = 0; vq <= 6; vq++) { var vaa = v0 + vq / 6 * 0.92; varc.push([Math.cos(vaa) * 1.14, Math.sin(vaa) * 1.14]); }
+        paths.push(varc);
+      }
+      paths.push(circlePts(0, 0, 0.2, 8));
+    } else if (shape === 'pixel') {
+      /* v26.0 — digital camo: scattered pixel blocks (irregular grid of squares) */
+      var pblocks = [[-0.88, -0.62, 0.34], [-0.44, -0.86, 0.26], [0.1, -0.68, 0.4], [0.6, -0.8, 0.24],
+        [-0.74, -0.16, 0.26], [-0.26, -0.2, 0.34], [0.28, -0.14, 0.3], [0.72, -0.22, 0.26],
+        [-0.58, 0.36, 0.3], [0.02, 0.44, 0.34], [0.5, 0.4, 0.3], [-0.22, 0.82, 0.22], [0.36, 0.84, 0.22]];
+      for (var pb = 0; pb < pblocks.length; pb++) {
+        var pxx = pblocks[pb][0], pyy = pblocks[pb][1], pss = pblocks[pb][2];
+        paths.push([[pxx, pyy], [pxx + pss, pyy], [pxx + pss, pyy + pss], [pxx, pyy + pss], [pxx, pyy]]);
       }
     }
     DECAL_PATHS[shape] = paths;

@@ -103,6 +103,22 @@ window.RA = window.RA || {};
       noise({ dur: 0.032, gain: 0.045 * v, freq: 2400, to: 900, q: 1.4, type: 'bandpass' });
     }
   };
+  /* v26.0 — reload + kill-confirm skin nuance layers: same five families, subtler than the hit cue,
+     layered on top of the mechanical reload click-clack and the kill confirm chime. */
+  var SKIN_RELOAD_TINTS = {
+    ice: function (v) { tone({ freq: 4186, dur: 0.05, type: 'sine', gain: 0.035 * v, delay: 0.06 }); noise({ dur: 0.03, gain: 0.03 * v, freq: 5200, to: 3000, q: 1.6, type: 'bandpass', delay: 0.05 }); },
+    magma: function (v) { noise({ dur: 0.09, gain: 0.045 * v, freq: 420, to: 150, q: 0.9, type: 'bandpass', delay: 0.04 }); },
+    cyber: function (v) { tone({ freq: 2816, dur: 0.014, type: 'square', gain: 0.03 * v, delay: 0.05 }); tone({ freq: 3520, dur: 0.012, type: 'square', gain: 0.022 * v, delay: 0.09 }); },
+    sakura: function (v) { tone({ freq: 1760, to: 2349, dur: 0.09, type: 'sine', gain: 0.04 * v, delay: 0.05 }); },
+    dragon: function (v) { tone({ freq: 84, to: 46, dur: 0.11, type: 'sine', gain: 0.1 * v, delay: 0.04 }); noise({ dur: 0.04, gain: 0.035 * v, freq: 280, to: 110, q: 1.0, delay: 0.04 }); }
+  };
+  var SKIN_KILL_TINTS = {
+    ice: function (v) { tone({ freq: 6272, dur: 0.16, type: 'sine', gain: 0.05 * v, delay: 0.08 }); tone({ freq: 4186, dur: 0.2, type: 'sine', gain: 0.03 * v, delay: 0.12 }); },
+    magma: function (v) { noise({ dur: 0.16, gain: 0.06 * v, freq: 380, to: 90, q: 0.8, type: 'bandpass', delay: 0.07 }); tone({ freq: 68, to: 38, dur: 0.2, type: 'sawtooth', gain: 0.06 * v, delay: 0.06 }); },
+    cyber: function (v) { tone({ freq: 3136, dur: 0.016, type: 'square', gain: 0.04 * v, delay: 0.08 }); tone({ freq: 4698, dur: 0.014, type: 'square', gain: 0.03 * v, delay: 0.11 }); tone({ freq: 6272, dur: 0.02, type: 'square', gain: 0.024 * v, delay: 0.14 }); },
+    sakura: function (v) { tone({ freq: 2093, to: 2637, dur: 0.16, type: 'sine', gain: 0.055 * v, delay: 0.08 }); tone({ freq: 3136, dur: 0.16, type: 'sine', gain: 0.03 * v, delay: 0.14 }); },
+    dragon: function (v) { tone({ freq: 98, to: 44, dur: 0.22, type: 'sine', gain: 0.14 * v, delay: 0.07 }); noise({ dur: 0.08, gain: 0.05 * v, freq: 2600, to: 700, q: 1.3, type: 'bandpass', delay: 0.07 }); }
+  };
 
   var SFX = {
     init: function () { ensure(); },
@@ -647,6 +663,13 @@ window.RA = window.RA || {};
       /* v25.0 — skin nuance layer on hit / headshot / kill confirm cues */
       if (tint && SKIN_TINTS[tint] && (name === 'hitTick' || name === 'hsDing' || name === 'killChime')) {
         try { SKIN_TINTS[tint](v * (name === 'killChime' ? 0.9 : 1)); } catch (eT) {}
+      }
+      /* v26.0 — reload and kill-confirm skin nuance layers */
+      if (tint && (name === 'reload' || name === 'reloadClick') && SKIN_RELOAD_TINTS[tint]) {
+        try { SKIN_RELOAD_TINTS[tint](v * (name === 'reloadClick' ? 0.55 : 0.7)); } catch (eR) {}
+      }
+      if (tint && name === 'killChime' && SKIN_KILL_TINTS[tint]) {
+        try { SKIN_KILL_TINTS[tint](v * 0.9); } catch (eK) {}
       }
     }
   };

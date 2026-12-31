@@ -315,8 +315,64 @@ window.RA = window.RA || {};
     };
     for (var lg in V250) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V250[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V250[lg][k]; } }
   })();
+  /* v26.0 — bullet decal option · kill vignette · preset share link · crate history (4-language keys) */
+  (function () {
+    var V260 = {
+      en: {
+        "탄착 데칼": "Bullet Decals", "벽·바닥에 남는 총알 자국 · 끄기 / 기본 / 길게": "Bullet marks on walls & floors · Off / Basic / Long",
+        "끄기": "Off", "길게": "Long",
+        "🔗 링크 복사": "🔗 Copy Link", "현재 프리셋을 ?preset= 공유 링크로 복사": "Copy this preset as a ?preset= share link",
+        "🔗 스킨 프리셋 공유 링크": "🔗 Shared Skin Preset Link",
+        "개 무기 스킨이 적용됩니다 · 보유 중인 스킨만 반영": "weapon skins will apply · only owned skins",
+        "적용할 스킨이 없는 프리셋입니다": "This preset has no skins to apply",
+        "링크로 접속해도 자동으로 적용되지 않습니다 ·": "Opening the link never applies it automatically ·",
+        "을 누르면 프리셋": " saves it to preset",
+        "에 저장되고 현재 스킨에 반영됩니다. (보유하지 않은 스킨은 제외)": " and applies it to your current skins. (unowned skins skipped)",
+        "📊 내 상자 기록": "📊 My Crate History", "🧹 기록 지우기": "🧹 Clear History",
+        "총 뽑기": "Total Draws", "중복 환급 🔑": "Dup Refund 🔑",
+        "아직 상자를 열지 않았습니다 · 상자를 열면 여기에 기록됩니다": "No crates opened yet · your draws will appear here",
+        "내 상자 기록을 지웠습니다": "Crate history cleared",
+        "내 상자 기록 지우기": "Clear my crate history"
+      },
+      ja: {
+        "탄착 데칼": "着弾デカール", "벽·바닥에 남는 총알 자국 · 끄기 / 기본 / 길게": "壁・床に残る弾痕 · オフ / 標準 / 長め",
+        "끄기": "オフ", "길게": "長め",
+        "🔗 링크 복사": "🔗 リンクをコピー", "현재 프리셋을 ?preset= 공유 링크로 복사": "このプリセットを ?preset= 共有リンクとしてコピー",
+        "🔗 스킨 프리셋 공유 링크": "🔗 スキンプリセット共有リンク",
+        "개 무기 스킨이 적용됩니다 · 보유 중인 스킨만 반영": "個の武器スキンが適用されます · 所持スキンのみ反映",
+        "적용할 스킨이 없는 프리셋입니다": "適用できるスキンがないプリセットです",
+        "링크로 접속해도 자동으로 적용되지 않습니다 ·": "リンクを開いても自動適用されません ·",
+        "을 누르면 프리셋": "を押すとプリセット",
+        "에 저장되고 현재 스킨에 반영됩니다. (보유하지 않은 스킨은 제외)": "に保存され現在のスキンに反映されます。（未所持は除外）",
+        "📊 내 상자 기록": "📊 マイ箱履歴", "🧹 기록 지우기": "🧹 履歴を消す",
+        "총 뽑기": "総ガチャ回数", "중복 환급 🔑": "重複還元 🔑",
+        "아직 상자를 열지 않았습니다 · 상자를 열면 여기에 기록됩니다": "まだ箱を開けていません · 開封するとここに記録されます",
+        "내 상자 기록을 지웠습니다": "箱の履歴を消しました",
+        "내 상자 기록 지우기": "マイ箱履歴を消す"
+      },
+      zh: {
+        "탄착 데칼": "弹痕贴花", "벽·바닥에 남는 총알 자국 · 끄기 / 기본 / 길게": "墙面·地面弹痕 · 关闭 / 标准 / 持久",
+        "끄기": "关闭", "길게": "持久",
+        "🔗 링크 복사": "🔗 复制链接", "현재 프리셋을 ?preset= 공유 링크로 복사": "将当前预设复制为 ?preset= 分享链接",
+        "🔗 스킨 프리셋 공유 링크": "🔗 皮肤预设分享链接",
+        "개 무기 스킨이 적용됩니다 · 보유 중인 스킨만 반영": "件武器皮肤将被应用 · 仅限已拥有",
+        "적용할 스킨이 없는 프리셋입니다": "此预设没有可应用的皮肤",
+        "링크로 접속해도 자동으로 적용되지 않습니다 ·": "打开链接不会自动应用 ·",
+        "을 누르면 프리셋": "将保存到预设",
+        "에 저장되고 현재 스킨에 반영됩니다. (보유하지 않은 스킨은 제외)": "并应用到当前皮肤。（未拥有的皮肤将跳过）",
+        "📊 내 상자 기록": "📊 我的箱子记录", "🧹 기록 지우기": "🧹 清除记录",
+        "총 뽑기": "总抽取", "중복 환급 🔑": "重复返还 🔑",
+        "아직 상자를 열지 않았습니다 · 상자를 열면 여기에 기록됩니다": "还没有开过箱子 · 抽取后会显示在这里",
+        "내 상자 기록을 지웠습니다": "已清除箱子记录",
+        "내 상자 기록 지우기": "清除我的箱子记录"
+      }
+    };
+    for (var lg in V260) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V260[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V260[lg][k]; } }
+  })();
   ['en', 'ja', 'zh'].forEach(function (lg) { var ex = DICT_EXTRA[lg] || {}, d = DICT[lg]; for (var kk in ex) { if (ex.hasOwnProperty(kk) && !d[kk]) d[kk] = ex[kk]; } });
   var PATTERNS = [
+    { re: /^프리셋 (\d+) 공유 링크 복사 완료!$/, tr: [], out: {"en": "Preset $1 share link copied!", "ja": "プリセット$1共有リンクをコピーしました！", "zh": "已复制预设$1分享链接！"} },
+    { re: /^총 (\d+)회 뽑기 · 최근 (\d+)건$/, tr: [], out: {"en": "Total $1 draws · last $2", "ja": "合計$1回 · 直近$2件", "zh": "共$1次 · 最近$2条"} },
     { re: /^프리셋 (\d+) 공유 코드 복사 완료!$/, tr: [], out: {"en": "Preset $1 share code copied!", "ja": "プリセット$1共有コードをコピーしました！", "zh": "已复制预设$1分享代码！"} },
     { re: /^프리셋 (\d+) 불러오기 완료 · (\d+)개 무기 스킨$/, tr: [], out: {"en": "Preset $1 loaded · $2 weapon skins", "ja": "プリセット$1読み込み完了 · $2武器スキン", "zh": "已导入预设$1 · $2件武器皮肤"} },
     { re: /^프리셋 (\d+)이 비어 있습니다 · 먼저 💾 저장하세요$/, tr: [], out: {"en": "Preset $1 is empty · save it first with 💾", "ja": "プリセット$1は空です · 先に 💾 で保存してください", "zh": "预设$1为空 · 请先用 💾 保存"} },

@@ -4869,6 +4869,7 @@ button.ch-heat-cell:focus-visible { outline: 2px solid #2f6bd8; outline-offset: 
 .ch-heat-accent-wrap.on { border-color: #0f172a; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #0f172a; }
 .ch-heat-accent { width: 36px; height: 30px; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
 .ch-heat.theme-custom .ch-heat-d.best { color: var(--heat-accent, #2f6bd8); }
+.ch-heat.theme-custom .ch-heat-cell.best { background: linear-gradient(135deg, var(--heat-best-a, #ffe27a), var(--heat-best-b, #f2a900)) !important; box-shadow: 0 0 6px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(0, 0, 0, .25); }
 .ch-heat.theme-custom .ch-heat-detail[data-mode="mult"], .ch-heat.theme-custom .ch-heat-detail[data-mode="pct"] { border-color: var(--heat-accent, #2f6bd8); background: rgba(0, 0, 0, .045); color: var(--heat-accent, #2f6bd8); }
 .qr-box.qrt-glow { background: linear-gradient(180deg, #0a0524, #170a3c 55%, #090f2e); border-color: #7af6ff; box-shadow: 0 0 0 2px rgba(57, 246, 255, .35), 0 0 18px rgba(57, 246, 255, .55), 0 0 34px rgba(178, 107, 255, .5), 0 3px 0 rgba(5, 2, 20, .6); }
 .qr-box.qrt-glow .qr-theme-btn { background: #1a1048; border-color: rgba(122, 246, 255, .42); color: #eaf7ff; }

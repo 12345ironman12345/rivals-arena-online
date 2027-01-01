@@ -4575,3 +4575,59 @@ body.sheet-open .hub-dock, body.hub-modal-open .hub-dock { display: none !import
   .ch-gap-stat b { font-size: 13px; }
   .ch-gap-head em { display: none; }
 }
+
+/* ===================== v29.0 — 킬 버스트 SE 틴트·3중 쇼크웨이브 · QR 카드 테마 3종 · 상자 7/30일 추이·전설 간격 분포 · 데칼 128·페이드 커브 · 설정 백업 코드 ===================== */
+/* QR card theme chips inside #qrBox */
+.qr-themes { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; width: 100%; max-width: 208px; }
+.qr-theme-btn { display: inline-flex; align-items: center; gap: 2px; padding: 2px 7px; border-radius: 999px; border: 2px solid rgba(27, 43, 69, .2); background: #fff; color: var(--ink); font-family: 'Pretendard', 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 8.5px; line-height: 1.3; cursor: pointer; white-space: nowrap; }
+.qr-theme-btn .qrt-ic { font-style: normal; font-size: 9px; }
+.qr-theme-btn.on { background: linear-gradient(180deg, #ffe866, #ffc72c); border-color: var(--ink); box-shadow: 0 2px 0 rgba(27, 43, 69, .3); }
+.qr-box.qrt-dark { background: linear-gradient(180deg, #0b1220, #101c30); border-color: rgba(63, 227, 255, .62); box-shadow: 0 3px 0 rgba(5, 10, 20, .5); }
+.qr-box.qrt-dark .qr-theme-btn { background: #15223a; border-color: rgba(150, 195, 255, .34); color: #eaf4ff; }
+.qr-box.qrt-dark .qr-theme-btn.on { background: linear-gradient(180deg, #3fe3ff, #2f8bff); border-color: #9fd8ff; color: #06101f; }
+.qr-box.qrt-dark .qr-chip { background: #15223a; border-color: rgba(150, 195, 255, .26); color: #eaf4ff; }
+.qr-box.qrt-dark .qr-chip b { color: #eaf4ff; }
+.qr-box.qrt-dark .qr-chip em { color: #9fb1c9; }
+.qr-box.qrt-dark .qr-chip-more, .qr-box.qrt-dark .qr-chip-empty { color: #9fb1c9; border-left-color: rgba(150, 195, 255, .3); }
+.qr-box.qrt-dark svg.qr-svg { border-radius: 10px; box-shadow: 0 0 0 3px #ffffff, 0 0 16px rgba(63, 227, 255, .45); }
+.qr-box.qrt-light svg.qr-svg { border-radius: 10px; box-shadow: 0 0 0 1.5px rgba(27, 43, 69, .12); }
+.qr-box.qrt-skin { background: linear-gradient(180deg, #ffffff, #eef5ff); border-color: var(--qrt-accent, #2f6bd8); box-shadow: 0 0 0 3px rgba(47, 107, 216, .14); }
+.qr-box.qrt-skin .qr-theme-btn.on { background: var(--qrt-accent, #2f6bd8); border-color: var(--qrt-accent, #2f6bd8); color: #fff; }
+.qr-box.qrt-skin svg.qr-svg { border-radius: 10px; box-shadow: 0 0 0 3px var(--qrt-accent, #2f6bd8); }
+@media (max-width: 760px) {
+  .qr-themes { max-width: 150px; gap: 3px; }
+  .qr-theme-btn { font-size: 7.5px; padding: 1px 5px; }
+}
+/* 📊 crate history v29 — 7/30-day toggle + legendary gap histogram */
+.ch-range { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(27, 43, 69, .08); }
+.ch-range-btn { padding: 2px 8px; border-radius: 999px; border: 1.5px solid transparent; background: transparent; color: var(--muted); font-family: 'Pretendard', 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 9px; line-height: 1.3; cursor: pointer; }
+.ch-range-btn.on { background: #fff; border-color: #2f6bd8; color: #1b4fae; box-shadow: 0 1px 0 rgba(27, 43, 69, .2); }
+.ch-trend-head { flex-wrap: wrap; row-gap: 3px; }
+.ch-trend.rng30 .ch-bars { gap: 2px; }
+.ch-trend.rng30 .ch-bar-n { display: none; }
+.ch-trend.rng30 .ch-bar-track { max-width: 14px; border-radius: 4px 4px 2px 2px; }
+.ch-trend.rng30 .ch-bar-fill { border-radius: 4px 4px 2px 2px; }
+.ch-trend.rng30 .ch-bar-md { font-size: 6.5px; letter-spacing: -.2px; }
+.ch-hist { margin-top: 6px; padding-top: 6px; border-top: 1.5px dashed rgba(242, 169, 0, .4); }
+.ch-hist-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+.ch-hist-head b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-weight: 400; font-size: 12px; color: var(--ink); }
+.ch-hist-head em { font-style: normal; font-size: 8.5px; font-weight: 700; color: var(--muted); text-align: right; }
+.ch-hist-bars { display: flex; align-items: flex-end; gap: 6px; height: 62px; }
+.ch-hist-col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; }
+.ch-hist-n { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 11px; line-height: 1; color: var(--ink2); }
+.ch-hist-track { position: relative; width: 100%; max-width: 34px; flex: 1 1 auto; border-radius: 7px 7px 3px 3px; background: rgba(242, 169, 0, .12); overflow: hidden; display: flex; align-items: flex-end; }
+.ch-hist-track i { display: block; width: 100%; border-radius: 7px 7px 3px 3px; background: linear-gradient(180deg, #ffd36b, #f2a900); transition: height .25s; }
+.ch-hist-col.zero .ch-hist-track i { background: rgba(154, 106, 0, .18); }
+.ch-hist-col.zero .ch-hist-n { color: var(--muted); opacity: .7; }
+.ch-hist-lbl { font-size: 8.5px; font-weight: 900; color: #9a6a00; white-space: nowrap; }
+@media (max-width: 760px) {
+  .ch-hist-bars { height: 52px; }
+  .ch-hist-head em { display: none; }
+}
+/* settings v29 — decal fade row + settings backup card */
+.set-langs.set-dfd-row { flex: none; max-width: 260px; }
+.set-dfd-btn { min-width: 0; padding: 0 12px; text-align: center; }
+.set-backup { margin-top: 10px; }
+.set-bk-tools { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.set-bk-btns { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.set-bk-in { flex: none; width: 100%; max-width: none; min-width: 0; font-size: 9.5px; font-family: 'Courier New', monospace; }

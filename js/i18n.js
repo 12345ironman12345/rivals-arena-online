@@ -666,6 +666,51 @@ window.RA = window.RA || {};
     };
     for (var lg in V320) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V320[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V320[lg][k]; } }
   })();
+  /* v33.0 — crate weekday×time-of-day heatmap · custom preset names + delete · shockwave ring style (4 languages) */
+  (function () {
+    var V330 = {
+      en: {
+        "🗓 요일×시간대 뽑기 히트맵": "🗓 Weekday × Time-of-Day Draw Heatmap",
+        "요일×시간대 뽑기 히트맵": "Weekday × time-of-day draw heatmap",
+        "아직 시간대별 기록이 없습니다 · 새 뽑기부터 자동 기록됩니다": "No time-of-day records yet · new draws are counted automatically",
+        "0~3시": "0~3h", "4~7시": "4~7h", "8~11시": "8~11h", "12~15시": "12~15h", "16~19시": "16~19h", "20~23시": "20~23h",
+        "현재 이펙트 7가지를 C1~C3에 저장 · 이름(최대 8자) 편집 · ×로 슬롯 지우기": "Save the current 7 effect settings into C1~C3 · edit name (max 8 chars) · × clears a slot",
+        "이름 (최대 8자)": "Name (max 8 chars)",
+        "커스텀 프리셋 이름 (최대 8자)": "Custom preset name (max 8 chars)",
+        "✏️ 이름 저장": "✏️ Save name",
+        "쇼크웨이브 링 스타일": "Shockwave Ring Style",
+        "처치 순간 퍼지는 충격파 링 모양 · 실선 / 점선 / 이중": "Shockwave ring shape on a kill · Solid / Dashed / Double",
+        "실선": "Solid", "점선": "Dashed", "이중": "Double"
+      },
+      ja: {
+        "🗓 요일×시간대 뽑기 히트맵": "🗓 曜日×時間帯 ガチャヒートマップ",
+        "요일×시간대 뽑기 히트맵": "曜日×時間帯 ガチャヒートマップ",
+        "아직 시간대별 기록이 없습니다 · 새 뽑기부터 자동 기록됩니다": "時間帯別の記録はまだありません · 新しいガチャから自動記録されます",
+        "0~3시": "0~3時", "4~7시": "4~7時", "8~11시": "8~11時", "12~15시": "12~15時", "16~19시": "16~19時", "20~23시": "20~23時",
+        "현재 이펙트 7가지를 C1~C3에 저장 · 이름(최대 8자) 편집 · ×로 슬롯 지우기": "現在のエフェクト7項目をC1~C3に保存 · 名前(最大8文字)編集 · ×でスロット消去",
+        "이름 (최대 8자)": "名前（最大8文字）",
+        "커스텀 프리셋 이름 (최대 8자)": "カスタムプリセット名（最大8文字）",
+        "✏️ 이름 저장": "✏️ 名前を保存",
+        "쇼크웨이브 링 스타일": "ショックウェーブリングのスタイル",
+        "처치 순간 퍼지는 충격파 링 모양 · 실선 / 점선 / 이중": "撃破瞬間に広がる衝撃波リングの形状 · 実線 / 点線 / 二重",
+        "실선": "実線", "점선": "点線", "이중": "二重"
+      },
+      zh: {
+        "🗓 요일×시간대 뽑기 히트맵": "🗓 星期×时段 抽取热力图",
+        "요일×시간대 뽑기 히트맵": "星期×时段抽取热力图",
+        "아직 시간대별 기록이 없습니다 · 새 뽑기부터 자동 기록됩니다": "还没有时段记录 · 新的抽取会自动记录",
+        "0~3시": "0~3时", "4~7시": "4~7时", "8~11시": "8~11时", "12~15시": "12~15时", "16~19시": "16~19时", "20~23시": "20~23时",
+        "현재 이펙트 7가지를 C1~C3에 저장 · 이름(최대 8자) 편집 · ×로 슬롯 지우기": "将当前7项特效设置保存到C1~C3 · 编辑名称(最多8字) · ×清除槽位",
+        "이름 (최대 8자)": "名称（最多8字）",
+        "커스텀 프리셋 이름 (최대 8자)": "自定义预设名称（最多8字）",
+        "✏️ 이름 저장": "✏️ 保存名称",
+        "쇼크웨이브 링 스타일": "冲击波环样式",
+        "처치 순간 퍼지는 충격파 링 모양 · 실선 / 점선 / 이중": "击杀瞬间扩散的冲击波环形状 · 实线 / 虚线 / 双层",
+        "실선": "实线", "점선": "虚线", "이중": "双层"
+      }
+    };
+    for (var lg in V330) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V330[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V330[lg][k]; } }
+  })();
   ['en', 'ja', 'zh'].forEach(function (lg) { var ex = DICT_EXTRA[lg] || {}, d = DICT[lg]; for (var kk in ex) { if (ex.hasOwnProperty(kk) && !d[kk]) d[kk] = ex[kk]; } });
   var PATTERNS = [
     { re: /^프리셋 (\d+) 공유 링크 복사 완료!$/, tr: [], out: {"en": "Preset $1 share link copied!", "ja": "プリセット$1共有リンクをコピーしました！", "zh": "已复制预设$1分享链接！"} },
@@ -759,7 +804,13 @@ window.RA = window.RA || {};
     { re: /^C(\d+) · 저장된 이펙트 복원$/, tr: [], out: {"en": "C$1 · restore saved effects", "ja": "C$1 · 保存済みエフェクトを復元", "zh": "C$1 · 恢复已保存特效"} },
     { re: /^C(\d+) · 비어 있음$/, tr: [], out: {"en": "C$1 · empty", "ja": "C$1 · 空", "zh": "C$1 · 空"} },
     { re: /^전설 (\d+)회$/, tr: [], out: {"en": "Legendary ×$1", "ja": "レジェンド $1回", "zh": "传说 $1次"} },
-    { re: /^12개월 전설 (\d+)회$/, tr: [], out: {"en": "12M legendary $1", "ja": "12ヶ月レジェンド$1回", "zh": "12个月传说$1次"} }
+    { re: /^12개월 전설 (\d+)회$/, tr: [], out: {"en": "12M legendary $1", "ja": "12ヶ月レジェンド$1回", "zh": "12个月传说$1次"} },
+    /* v33.0 — heatmap busiest badge · preset delete/name chips · ring style */
+    { re: /^가장 활발한 시간대 · (월요일|화요일|수요일|목요일|금요일|토요일|일요일) (\d+~\d+시) · (\d+)회$/, tr: [1, 2], out: {"en": "Busiest time · $1 $2 · $3 draws", "ja": "最も活発な時間帯 · $1 $2 · $3回", "zh": "最活跃时段 · $1 $2 · $3次"} },
+    { re: /^C(\d+) 프리셋 삭제 완료$/, tr: [], out: {"en": "C$1 preset deleted", "ja": "C$1プリセットを削除しました", "zh": "已删除C$1预设"} },
+    { re: /^(.+) 프리셋 지우기$/, tr: [], out: {"en": "Delete $1 preset", "ja": "$1プリセットを削除", "zh": "删除$1预设"} },
+    { re: /^(.+) · 저장된 이펙트 복원$/, tr: [], out: {"en": "$1 · restore saved effects", "ja": "$1 · 保存済みエフェクトを復元", "zh": "$1 · 恢复已保存特效"} },
+    { re: /^(.+) · 비어 있음$/, tr: [], out: {"en": "$1 · empty", "ja": "$1 · 空", "zh": "$1 · 空"} }
 
   ];
 

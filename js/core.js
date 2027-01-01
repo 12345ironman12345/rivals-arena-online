@@ -193,6 +193,14 @@ window.RA = window.RA || {};
     /* v31.0 — shockwave ring thickness (ra_killring_width): thin / basic / thick (default basic) */
     var krw = get('killring_width');
     s.killring_width = (krw === 'thin' || krw === 'thick') ? krw : 'basic';
+    /* v32.0 — shockwave ring colour (ra_killring_color): skin / gold / cyan / white (default skin) */
+    var kcolr = get('killring_color');
+    s.killring_color = (kcolr === 'gold' || kcolr === 'cyan' || kcolr === 'white') ? kcolr : 'skin';
+    /* v32.0 — effect-quality custom presets 1~3 (ra_fx_custom_1..3): JSON snapshot of the 7 fx keys */
+    [1, 2, 3].forEach(function (fi) {
+      var fcv = get('fx_custom_' + fi);
+      s['fx_custom_' + fi] = (typeof fcv === 'string' && fcv.length < 1200) ? fcv : '';
+    });
     return s;
   }
   Core.saveSet = function (key, val) {
@@ -215,7 +223,7 @@ window.RA = window.RA || {};
      ============================================================ */
   var SET_BK_PREFIX = 'RA-SET:';
   var SET_BK_MAX = 4096;
-  var SET_BK_KEYS = ['sens', 'sound', 'autofire', 'killburst_mode', 'killvig_mode', 'decal_mode', 'decal_size', 'decal_fade', 'killring_count', 'killring_width', 'lang'];
+  var SET_BK_KEYS = ['sens', 'sound', 'autofire', 'killburst_mode', 'killvig_mode', 'decal_mode', 'decal_size', 'decal_fade', 'killring_count', 'killring_width', 'killring_color', 'lang'];
   Core.SET_BK_KEYS = SET_BK_KEYS.slice();
   function setBkB64UrlEnc(str) {
     var b = btoa(unescape(encodeURIComponent(str)));
@@ -319,6 +327,7 @@ window.RA = window.RA || {};
       decal_fade: (s.decal_fade === 'crisp') ? 'crisp' : 'smooth',
       killring_count: (s.killring_count === 1 || s.killring_count === 4) ? s.killring_count : 3,
       killring_width: (s.killring_width === 'thin' || s.killring_width === 'thick') ? s.killring_width : 'basic',
+      killring_color: (s.killring_color === 'gold' || s.killring_color === 'cyan' || s.killring_color === 'white') ? s.killring_color : 'skin',
       lang: (lang === 'en' || lang === 'ja' || lang === 'zh') ? lang : 'ko'
     };
     if (includePresets) o.presets = setBkPackPresets();
@@ -377,6 +386,8 @@ window.RA = window.RA || {};
           if (v === 1 || v === 3 || v === 4) vv = v; else { skipped.push(k); return; }
         } else if (k === 'killring_width') {
           if (v === 'thin' || v === 'basic' || v === 'thick') vv = v; else { skipped.push(k); return; }
+        } else if (k === 'killring_color') {
+          if (v === 'skin' || v === 'gold' || v === 'cyan' || v === 'white') vv = v; else { skipped.push(k); return; }
         } else if (k === 'lang') {
           if (v === 'ko' || v === 'en' || v === 'ja' || v === 'zh') vv = v; else { skipped.push(k); return; }
         }
@@ -462,6 +473,50 @@ window.RA = window.RA || {};
     try { Core.storageSet('ra_fx_quality', name); } catch (e2) {}
     G.fxQualityLast = { name: name, at: Date.now(), values: { killburst_mode: p.killburst_mode, killvig_mode: p.killvig_mode, decal_mode: p.decal_mode, decal_size: p.decal_size, decal_fade: p.decal_fade, killring_count: p.killring_count, killring_width: p.killring_width } };
     return G.fxQualityLast;
+  };
+  /* ============================================================
+     v32.0 — 🎛 CUSTOM EFFECT PRESETS C1~C3 (ra_fx_custom_1..3): snapshot of the 7 effect keys
+     (killburst_mode · killvig_mode · decal_mode · decal_size · decal_fade · killring_count · killring_width)
+     saved from the current settings and restored with one tap. Invalid / corrupted snapshots are ignored.
+     ============================================================ */
+  var FX_CUSTOM_MAX = 3;
+  Core.FX_CUSTOM_MAX = FX_CUSTOM_MAX;
+  function fxCustomNorm(o) {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+    return {
+      killburst_mode: (o.killburst_mode === 'off' || o.killburst_mode === 'strong') ? o.killburst_mode : 'basic',
+      killvig_mode: (o.killvig_mode === 'off' || o.killvig_mode === 'weak' || o.killvig_mode === 'strong') ? o.killvig_mode : 'basic',
+      decal_mode: (o.decal_mode === 'off' || o.decal_mode === '12' || o.decal_mode === '6') ? o.decal_mode : '3',
+      decal_size: (o.decal_size === 'small' || o.decal_size === 'large') ? o.decal_size : 'basic',
+      decal_fade: o.decal_fade === 'crisp' ? 'crisp' : 'smooth',
+      killring_count: (o.killring_count === 1 || o.killring_count === 4) ? o.killring_count : 3,
+      killring_width: (o.killring_width === 'thin' || o.killring_width === 'thick') ? o.killring_width : 'basic'
+    };
+  }
+  Core.fxCustomLoad = function (slot) {
+    slot = clamp(parseInt(slot, 10) || 1, 1, FX_CUSTOM_MAX);
+    var raw = '';
+    try { raw = (G.save && G.save['fx_custom_' + slot]) || Core.storageGet('ra_fx_custom_' + slot) || ''; } catch (e) { raw = ''; }
+    if (!raw || typeof raw !== 'string') return null;
+    try { return fxCustomNorm(JSON.parse(raw)); } catch (e2) { return null; }
+  };
+  Core.fxCustomSave = function (slot) {
+    slot = clamp(parseInt(slot, 10) || 1, 1, FX_CUSTOM_MAX);
+    var snap = fxNormState();
+    var js = JSON.stringify(snap);
+    G.save['fx_custom_' + slot] = js;
+    try { Core.saveSet('fx_custom_' + slot, js); } catch (e) {}
+    G.fxCustomLast = { action: 'save', slot: slot, at: Date.now(), snap: snap };
+    return snap;
+  };
+  Core.fxCustomApply = function (slot) {
+    slot = clamp(parseInt(slot, 10) || 1, 1, FX_CUSTOM_MAX);
+    var snap = Core.fxCustomLoad(slot);
+    if (!snap) return null;
+    for (var k in snap) { G.save[k] = snap[k]; try { Core.saveSet(k, snap[k]); } catch (e) {} }
+    try { Core.storageSet('ra_fx_quality', 'custom_' + slot); } catch (e2) {}
+    G.fxCustomLast = { action: 'apply', slot: slot, at: Date.now(), snap: snap };
+    return snap;
   };
 
   Core.isAdmin = function () { return !!(RA.Auth && RA.Auth.isAdmin && RA.Auth.isAdmin()); };
@@ -2714,6 +2769,15 @@ window.RA = window.RA || {};
     var fxqCur = Core.fxQualityDetect();
     html += '<div class="set-row set-fxq-row"><div class="sl"><b>⚡ 이펙트 품질</b><span>킬 버스트·킬 비네트·데칼·링을 한 번에 · 저 = 저사양/배터리 절약 · 중 = 기본 · 고 = 풀 이펙트</span></div><div class="set-langs set-fxq" id="setFxQuality">' +
       FXQ.map(function (d) { return '<button type="button" class="set-lang-btn set-fxq-btn' + (fxqCur === d[0] ? ' on' : '') + '" data-fx="' + d[0] + '" aria-pressed="' + (fxqCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
+    /* v32.0 — 🎛 effect-quality custom presets C1~C3 (ra_fx_custom_1..3): save the current 7 fx keys / one-tap restore */
+    if (!G.fxCustomSlot || G.fxCustomSlot < 1 || G.fxCustomSlot > 3) G.fxCustomSlot = 1;
+    var fxcCur = G.fxCustomSlot;
+    html += '<div class="set-row set-fxc-row"><div class="sl"><b>🎛 커스텀 프리셋</b><span>현재 이펙트 7가지를 C1~C3에 저장 · 칩을 누르면 원클릭 복원</span></div><div class="set-langs set-fxc" id="setFxCustom" role="group" aria-label="커스텀 이펙트 프리셋">';
+    for (var fci = 1; fci <= 3; fci++) {
+      var fcs = Core.fxCustomLoad(fci);
+      html += '<button type="button" class="set-lang-btn set-fxc-btn' + (fxcCur === fci ? ' on' : '') + (fcs ? ' has' : '') + '" data-fxc="' + fci + '" aria-pressed="' + (fxcCur === fci) + '" title="' + (fcs ? 'C' + fci + ' · 저장된 이펙트 복원' : 'C' + fci + ' · 비어 있음') + '">C' + fci + (fcs ? '<i class="set-fxc-dot"></i>' : '') + '</button>';
+    }
+    html += '<button type="button" class="skt-btn acc set-fxc-save" id="setFxCustomSave" title="현재 이펙트 7가지를 선택한 슬롯에 저장">💾 저장</button></div></div>';
     /* v26.0 — bullet decal option · v28.0 — lifetime seconds: 끄기 / 3초 / 6초 / 12초 (legacy basic→3초, long→6초 auto-mapped) */
     var DCAL = [['off', '끄기'], ['3', '3초'], ['6', '6초'], ['12', '12초']];
     var dcmRaw = s.decal_mode;
@@ -2745,6 +2809,11 @@ window.RA = window.RA || {};
     var krwCur = (s.killring_width === 'thin' || s.killring_width === 'thick') ? s.killring_width : 'basic';
     html += '<div class="set-row"><div class="sl"><b>쇼크웨이브 링 두께</b><span>처치 순간 퍼지는 충격파 링 굵기 · 얇게 / 기본 / 두껍게</span></div><div class="set-langs set-krw-row" id="setKillRingW">' +
       KRWG.map(function (d) { return '<button type="button" class="set-lang-btn set-krw-btn' + (krwCur === d[0] ? ' on' : '') + '" data-krw="' + d[0] + '" aria-pressed="' + (krwCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
+    /* v32.0 — shockwave ring colour: 스킨색 / 골드 / 시안 / 화이트 (ra_killring_color, default skin) */
+    var KRCOL = [['skin', '스킨색'], ['gold', '골드'], ['cyan', '시안'], ['white', '화이트']];
+    var krcolCur = (s.killring_color === 'gold' || s.killring_color === 'cyan' || s.killring_color === 'white') ? s.killring_color : 'skin';
+    html += '<div class="set-row"><div class="sl"><b>쇼크웨이브 링 색</b><span>처치 순간 퍼지는 충격파 링 색 · 스킨색 / 골드 / 시안 / 화이트</span></div><div class="set-langs set-krcol-row" id="setKillRingC">' +
+      KRCOL.map(function (d) { return '<button type="button" class="set-lang-btn set-krcol-btn' + (krcolCur === d[0] ? ' on' : '') + '" data-krcol="' + d[0] + '" aria-pressed="' + (krcolCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
     /* v29.0 — decal fade curve: 부드럽게 / 선명하게 */
     var DFD = [['smooth', '부드럽게'], ['crisp', '선명하게']];
     var dfCur = (s.decal_fade === 'crisp') ? 'crisp' : 'smooth';
@@ -2838,6 +2907,43 @@ window.RA = window.RA || {};
       var lbl = fx === 'low' ? '저사양' : (fx === 'high' ? '풀 이펙트' : '기본');
       toast('이펙트 품질 · ' + lbl + ' 적용');
     });
+    /* v32.0 — 🎛 custom effect presets C1~C3: chip = select (apply when saved) · 💾 저장 = snapshot current 7 fx keys */
+    var setFXC = $('setFxCustom');
+    function fxcMark() {
+      if (!setFXC) return;
+      Array.prototype.forEach.call(setFXC.querySelectorAll('[data-fxc]'), function (x) {
+        var slc = parseInt(x.getAttribute('data-fxc'), 10) || 1;
+        var on = slc === G.fxCustomSlot;
+        x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false');
+        var saved = !!Core.fxCustomLoad(slc);
+        x.classList.toggle('has', saved);
+        var dot = x.querySelector('.set-fxc-dot');
+        if (saved && !dot) { dot = document.createElement('i'); dot.className = 'set-fxc-dot'; x.appendChild(dot); }
+        if (!saved && dot) dot.remove();
+        x.title = saved ? ('C' + slc + ' · 저장된 이펙트 복원') : ('C' + slc + ' · 비어 있음');
+      });
+    }
+    if (setFXC) setFXC.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-fxc]') : null;
+      if (!b) return;
+      var slot = clamp(parseInt(b.getAttribute('data-fxc'), 10) || 1, 1, 3);
+      G.fxCustomSlot = slot;
+      var snap = Core.fxCustomLoad(slot);
+      if (!snap) { fxcMark(); RA.Sfx.play('ui'); toast('C' + slot + ' 비어 있음 · 💾 저장으로 현재 이펙트 저장'); return; }
+      var ap = Core.fxCustomApply(slot);
+      if (!ap) return;
+      syncFxRows(); fxcMark();
+      RA.Sfx.play('equip');
+      toast('커스텀 프리셋 C' + slot + ' 적용 · 7개 이펙트 설정');
+    });
+    var fxcSaveBtn = $('setFxCustomSave');
+    if (fxcSaveBtn) fxcSaveBtn.addEventListener('click', function () {
+      var slot = clamp(parseInt(G.fxCustomSlot, 10) || 1, 1, 3);
+      Core.fxCustomSave(slot);
+      syncFxRows(); fxcMark();
+      RA.Sfx.play('buy');
+      toast('커스텀 프리셋 C' + slot + ' 저장 완료 · 7개 이펙트 설정');
+    });
     /* v26.0 — decal mode buttons (off / basic / long) */
     var setDecal = $('setDecal');
     if (setDecal) setDecal.addEventListener('click', function (e) {
@@ -2926,6 +3032,18 @@ window.RA = window.RA || {};
       Core.saveSet('killring_width', kw);
       Array.prototype.forEach.call(setKRW.querySelectorAll('.set-krw-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
       syncFxQuality();
+      RA.Sfx.play('ui');
+    });
+    /* v32.0 — shockwave ring colour buttons (skin / gold / cyan / white) */
+    var setKRC = $('setKillRingC');
+    if (setKRC) setKRC.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-krcol]') : null;
+      if (!b) return;
+      var kc = b.getAttribute('data-krcol');
+      if (kc !== 'gold' && kc !== 'cyan' && kc !== 'white') kc = 'skin';
+      G.save.killring_color = kc;
+      Core.saveSet('killring_color', kc);
+      Array.prototype.forEach.call(setKRC.querySelectorAll('.set-krcol-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
       RA.Sfx.play('ui');
     });
     /* v29.0 — 📤 설정 코드 복사 / 📥 설정 불러오기 (RA-SET:{base64url(JSON)}) · v30.0 — 프리셋 포함 toggle + 📱 백업 QR */
@@ -3929,7 +4047,7 @@ window.RA = window.RA || {};
   var SET_BK_LABELS = {
     sens: '조준 감도', sound: '사운드', autofire: '자동 사격', killburst_mode: '킬 버스트', killvig_mode: '킬 비네트',
     decal_mode: '탄착 데칼', decal_size: '탄착 데칼 크기', decal_fade: '탄착 데칼 페이드',
-    killring_count: '쇼크웨이브 링', killring_width: '쇼크웨이브 링 두께', lang: '언어'
+    killring_count: '쇼크웨이브 링', killring_width: '쇼크웨이브 링 두께', killring_color: '쇼크웨이브 링 색', lang: '언어'
   };
   function setBkValLabel(k, v) {
     if (k === 'sens') return Number(v).toFixed(1) + 'x';
@@ -3941,6 +4059,7 @@ window.RA = window.RA || {};
     if (k === 'decal_fade') return v === 'crisp' ? '선명하게' : '부드럽게';
     if (k === 'killring_count') return v + '개';
     if (k === 'killring_width') return v === 'thin' ? '얇게' : (v === 'thick' ? '두껍게' : '기본');
+    if (k === 'killring_color') return ({ skin: '스킨색', gold: '골드', cyan: '시안', white: '화이트' })[v] || '스킨색';
     if (k === 'lang') return ({ ko: '한국어', en: 'English', ja: '日本語', zh: '中文' })[v] || '한국어';
     return String(v);
   }
@@ -4301,9 +4420,48 @@ window.RA = window.RA || {};
     RA.Sfx.play('ui');
     return G.presetQr;
   };
-  /* v31.0 — 🖼 settings backup QR card PNG (self <canvas>, zero external libs): QR + code length + settings chips → rivals-settings-backup.png */
-  Core.backupQrCanvas = function (includePresets) {
-    var code = Core.settingsBackupCode(!!includePresets);
+  /* v32.0 — backup QR card theme (dark / light / custom colour) + resolution (720 / 1080): own storage keys (ra_bkqr_*) */
+  var BKQR_THEMES = ['dark', 'light', 'custom'];
+  Core.BKQR_THEMES = BKQR_THEMES;
+  function bkQrThemeNorm(t) { return (t === 'dark' || t === 'light' || t === 'custom') ? t : 'dark'; }
+  Core.bkQrThemeNorm = bkQrThemeNorm;
+  Core.bkQrTheme = function () { var t = ''; try { t = Core.storageGet('ra_bkqr_theme') || ''; } catch (e) {} return bkQrThemeNorm(t || 'dark'); };
+  Core.bkQrSetTheme = function (t) { var v = bkQrThemeNorm(t); try { Core.storageSet('ra_bkqr_theme', v); } catch (e) {} return v; };
+  Core.bkQrRes = function () { var v = 0; try { v = parseInt(Core.storageGet('ra_bkqr_res') || '0', 10); } catch (e) {} return v === 1080 ? 1080 : 720; };
+  Core.bkQrSetRes = function (v) { var r = (parseInt(v, 10) === 1080) ? 1080 : 720; try { Core.storageSet('ra_bkqr_res', String(r)); } catch (e) {} return r; };
+  Core.bkQrAccent = function () { var c = ''; try { c = Core.storageGet('ra_bkqr_accent') || ''; } catch (e) {} return /^#[0-9a-fA-F]{6}$/.test(c) ? c.toLowerCase() : '#3fe3ff'; };
+  Core.bkQrSetAccent = function (c) { if (!/^#[0-9a-fA-F]{6}$/.test(String(c || ''))) return Core.bkQrAccent(); var v = String(c).toLowerCase(); try { Core.storageSet('ra_bkqr_accent', v); } catch (e) {} return v; };
+  function bkQrPalette(theme) {
+    var th = bkQrThemeNorm(theme);
+    if (th === 'custom') {
+      var ca = Core.bkQrAccent();
+      return { theme: 'custom', label: 'CUSTOM', accent: ca,
+        bg: ['#ffffff', '#f5f9ff', '#e4eeff'], strip: [ca, ca, ca], border: ca, border2: 'rgba(27,43,69,0.16)',
+        title: '#1b2b45', sub: ca, strong: '#1b2b45', muted: '#5a6b82', dim: '#7b8aa0',
+        chip: '#ffffff', chipStroke: ca, chipText: '#1b2b45', url: ca, urlText: '#33455e', panelStroke: ca, qrBg: '#ffffff', qrFg: '#0b1220' };
+    }
+    if (th === 'light') {
+      return { theme: 'light', label: 'LIGHT', accent: '#2f6bd8',
+        bg: ['#fbfdff', '#eef6ff', '#dcebfb'], strip: ['#2f6bd8', '#00b4ff', '#8d4dff'], border: '#1b2b45', border2: 'rgba(27,43,69,0.18)',
+        title: '#1b2b45', sub: '#2f6bd8', strong: '#1b2b45', muted: '#5a6b82', dim: '#7b8aa0',
+        chip: '#ffffff', chipStroke: 'rgba(27,43,69,0.16)', chipText: '#1b2b45', url: '#2f6bd8', urlText: '#33455e', panelStroke: 'rgba(27,43,69,0.18)', qrBg: '#ffffff', qrFg: '#0b1220' };
+    }
+    return { theme: 'dark', label: 'DARK', accent: '#3fe3ff',
+      bg: ['#0b1220', '#101c30', '#0a1424'], strip: ['#3fe3ff', '#8d4dff', '#ffd23f'], border: 'rgba(63,227,255,0.62)', border2: 'rgba(63,227,255,0.26)',
+      title: '#f2f8ff', sub: '#3fe3ff', strong: '#f2f8ff', muted: '#9fb1c9', dim: '#7f90a8',
+      chip: '#15223a', chipStroke: 'rgba(150,195,255,0.3)', chipText: '#eaf4ff', url: '#3fe3ff', urlText: '#9fd8ff', panelStroke: 'rgba(63,227,255,0.55)', qrBg: '#ffffff', qrFg: '#0b1220' };
+  }
+  Core.bkQrPalette = bkQrPalette;
+  /* v31.0 — 🖼 settings backup QR card PNG (self <canvas>, zero external libs): QR + code length + settings chips → rivals-settings-backup.png
+     v32.0 — signature backupQrCanvas(includePresets, theme, res) or backupQrCanvas(theme, res) · themes dark/light/custom · res 720/1080 (1.5× layout scale) */
+  Core.backupQrCanvas = function (a, b2, c3) {
+    var inc, thRaw, res;
+    if (typeof a === 'boolean' || a == null) { inc = !!a; thRaw = b2; res = c3; }
+    else { thRaw = a; res = b2; inc = !!(G.setBkQr && G.setBkQr.presets); }
+    var th = bkQrThemeNorm(thRaw || Core.bkQrTheme());
+    res = (parseInt(res, 10) === 1080) ? 1080 : 720;
+    var P = bkQrPalette(th);
+    var code = Core.settingsBackupCode(inc);
     var m = Core.qrMatrix(code, 'M') || Core.qrMatrix(code, 'L');
     if (!m) return null;
     var dec = Core.settingsBackupDecode(code);
@@ -4311,32 +4469,33 @@ window.RA = window.RA || {};
     var chips = setBkSummaryChips(vals);
     var nSet = dec && dec.ok ? dec.applied.length : 0;
     var hasP = !!vals.presets;
-    var link = Core.settingsBackupLink(!!includePresets);
-    var W = 720, H = 1040;
+    var link = Core.settingsBackupLink(inc);
+    var W = 720, H = 1040, sc = res / 720;
     var cv = document.createElement('canvas');
-    cv.width = W; cv.height = H;
+    cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
     var c = cv.getContext('2d', { willReadFrequently: true });
+    if (sc !== 1) c.scale(sc, sc); /* v32.0 — high-res 1080 renders the same 720×1040 layout at 1.5× pixel density */
     var bg = c.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#0b1220'); bg.addColorStop(0.55, '#101c30'); bg.addColorStop(1, '#0a1424');
+    bg.addColorStop(0, P.bg[0]); bg.addColorStop(0.55, P.bg[1]); bg.addColorStop(1, P.bg[2]);
     c.fillStyle = bg; c.fillRect(0, 0, W, H);
     var strip = c.createLinearGradient(0, 0, W, 0);
-    strip.addColorStop(0, '#3fe3ff'); strip.addColorStop(0.5, '#8d4dff'); strip.addColorStop(1, '#ffd23f');
+    strip.addColorStop(0, P.strip[0]); strip.addColorStop(0.5, P.strip[1]); strip.addColorStop(1, P.strip[2]);
     c.fillStyle = strip; c.fillRect(0, 0, W, 14);
-    c.strokeStyle = 'rgba(63,227,255,0.62)'; c.lineWidth = 6; qrrPath(c, 18, 30, W - 36, H - 48, 28); c.stroke();
-    c.strokeStyle = 'rgba(63,227,255,0.26)'; c.lineWidth = 2; qrrPath(c, 33, 45, W - 66, H - 78, 20); c.stroke();
+    c.strokeStyle = P.border; c.lineWidth = 6; qrrPath(c, 18, 30, W - 36, H - 48, 28); c.stroke();
+    c.strokeStyle = P.border2; c.lineWidth = 2; qrrPath(c, 33, 45, W - 66, H - 78, 20); c.stroke();
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    c.fillStyle = '#f2f8ff'; c.font = '900 40px "Arial Black", Arial, sans-serif'; c.fillText('RIVALS ARENA', W / 2, 84);
-    c.fillStyle = '#3fe3ff'; c.font = '800 21px Arial, sans-serif'; c.fillText('SETTINGS BACKUP · SHARE QR · DARK', W / 2, 114);
-    c.fillStyle = '#f2f8ff'; c.font = '900 38px Arial, sans-serif'; c.fillText('SETTINGS BACKUP', W / 2, 164);
-    c.fillStyle = '#9fb1c9'; c.font = '800 22px Arial, sans-serif';
+    c.fillStyle = P.title; c.font = '900 40px "Arial Black", Arial, sans-serif'; c.fillText('RIVALS ARENA', W / 2, 84);
+    c.fillStyle = P.sub; c.font = '800 21px Arial, sans-serif'; c.fillText('SETTINGS BACKUP · SHARE QR · ' + P.label, W / 2, 114);
+    c.fillStyle = P.strong; c.font = '900 38px Arial, sans-serif'; c.fillText('SETTINGS BACKUP', W / 2, 164);
+    c.fillStyle = P.muted; c.font = '800 22px Arial, sans-serif';
     c.fillText(nSet + ' SETTINGS' + (hasP ? ' + SKIN PRESETS' : '') + ' · ' + code.length + ' CHARS', W / 2, 194);
     var qrTop = 210, qrBox = 520, qx = (W - qrBox) / 2;
-    c.fillStyle = '#ffffff'; c.strokeStyle = 'rgba(63,227,255,0.55)'; c.lineWidth = 3;
+    c.fillStyle = P.qrBg; c.strokeStyle = P.panelStroke; c.lineWidth = 3;
     qrrPath(c, qx, qrTop, qrBox, qrBox, 26); c.fill(); c.stroke();
     var q = 4, dim = m.size + q * 2, cell = Math.floor((qrBox - 36) / dim);
     if (cell < 1) cell = 1;
     var draw = cell * dim, ox = Math.round((W - draw) / 2), oy = Math.round(qrTop + (qrBox - draw) / 2);
-    c.fillStyle = '#0b1220';
+    c.fillStyle = P.qrFg;
     for (var yy = 0; yy < m.size; yy++) {
       var xx = 0;
       while (xx < m.size) {
@@ -4347,8 +4506,8 @@ window.RA = window.RA || {};
       }
     }
     var yUrl = qrTop + qrBox + 34;
-    c.fillStyle = '#3fe3ff'; c.font = '900 20px Arial, sans-serif'; c.fillText('SCAN OR OPEN THIS BACKUP LINK', W / 2, yUrl);
-    c.fillStyle = '#9fd8ff'; c.font = '700 18px "Courier New", monospace';
+    c.fillStyle = P.url; c.font = '900 20px Arial, sans-serif'; c.fillText('SCAN OR OPEN THIS BACKUP LINK', W / 2, yUrl);
+    c.fillStyle = P.urlText; c.font = '700 18px "Courier New", monospace';
     c.fillText(qrFitText(c, link.replace(/^https?:\/\//, ''), W - 96), W / 2, yUrl + 26);
     var y = yUrl + 48;
     if (chips.length) {
@@ -4359,33 +4518,37 @@ window.RA = window.RA || {};
         var txt = RA.I18n && RA.I18n.t ? RA.I18n.t(chips[ci]) : chips[ci];
         var col = ci % 2, row = (ci / 2) | 0;
         var bx = 48 + col * (cw + 16), by = y + row * 44;
-        c.fillStyle = '#15223a'; c.strokeStyle = 'rgba(150,195,255,0.3)'; c.lineWidth = 2;
+        c.fillStyle = P.chip; c.strokeStyle = P.chipStroke; c.lineWidth = 2;
         qrrPath(c, bx, by, cw, 38, 12); c.fill(); c.stroke();
-        c.textAlign = 'left'; c.fillStyle = '#eaf4ff'; c.font = '800 16px Arial, sans-serif';
+        c.textAlign = 'left'; c.fillStyle = P.chipText; c.font = '800 16px Arial, sans-serif';
         c.fillText(qrFitText(c, txt, cw - 24), bx + 12, by + 24);
       }
       if (chips.length > 6) {
-        c.textAlign = 'center'; c.fillStyle = '#9fb1c9'; c.font = '800 16px Arial, sans-serif';
+        c.textAlign = 'center'; c.fillStyle = P.muted; c.font = '800 16px Arial, sans-serif';
         c.fillText('+' + (chips.length - 6), W / 2, y + rows * 44 + 10);
       }
     }
-    c.textAlign = 'center'; c.fillStyle = '#7f90a8'; c.font = '700 15px Arial, sans-serif';
-    c.fillText('RIVALS ARENA — 3D ONLINE · SETTINGS BACKUP', W / 2, H - 26);
+    c.textAlign = 'center'; c.fillStyle = P.dim; c.font = '700 15px Arial, sans-serif';
+    c.fillText('RIVALS ARENA — 3D ONLINE · SETTINGS BACKUP · ' + P.label, W / 2, H - 26);
     return cv;
   };
-  Core.backupQrPng = function (includePresets) {
-    var inc = !!includePresets;
-    var cv = Core.backupQrCanvas(inc);
+  Core.backupQrPng = function (a, b2, c3) {
+    var inc, thRaw, res;
+    if (typeof a === 'boolean' || a == null) { inc = !!a; thRaw = b2; res = c3; }
+    else { thRaw = a; res = b2; inc = !!(G.setBkQr && G.setBkQr.presets); }
+    var th = bkQrThemeNorm(thRaw || (G.setBkQr && G.setBkQr.theme) || Core.bkQrTheme());
+    res = (parseInt(res, 10) === 1080) ? 1080 : 720;
+    var cv = Core.backupQrCanvas(inc, th, res);
     if (!cv) return null;
-    var fn = 'rivals-settings-backup' + (inc ? '-presets' : '') + '.png';
+    var fn = 'rivals-settings-backup' + (inc ? '-presets' : '') + (th === 'dark' ? '' : '-' + th) + (res === 1080 ? '-1080' : '') + '.png';
     var fin = function (blob) {
       if (!blob) return;
-      G.setBkPng = { filename: fn, presets: inc, w: cv.width, h: cv.height, bytes: blob.size, type: blob.type, at: Date.now() };
+      G.setBkPng = { filename: fn, presets: inc, theme: th, res: res, w: cv.width, h: cv.height, bytes: blob.size, type: blob.type, at: Date.now() };
       try {
         var url = URL.createObjectURL(blob);
-        var a = document.createElement('a'); a.href = url; a.download = fn; a.style.display = 'none';
-        document.body.appendChild(a); a.click();
-        setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e1) {} }, 1200);
+        var a2 = document.createElement('a'); a2.href = url; a2.download = fn; a2.style.display = 'none';
+        document.body.appendChild(a2); a2.click();
+        setTimeout(function () { try { document.body.removeChild(a2); URL.revokeObjectURL(url); } catch (e1) {} }, 1200);
       } catch (e2) {}
       toast('설정 백업 이미지 저장 완료!');
     };
@@ -4393,7 +4556,7 @@ window.RA = window.RA || {};
       if (cv.toBlob) cv.toBlob(fin, 'image/png');
       else { var du = cv.toDataURL('image/png'); fin({ size: Math.round(du.length * 0.75), type: 'image/png' }); }
     } catch (e3) { return null; }
-    return { ok: true, filename: fn, w: cv.width, h: cv.height, presets: inc };
+    return { ok: true, filename: fn, w: cv.width, h: cv.height, presets: inc, theme: th, res: res };
   };
   /* v30.0 — 📱 백업 QR modal: shows the RA-SET: settings backup code as a QR (built-in encoder, zero CDN) */
   Core.openBackupQr = function (includePresets) {
@@ -4401,20 +4564,78 @@ window.RA = window.RA || {};
     var m = Core.qrMatrix(code, 'M') || Core.qrMatrix(code, 'L');
     if (!m) { RA.Sfx.play('deny'); toast('백업 코드가 너무 깁니다 · 프리셋 포함을 끄고 다시 시도해 주세요'); return null; }
     var svg = Core.qrSvg(code, { ecl: m.ecl });
+    var thInit = Core.bkQrTheme(), resInit = Core.bkQrRes();
     var html = '<div class="modal-title"><div class="mt-kicker">SETTINGS BACKUP QR</div><h2>📱 설정 백업 QR 코드</h2><p>' + (includePresets ? '프리셋 포함 · ' : '') + code.length + '자 · QR v' + m.version + ' · ' + m.size + '×' + m.size + '</p></div>' +
-      '<div class="qr-wrap"><div class="qr-box qrt-light" id="bkQrBox">' + svg +
+      '<div class="qr-wrap"><div class="qr-box qrt-' + thInit + '" id="bkQrBox">' +
+      '<div class="qr-themes" id="bkQrThemes" role="group" aria-label="백업 QR 카드 테마">' +
+      '<button type="button" class="qr-theme-btn" data-bkqrt="dark"><i class="qrt-ic">🌙</i>다크</button>' +
+      '<button type="button" class="qr-theme-btn" data-bkqrt="light"><i class="qrt-ic">☀️</i>라이트</button>' +
+      '<button type="button" class="qr-theme-btn" data-bkqrt="custom"><i class="qrt-ic">🎨</i>커스텀 색</button>' +
+      '<label class="qr-accent-wrap" id="bkQrAccentWrap" title="커스텀 색"><input type="color" id="bkQrAccent" class="qr-accent" value="' + Core.bkQrAccent() + '" aria-label="커스텀 색"></label></div>' +
+      '<div class="qr-res" id="bkQrRes" role="group" aria-label="백업 카드 해상도">' +
+      '<button type="button" class="qr-res-btn" data-bkqres="720">표준 720</button>' +
+      '<button type="button" class="qr-res-btn" data-bkqres="1080">고화질 1080</button></div>' +
+      svg +
+      '<div class="qr-chips" id="bkQrChips" aria-label="백업 설정 미리보기">' + (setBkSummaryChips((Core.settingsBackupDecode(code) || {}).values || {}).slice(0, 6).map(function (c) { return '<span class="qr-chip qr-chip-bk" title="' + sktEsc(c) + '"><b>' + sktEsc(c) + '</b></span>'; }).join('')) + '</div>' +
       '<div class="qr-meta"><b>QR v' + m.version + '</b><span>' + m.size + '×' + m.size + ' · EC ' + m.ecl + '</span></div></div>' +
       '<div class="qr-info"><p class="qr-desc">휴대폰 카메라로 스캔하면 설정 백업 코드(RA-SET:…)가 열립니다 · 다른 기기의 설정 → 📦 설정 백업 · 복원 입력칸에 붙여넣으면 그대로 복원됩니다.</p>' +
       '<div class="qr-link-row"><input type="text" id="bkQrCodeIn" class="skt-name-in qr-link-in" readonly value="' + sktEsc(code) + '" aria-label="설정 백업 코드"><button type="button" class="skt-btn acc" id="bkQrCopy">📋 코드 복사</button></div>' +
-      '<div class="qr-png-row"><button type="button" class="skt-btn acc" id="bkQrPng">📥 이미지 저장</button><span class="qr-png-note">QR · 백업 코드 · 설정 요약을 카드 PNG로 저장</span></div></div></div>' +
+      '<div class="qr-png-row"><button type="button" class="skt-btn acc" id="bkQrPng">📥 이미지 저장</button><span class="qr-png-note">QR · 백업 코드 · 설정 요약을 카드 PNG로 저장</span></div>' +
+      '<div class="bk-qr-prev-row" id="bkQrPrevRow"><canvas id="bkQrPrev" class="bk-qr-prev" aria-label="백업 카드 미리보기"></canvas><div class="bk-qr-prev-cap"><b>카드 미리보기</b><span id="bkQrPrevInfo">' + resInit + '×' + Math.round(1040 * resInit / 720) + ' · ' + bkQrPalette(thInit).label + '</span><em>테마·해상도를 바꾸면 즉시 반영 · PNG 저장에 그대로 적용됩니다</em></div></div></div></div>' +
       '<div class="modal-actions"><button class="mbtn primary" id="bkQrClose">닫기</button></div>';
     openModal(html);
     $('modalCard').classList.add('qr-modal-card');
-    G.setBkQr = { code: code, len: code.length, version: m.version, ecl: m.ecl, size: m.size, presets: !!includePresets, svg: svg };
+    G.setBkQr = { code: code, len: code.length, version: m.version, ecl: m.ecl, size: m.size, presets: !!includePresets, svg: svg, theme: thInit, res: resInit };
+    var bkThemesEl = $('bkQrThemes'), bkAccentEl = $('bkQrAccent'), bkAccentWrap = $('bkQrAccentWrap'), bkResEl = $('bkQrRes');
+    function paintBkQrPreview() {
+      var cv = Core.backupQrCanvas(!!includePresets, thInit, resInit);
+      var pv = $('bkQrPrev');
+      if (cv && pv) {
+        pv.width = cv.width; pv.height = cv.height;
+        var pc = pv.getContext('2d'); pc.clearRect(0, 0, cv.width, cv.height); pc.drawImage(cv, 0, 0);
+      }
+      var info = $('bkQrPrevInfo');
+      if (info) info.textContent = resInit + '×' + Math.round(1040 * resInit / 720) + ' · ' + bkQrPalette(thInit).label;
+      if (G.setBkQr) G.setBkQr.preview = { w: cv ? cv.width : 0, h: cv ? cv.height : 0, theme: thInit, res: resInit, at: Date.now() };
+    }
+    function paintBkQrTheme() {
+      var box = $('bkQrBox'), P = bkQrPalette(thInit);
+      if (box) { box.classList.remove('qrt-dark', 'qrt-light', 'qrt-custom'); box.classList.add('qrt-' + thInit); if (thInit === 'custom') box.style.setProperty('--qrt-accent', P.accent); else box.style.removeProperty('--qrt-accent'); }
+      if (bkThemesEl) Array.prototype.forEach.call(bkThemesEl.querySelectorAll('[data-bkqrt]'), function (b) { var on = b.getAttribute('data-bkqrt') === thInit; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      if (bkAccentWrap) bkAccentWrap.classList.toggle('on', thInit === 'custom');
+      if (G.setBkQr) { G.setBkQr.theme = thInit; G.setBkQr.themeLabel = P.label; G.setBkQr.accent = P.accent || ''; }
+      Core.bkQrSetTheme(thInit);
+    }
+    function paintBkQrRes() {
+      if (bkResEl) Array.prototype.forEach.call(bkResEl.querySelectorAll('[data-bkqres]'), function (b) { var on = b.getAttribute('data-bkqres') === String(resInit); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      if (G.setBkQr) G.setBkQr.res = resInit;
+    }
+    if (bkThemesEl) bkThemesEl.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-bkqrt]') : null;
+      if (!b) return;
+      thInit = Core.bkQrSetTheme(b.getAttribute('data-bkqrt'));
+      RA.Sfx.play('ui'); paintBkQrTheme(); paintBkQrPreview();
+    });
+    if (bkAccentEl) bkAccentEl.addEventListener('input', function () {
+      var v = String(bkAccentEl.value || '');
+      if (!/^#[0-9a-fA-F]{6}$/.test(v)) return;
+      Core.bkQrSetAccent(v); thInit = 'custom'; paintBkQrTheme(); paintBkQrPreview();
+    });
+    if (bkAccentEl) bkAccentEl.addEventListener('change', function () {
+      var v = String(bkAccentEl.value || '');
+      if (/^#[0-9a-fA-F]{6}$/.test(v)) { Core.bkQrSetAccent(v); thInit = 'custom'; paintBkQrTheme(); paintBkQrPreview(); RA.Sfx.play('ui'); }
+    });
+    if (bkResEl) bkResEl.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-bkqres]') : null;
+      if (!b) return;
+      resInit = Core.bkQrSetRes(b.getAttribute('data-bkqres'));
+      RA.Sfx.play('ui'); paintBkQrRes(); paintBkQrPreview();
+    });
+    paintBkQrTheme(); paintBkQrRes(); paintBkQrPreview();
     var bc = $('bkQrClose'), bcp = $('bkQrCopy'), mx = $('modalX'), bpg = $('bkQrPng');
     if (bpg) bpg.addEventListener('click', function () {
       RA.Sfx.play('ui');
-      var r = Core.backupQrPng(!!includePresets);
+      var r = Core.backupQrPng(!!includePresets, thInit, resInit);
       if (!r) { RA.Sfx.play('deny'); toast('이미지 저장에 실패했습니다 · 다시 시도해 주세요'); }
     });
     if (mx) mx.addEventListener('click', function () { closeModal(); });
@@ -5654,6 +5875,19 @@ window.RA = window.RA || {};
     var mkeys0 = Object.keys(mm).sort();
     if (mkeys0.length > 24) mkeys0.slice(0, mkeys0.length - 24).forEach(function (k) { delete mm[k]; });
     h.months = mm;
+    /* v32.0 — per-month rarity stack { 'YYYY-MM': { r, e, l } } (last 24 months); legacy months-only data stays valid (plain bars) */
+    var mr = {};
+    if (h.monthsRar && typeof h.monthsRar === 'object' && !Array.isArray(h.monthsRar)) {
+      Object.keys(h.monthsRar).forEach(function (mk) {
+        if (!/^\d{4}-\d{2}$/.test(mk)) return;
+        var vr = h.monthsRar[mk]; if (!vr || typeof vr !== 'object' || Array.isArray(vr)) return;
+        var rr = Math.max(0, parseInt(vr.r, 10) || 0), ee = Math.max(0, parseInt(vr.e, 10) || 0), ll = Math.max(0, parseInt(vr.l, 10) || 0);
+        if (rr + ee + ll > 0) mr[mk] = { r: Math.min(999999, rr), e: Math.min(999999, ee), l: Math.min(999999, ll) };
+      });
+    }
+    var mrk0 = Object.keys(mr).sort();
+    if (mrk0.length > 24) mrk0.slice(0, mrk0.length - 24).forEach(function (k) { delete mr[k]; });
+    h.monthsRar = mr;
     return h;
   }
   Core.crateHistory = crateHistoryLoad;
@@ -5681,7 +5915,17 @@ window.RA = window.RA || {};
       } else h.pity = (h.pity || 0) + 1;
       /* v28.0 — daily draw count for the 7-day trend chart */
       var dk2 = crateDayKey(nowT);
-      if (dk2) { h.days[dk2] = Math.min(99999, (h.days[dk2] || 0) + 1); var mk2 = dk2.slice(0, 7); h.months[mk2] = Math.min(999999, (h.months[mk2] || 0) + 1); }
+      if (dk2) {
+        h.days[dk2] = Math.min(99999, (h.days[dk2] || 0) + 1);
+        var mk2 = dk2.slice(0, 7);
+        h.months[mk2] = Math.min(999999, (h.months[mk2] || 0) + 1);
+        /* v32.0 — per-month rarity stack counts (rare / epic / legendary) */
+        if (!h.monthsRar[mk2] || typeof h.monthsRar[mk2] !== 'object') h.monthsRar[mk2] = { r: 0, e: 0, l: 0 };
+        var mrk = h.monthsRar[mk2];
+        if (rar === 'rare') mrk.r = Math.min(999999, (mrk.r || 0) + 1);
+        else if (rar === 'epic') mrk.e = Math.min(999999, (mrk.e || 0) + 1);
+        else if (rar === 'legendary') mrk.l = Math.min(999999, (mrk.l || 0) + 1);
+      }
       if (reward.skin && reward.skin.id) h.skins[reward.skin.id] = Math.min(9999, (h.skins[reward.skin.id] || 0) + 1);
       h.recent.unshift({
         t: nowT, kind: kind || 'skin', rar: rar,
@@ -5720,7 +5964,7 @@ window.RA = window.RA || {};
     var rng = (crateTrendRange === 30) ? 30 : (crateTrendRange === 12 ? 12 : 7);
     var today0 = new Date(); today0.setHours(0, 0, 0, 0);
     var DOW7 = ['일', '월', '화', '수', '목', '금', '토'];
-    var dayList = [], dmax = 0, rangeSum = 0, di;
+    var dayList = [], dmax = 0, rangeSum = 0, di, legTotal12 = 0, rarMonths12 = 0;
     var trendTitle = rng === 12 ? '📅 최근 12개월 월별 뽑기' : (rng === 30 ? '📅 최근 30일 일별 뽑기' : '📅 최근 7일 일별 뽑기');
     var trendSum = '';
     if (rng === 12) {
@@ -5734,7 +5978,11 @@ window.RA = window.RA || {};
         var dtM = new Date(today0.getFullYear(), today0.getMonth() - di, 1);
         var mkM = dtM.getFullYear() + '-' + ((dtM.getMonth() + 1) < 10 ? '0' : '') + (dtM.getMonth() + 1);
         var mnVal = Math.max(h.months[mkM] || 0, dayAgg[mkM] || 0);
-        dayList.push({ key: mkM, n: mnVal, md: (dtM.getMonth() + 1) + '월', today: di === 0, lbl: true });
+        /* v32.0 — per-month rarity stack when monthsRar exists for this month (legacy months-only months keep the plain bar) */
+        var mrK = h.monthsRar[mkM];
+        var hasRar = !!(mrK && ((mrK.r || 0) + (mrK.e || 0) + (mrK.l || 0)) > 0);
+        if (hasRar) { legTotal12 += (mrK.l || 0); rarMonths12++; }
+        dayList.push({ key: mkM, n: mnVal, md: (dtM.getMonth() + 1) + '월', today: di === 0, lbl: true, rar: hasRar ? mrK : null });
         if (mnVal > dmax) dmax = mnVal;
         rangeSum += mnVal;
       }
@@ -5759,13 +6007,34 @@ window.RA = window.RA || {};
       '<em id="chWeekSum">' + trendSum + '</em></div><div class="ch-bars" id="chBars">';
     dayList.forEach(function (d7) {
       var hp7 = dmax > 0 ? (d7.n > 0 ? Math.max(12, Math.round(d7.n / dmax * 100)) : 0) : 0;
-      o += '<div class="ch-bar-col' + (d7.today ? ' today' : '') + (d7.n ? '' : ' zero') + '" data-day="' + d7.key + '"' + (rng === 12 ? ' data-month="' + d7.key + '"' : '') + ' data-n="' + d7.n + '">' +
-        '<span class="ch-bar-n">' + d7.n + '</span>' +
-        '<span class="ch-bar-track"><i class="ch-bar-fill" style="height:' + hp7 + '%"></i></span>' +
+      var rarAttrs = '';
+      var stackHtml = '<i class="ch-bar-fill" style="height:' + hp7 + '%"></i>';
+      var legBadge = '';
+      if (rng === 12 && d7.rar) {
+        var rr7 = d7.rar.r || 0, ee7 = d7.rar.e || 0, ll7 = d7.rar.l || 0;
+        var tot7 = d7.n || (rr7 + ee7 + ll7);
+        var rrP = tot7 > 0 ? rr7 / tot7 * 100 : 0, eeP = tot7 > 0 ? ee7 / tot7 * 100 : 0, llP = tot7 > 0 ? ll7 / tot7 * 100 : 0;
+        var otherP = Math.max(0, 100 - rrP - eeP - llP);
+        stackHtml = '<span class="ch-bar-stack" style="height:' + hp7 + '%">' +
+          (otherP > 0.01 ? '<i class="ch-seg ch-seg-other" style="height:' + otherP.toFixed(2) + '%"></i>' : '') +
+          (rr7 > 0 ? '<i class="ch-seg ch-seg-r" style="height:' + rrP.toFixed(2) + '%;min-height:2px"></i>' : '') +
+          (ee7 > 0 ? '<i class="ch-seg ch-seg-e" style="height:' + eeP.toFixed(2) + '%;min-height:2px"></i>' : '') +
+          (ll7 > 0 ? '<i class="ch-seg ch-seg-l" style="height:' + llP.toFixed(2) + '%;min-height:3px"></i>' : '') +
+          '</span>';
+        rarAttrs = ' data-rar-r="' + rr7 + '" data-rar-e="' + ee7 + '" data-rar-l="' + ll7 + '"';
+        if (ll7 > 0) legBadge = '<i class="ch-bar-leg" data-leg="' + ll7 + '" title="전설 ' + ll7 + '회">✦' + ll7 + '</i>';
+      }
+      o += '<div class="ch-bar-col' + (d7.today ? ' today' : '') + (d7.n ? '' : ' zero') + '" data-day="' + d7.key + '"' + (rng === 12 ? ' data-month="' + d7.key + '"' : '') + ' data-n="' + d7.n + '"' + rarAttrs + '>' +
+        '<span class="ch-bar-n">' + d7.n + legBadge + '</span>' +
+        '<span class="ch-bar-track">' + stackHtml + '</span>' +
         ((rng === 30 || rng === 12) ? '' : '<span class="ch-bar-dow">' + d7.dow + '</span>') +
         (d7.lbl ? '<span class="ch-bar-md">' + d7.md + '</span>' : '<span class="ch-bar-md"></span>') + '</div>';
     });
-    o += '</div></div>';
+    o += '</div>';
+    if (rng === 12 && rarMonths12 > 0) {
+      o += '<div class="ch-stack-legend" id="chStackLegend" data-leg-total="' + legTotal12 + '"><span class="ch-slg ch-slg-r"><i></i>희귀</span><span class="ch-slg ch-slg-e"><i></i>영웅</span><span class="ch-slg ch-slg-l"><i></i>전설</span><em>12개월 전설 ' + legTotal12 + '회</em></div>';
+    }
+    o += '</div>';
     /* v30.0 — 요일별 뽑기 분포(월~일 7칸): existing h.days date keys → dow[0..6] (100% backward compatible) */
     var DOW_KO = ['월', '화', '수', '목', '금', '토', '일'];
     var DOW_FULL = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];

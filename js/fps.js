@@ -956,6 +956,13 @@ window.RA = window.RA || {};
   function kbRingWidthMul() { var m = kbRingWidth(); return m === 'thin' ? 0.65 : (m === 'thick' ? 1.55 : 1); }
   FPS.killRingWidth = kbRingWidth;
   FPS.killRingWidthMul = kbRingWidthMul;
+  /* v32.0 — shockwave ring colour option (ra_killring_color): skin (default) / gold / cyan / white — ring strokes + shadow only */
+  var KB_RING_COLORS = { gold: '#ffd23f', cyan: '#3fe3ff', white: '#ffffff' };
+  function kbRingColor() { var c = (G && G.save && G.save.killring_color) || 'skin'; return (c === 'gold' || c === 'cyan' || c === 'white') ? c : 'skin'; }
+  function kbRingColorHex() { return KB_RING_COLORS[kbRingColor()] || ''; }
+  FPS.killRingColor = kbRingColor;
+  FPS.killRingColorHex = kbRingColorHex;
+  FPS.KB_RING_COLORS = KB_RING_COLORS;
   var KB_COMBO_WINDOW = 2400, KB_ACCENTS = ['#ffd23f', '#3fe3ff'];
   var kbComboN = 0, kbComboAt = 0;
   function kbMode() { var m = (G && G.save && G.save.killburst_mode) || 'basic'; return m === 'off' ? 'off' : (m === 'strong' ? 'strong' : 'basic'); }
@@ -977,7 +984,7 @@ window.RA = window.RA || {};
     var shape = burstShapeOf(wid);
     var mode = kbMode();
     if (mode === 'off') {
-      G.kbLast = { at: Date.now(), mode: 'off', weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: 0, motes: 0, rings: 0, ringCount: 0, cores: 0, head: !!isHead, combo: 0, mixed: false, mixedMotes: 0, accents: [], colors: [], se: '', seVol: 0, ringWidth: kbRingWidth(), ringWidthMul: 0, active: kbActiveCount() };
+      G.kbLast = { at: Date.now(), mode: 'off', weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: 0, motes: 0, rings: 0, ringCount: 0, cores: 0, head: !!isHead, combo: 0, mixed: false, mixedMotes: 0, accents: [], colors: [], se: '', seVol: 0, ringWidth: kbRingWidth(), ringWidthMul: 0, ringColor: kbRingColor(), ringColorHex: kbRingColorHex(), active: kbActiveCount() };
       return G.kbLast;
     }
     var now = Date.now();
@@ -1026,13 +1033,15 @@ window.RA = window.RA || {};
       rb2.size = (ri < 0 ? 1.0 : KB_RING_SIZE[ri]) * (head ? 1.25 : 1) * (strong ? 1.15 : 1);
       rb2.color = ri < 0 ? c1 : (ri === 0 ? c1 : (ri === 1 ? c2 : (mixed ? KB_ACCENTS[0] : c1)));
       rb2.color2 = ri < 0 ? c2 : (ri === 1 ? (mixed ? KB_ACCENTS[1] : c1) : c2);
+      /* v32.0 — ring colour override: gold / cyan / white replaces the skin colour on ring strokes only (core flash stays skin) */
+      if (ri >= 0) { var rcolHex = kbRingColorHex(); if (rcolHex) { rb2.color = rcolHex; rb2.color2 = rcolHex; } }
     }
     /* v29.0 — kill-burst exclusive SE tint: crest (golden chime) · void (deep reverse whoop/sub) · dragon (flame crackle) */
     var seTint = KB_TINT[shape] || '', seVol = seTint ? (strong ? 1.1 : (head ? 1.0 : 0.9)) : 0;
     if (seTint && RA.Sfx && RA.Sfx.play) { try { RA.Sfx.play('killBurst', seVol, seTint); } catch (eKbSe) {} }
     G.kbLast = { at: now, mode: mode, weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: n + ringN + 1, motes: n, rings: ringN, ringCount: ringN, cores: 1, head: head,
       combo: combo, mixed: mixed, mixedMotes: mixedMotes, accents: mixed ? KB_ACCENTS.slice() : [], colors: [c1, c2, c3],
-      se: seTint, seVol: seTint ? Math.round(seVol * 100) / 100 : 0, ringWidth: ringW, ringWidthMul: ringWM, active: kbActiveCount() };
+      se: seTint, seVol: seTint ? Math.round(seVol * 100) / 100 : 0, ringWidth: ringW, ringWidthMul: ringWM, ringColor: kbRingColor(), ringColorHex: kbRingColorHex(), active: kbActiveCount() };
     return G.kbLast;
   }
   FPS.killBurst = killBurst;
@@ -4032,11 +4041,13 @@ window.RA = window.RA || {};
            v31.0 — ring thickness option (thin ×0.65 / basic ×1 / thick ×1.55) via km2.wmul */
         var kri = km2.ringIdx || 0;
         var kwm = km2.wmul || 1;
+        /* v32.0 — ring colour option (gold / cyan / white) overrides the skin colour on the shockwave ring strokes */
+        var kcolR = kbRingColorHex() || kcol;
         var kre = 1 - Math.pow(1 - kbk, 2.55 - kri * 0.22);
         var kra = Math.pow(1 - kbk, 0.55 + kri * 0.16);
         var krpx = Math.max(3, km2.size * (0.18 + 1.5 * kre) * focal / Math.max(0.5, tmpP.w));
-        ctx.strokeStyle = hexToRgba(kcol, kra * 0.95);
-        ctx.shadowColor = kcol; ctx.shadowBlur = (16 + kri * 5) * (0.7 + 0.3 * kwm);
+        ctx.strokeStyle = hexToRgba(kcolR, kra * 0.95);
+        ctx.shadowColor = kcolR; ctx.shadowBlur = (16 + kri * 5) * (0.7 + 0.3 * kwm);
         ctx.lineWidth = Math.max(1.1, ((6.2 - kri * 1.2) * (1 - kbk) + 0.9) * kwm);
         ctx.beginPath(); ctx.arc(kx, ky, krpx, 0, 6.3); ctx.stroke();
         ctx.strokeStyle = 'rgba(255,255,255,' + (kra * 0.6) + ')';

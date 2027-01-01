@@ -615,6 +615,57 @@ window.RA = window.RA || {};
     };
     for (var lg in V310) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V310[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V310[lg][k]; } }
   })();
+  /* v32.0 — crate 12-month rarity stack + legendary badge · backup QR card theme/res preview · custom effect presets C1~C3 · shockwave ring colour (4 languages) */
+  (function () {
+    var V320 = {
+      en: {
+        "🎛 커스텀 프리셋": "🎛 Custom Presets",
+        "현재 이펙트 7가지를 C1~C3에 저장 · 칩을 누르면 원클릭 복원": "Save the current 7 effect settings into C1~C3 · tap a chip to restore in one tap",
+        "커스텀 이펙트 프리셋": "Custom effect presets",
+        "현재 이펙트 7가지를 선택한 슬롯에 저장": "Save the current 7 effect settings into the selected slot",
+        "쇼크웨이브 링 색": "Shockwave Ring Colour",
+        "처치 순간 퍼지는 충격파 링 색 · 스킨색 / 골드 / 시안 / 화이트": "Shockwave ring colour on a kill · Skin / Gold / Cyan / White",
+        "스킨색": "Skin", "골드": "Gold", "시안": "Cyan", "화이트": "White",
+        "백업 QR 카드 테마": "Backup QR card theme", "백업 카드 해상도": "Backup card resolution",
+        "커스텀 색": "Custom colour", "백업 설정 미리보기": "Backup settings preview",
+        "카드 미리보기": "Card preview",
+        "테마·해상도를 바꾸면 즉시 반영 · PNG 저장에 그대로 적용됩니다": "Updates instantly when you change theme/resolution · used as-is for PNG save",
+        "12개월 전설": "12M legendary",
+        "월별 등급 스택": "Monthly rarity stack"
+      },
+      ja: {
+        "🎛 커스텀 프리셋": "🎛 カスタムプリセット",
+        "현재 이펙트 7가지를 C1~C3에 저장 · 칩을 누르면 원클릭 복원": "現在のエフェクト7項目をC1~C3に保存 · チップを押すとワンクリック復元",
+        "커스텀 이펙트 프리셋": "カスタムエフェクトプリセット",
+        "현재 이펙트 7가지를 선택한 슬롯에 저장": "現在のエフェクト7項目を選択スロットに保存",
+        "쇼크웨이브 링 색": "ショックウェーブリングの色",
+        "처치 순간 퍼지는 충격파 링 색 · 스킨색 / 골드 / 시안 / 화이트": "撃破瞬間に広がる衝撃波リングの色 · スキン色 / ゴールド / シアン / ホワイト",
+        "스킨색": "スキン色", "골드": "ゴールド", "시안": "シアン", "화이트": "ホワイト",
+        "백업 QR 카드 테마": "バックアップQRカードのテーマ", "백업 카드 해상도": "バックアップカードの解像度",
+        "커스텀 색": "カスタムカラー", "백업 설정 미리보기": "バックアップ設定プレビュー",
+        "카드 미리보기": "カードプレビュー",
+        "테마·해상도를 바꾸면 즉시 반영 · PNG 저장에 그대로 적용됩니다": "テーマ・解像度を変えると即反映 · PNG保存にそのまま適用されます",
+        "12개월 전설": "12ヶ月レジェンド",
+        "월별 등급 스택": "月別レア度スタック"
+      },
+      zh: {
+        "🎛 커스텀 프리셋": "🎛 自定义预设",
+        "현재 이펙트 7가지를 C1~C3에 저장 · 칩을 누르면 원클릭 복원": "将当前7项特效设置保存到C1~C3 · 点击芯片一键恢复",
+        "커스텀 이펙트 프리셋": "自定义特效预设",
+        "현재 이펙트 7가지를 선택한 슬롯에 저장": "将当前7项特效设置保存到所选槽",
+        "쇼크웨이브 링 색": "冲击波环颜色",
+        "처치 순간 퍼지는 충격파 링 색 · 스킨색 / 골드 / 시안 / 화이트": "击杀瞬间扩散的冲击波环颜色 · 皮肤色 / 金色 / 青色 / 白色",
+        "스킨색": "皮肤色", "골드": "金色", "시안": "青色", "화이트": "白色",
+        "백업 QR 카드 테마": "备份QR卡片主题", "백업 카드 해상도": "备份卡片分辨率",
+        "커스텀 색": "自定义颜色", "백업 설정 미리보기": "备份设置预览",
+        "카드 미리보기": "卡片预览",
+        "테마·해상도를 바꾸면 즉시 반영 · PNG 저장에 그대로 적용됩니다": "更改主题/分辨率即时更新 · PNG保存直接应用",
+        "12개월 전설": "12个月传说",
+        "월별 등급 스택": "每月稀有度堆叠"
+      }
+    };
+    for (var lg in V320) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V320[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V320[lg][k]; } }
+  })();
   ['en', 'ja', 'zh'].forEach(function (lg) { var ex = DICT_EXTRA[lg] || {}, d = DICT[lg]; for (var kk in ex) { if (ex.hasOwnProperty(kk) && !d[kk]) d[kk] = ex[kk]; } });
   var PATTERNS = [
     { re: /^프리셋 (\d+) 공유 링크 복사 완료!$/, tr: [], out: {"en": "Preset $1 share link copied!", "ja": "プリセット$1共有リンクをコピーしました！", "zh": "已复制预设$1分享链接！"} },
@@ -700,7 +751,15 @@ window.RA = window.RA || {};
     { re: /^이펙트 품질 · (.+) 적용$/, tr: [1], out: {"en": "Effect quality · $1 applied", "ja": "エフェクト品質 · $1 適用", "zh": "特效品质 · 已应用$1"} },
     { re: /^설정 (\d+)개 항목 · (프리셋 포함됨|프리셋 없음)$/, tr: [2], out: {"en": "Settings $1 items · $2", "ja": "設定$1項目 · $2", "zh": "设置$1项 · $2"} },
     { re: /^스킨 프리셋 · (\d+)개 슬롯 · (\d+)개 무기 스킨$/, tr: [], out: {"en": "Skin presets · $1 slots · $2 weapon skins", "ja": "スキンプリセット · $1枠 · $2武器スキン", "zh": "皮肤预设 · $1个槽 · $2件武器皮肤"} },
-    { re: /^12개월 합계 (\d+)회 · 이번 달 (\d+)회$/, tr: [], out: {"en": "12-month total $1 draws · this month $2", "ja": "12ヶ月合計$1回 · 今月$2回", "zh": "12个月合计$1次 · 本月$2次"} }
+    { re: /^12개월 합계 (\d+)회 · 이번 달 (\d+)회$/, tr: [], out: {"en": "12-month total $1 draws · this month $2", "ja": "12ヶ月合計$1回 · 今月$2回", "zh": "12个月合计$1次 · 本月$2次"} },
+    /* v32.0 — custom effect preset chips/toasts · legendary month badge · ring colour */
+    { re: /^C(\d+) 비어 있음 · 💾 저장으로 현재 이펙트 저장$/, tr: [], out: {"en": "C$1 is empty · save the current effect setup with 💾", "ja": "C$1は空です · 💾 で現在のエフェクトを保存", "zh": "C$1为空 · 用 💾 保存当前特效"} },
+    { re: /^커스텀 프리셋 C(\d+) 적용 · (\d+)개 이펙트 설정$/, tr: [], out: {"en": "Custom preset C$1 applied · $2 effect settings", "ja": "カスタムプリセットC$1適用 · $2件のエフェクト設定", "zh": "已应用自定义预设C$1 · $2项特效设置"} },
+    { re: /^커스텀 프리셋 C(\d+) 저장 완료 · (\d+)개 이펙트 설정$/, tr: [], out: {"en": "Custom preset C$1 saved · $2 effect settings", "ja": "カスタムプリセットC$1保存完了 · $2件のエフェクト設定", "zh": "已保存自定义预设C$1 · $2项特效设置"} },
+    { re: /^C(\d+) · 저장된 이펙트 복원$/, tr: [], out: {"en": "C$1 · restore saved effects", "ja": "C$1 · 保存済みエフェクトを復元", "zh": "C$1 · 恢复已保存特效"} },
+    { re: /^C(\d+) · 비어 있음$/, tr: [], out: {"en": "C$1 · empty", "ja": "C$1 · 空", "zh": "C$1 · 空"} },
+    { re: /^전설 (\d+)회$/, tr: [], out: {"en": "Legendary ×$1", "ja": "レジェンド $1回", "zh": "传说 $1次"} },
+    { re: /^12개월 전설 (\d+)회$/, tr: [], out: {"en": "12M legendary $1", "ja": "12ヶ月レジェンド$1回", "zh": "12个月传说$1次"} }
 
   ];
 

@@ -4771,3 +4771,54 @@ body.sheet-open .hub-dock, body.hub-modal-open .hub-dock { display: none !import
   .set-krcol-btn { min-width: 38px; padding: 0 6px; font-size: 10.5px; }
   .bk-qr-prev { max-width: 68px; max-height: 96px; }
 }
+
+/* ===================== v33.0 — 요일×시간대 히트맵 · 백업 카드 코드/프리셋/워터마크 · 커스텀 프리셋 이름·삭제 · 쇼크웨이브 링 스타일 ===================== */
+/* 📊 crate history v33 — weekday × time-of-day draw heatmap (7×6, pure CSS) + busiest-slot badge */
+.ch-heat { margin-top: 6px; padding-top: 5px; border-top: 1.5px dashed rgba(27, 43, 69, .14); }
+.ch-heat-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; }
+.ch-heat-head b { font-size: 10px; font-weight: 900; color: var(--ink); }
+.ch-heat-head em { margin-left: auto; font-style: normal; font-size: 8.5px; font-weight: 800; color: #1b4fae; text-align: right; }
+.ch-heat-grid { display: grid; grid-template-columns: 18px repeat(6, minmax(0, 1fr)); gap: 3px; align-items: center; }
+.ch-heat-corner { width: 18px; height: 12px; }
+.ch-heat-h { font-size: 7.5px; font-weight: 800; color: var(--muted); text-align: center; white-space: nowrap; letter-spacing: -.2px; }
+.ch-heat-d { font-size: 8.5px; font-weight: 900; color: var(--ink2); text-align: center; }
+.ch-heat-d.best { color: #b37a00; }
+.ch-heat-cell { display: block; height: 15px; border-radius: 4px; background: rgba(27, 43, 69, .055); box-shadow: inset 0 0 0 1px rgba(27, 43, 69, .06); transition: background .2s; }
+.ch-heat-cell.zero { background: rgba(27, 43, 69, .055); }
+.ch-heat-cell.best { background: linear-gradient(135deg, #ffe27a, #f2a900) !important; box-shadow: 0 0 6px rgba(255, 201, 60, .65), inset 0 0 0 1px rgba(138, 92, 0, .35); }
+/* settings v33 — 🎛 custom effect presets: editable name (8 chars) + × delete button */
+.set-fxc-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; max-width: 272px; }
+.set-fxc-cell { position: relative; display: inline-flex; align-items: center; }
+.set-fxc-del { position: absolute; top: -6px; right: -6px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #fff; background: #e5484d; color: #fff; font-size: 10px; font-weight: 900; line-height: 1; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 1px 0 rgba(120, 10, 20, .4); z-index: 2; }
+.set-fxc-del:active { transform: scale(.92); }
+.set-fxc-name-row { display: flex; align-items: center; gap: 4px; }
+.set-fxc-name-in { width: 112px; height: 26px; padding: 0 8px; font-size: 11px; border-radius: 8px; }
+.set-fxc-name-save { height: 26px; padding: 0 8px; font-size: 10.5px; white-space: nowrap; }
+/* settings v33 — shockwave ring style (실선 / 점선 / 이중) */
+.set-langs.set-krs-row { flex: none; max-width: 200px; }
+.set-krs-btn { min-width: 46px; padding: 0 8px; justify-content: center; text-align: center; }
+.set-krs-btn[data-krs="solid"].on { background: linear-gradient(180deg, #c9f5ff, #7fe3ff); border-color: #147c9b; color: #063042; }
+.set-krs-btn[data-krs="dashed"].on { background: repeating-linear-gradient(90deg, #c9f5ff 0 5px, #7fe3ff 5px 10px); border-color: #147c9b; color: #063042; }
+.set-krs-btn[data-krs="double"].on { background: linear-gradient(180deg, #e6dcff, #c7a6ff); border-color: #5b32b8; color: #24104a; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .65); }
+@media (max-width: 760px) {
+  .set-fxc-wrap { max-width: 208px; }
+  .set-fxc-name-in { width: 86px; font-size: 10px; }
+  .set-fxc-name-save { font-size: 9.5px; padding: 0 6px; }
+  .set-langs.set-krs-row { max-width: 164px; }
+  .set-krs-btn { min-width: 38px; padding: 0 6px; font-size: 10.5px; }
+  .ch-heat-head b { font-size: 9px; }
+  .ch-heat-head em { font-size: 7.5px; }
+  .ch-heat-cell { height: 13px; }
+}
+/* v33 layout polish — custom preset row spans full width so names + save + name editor fit cleanly */
+.set-row.set-fxc-row { flex-wrap: wrap; row-gap: 6px; align-items: flex-start; }
+.set-fxc-wrap { flex: 1 1 100%; max-width: none; align-items: stretch; }
+.set-langs.set-fxc { max-width: none; justify-content: flex-start; }
+.set-fxc-save { height: 36px; padding: 0 12px; }
+.set-fxc-name-row { justify-content: flex-end; }
+.set-fxc-name-in { height: 30px; width: 140px; font-size: 12px; }
+.set-fxc-name-save { height: 30px; }
+@media (max-width: 760px) {
+  .set-fxc-wrap { max-width: none; }
+  .set-fxc-name-in { width: 120px; }
+}

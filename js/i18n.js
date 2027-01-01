@@ -756,6 +756,36 @@ window.RA = window.RA || {};
     };
     for (var lg in V340) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V340[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V340[lg][k]; } }
   })();
+  /* v35.0 — shockwave ring dash spacing · 10-key fx presets · heatmap custom colour picker · backup card neon glow theme (4 languages) */
+  (function () {
+    var V350 = {
+      en: {
+        "쇼크웨이브 링 대시 간격": "Shockwave Ring Dash Spacing",
+        "점선 링의 대시 길이와 간격 · 촘촘하게 / 기본 / 넓게": "Dash length and gap of the dashed ring · Tight / Basic / Wide",
+        "촘촘하게": "Tight", "넓게": "Wide",
+        "현재 이펙트 10가지를 C1~C3에 저장 · 이름(최대 8자) 편집 · ×로 슬롯 지우기": "Save the current 10 effect settings into C1~C3 · edit name (max 8 chars) · × clears a slot",
+        "현재 이펙트 10가지를 선택한 슬롯에 저장": "Save the current 10 effect settings into the selected slot",
+        "글로우": "Glow"
+      },
+      ja: {
+        "쇼크웨이브 링 대시 간격": "ショックウェーブリングのダッシュ間隔",
+        "점선 링의 대시 길이와 간격 · 촘촘하게 / 기본 / 넓게": "点線リングのダッシュ長と間隔 · 細かく / 基本 / 広く",
+        "촘촘하게": "細かく", "넓게": "広く",
+        "현재 이펙트 10가지를 C1~C3에 저장 · 이름(최대 8자) 편집 · ×로 슬롯 지우기": "現在のエフェクト10項目をC1~C3に保存 · 名前(最大8文字)編集 · ×でスロット消去",
+        "현재 이펙트 10가지를 선택한 슬롯에 저장": "現在のエフェクト10項目を選択スロットに保存",
+        "글로우": "グロー"
+      },
+      zh: {
+        "쇼크웨이브 링 대시 간격": "冲击波环虚线间距",
+        "점선 링의 대시 길이와 간격 · 촘촘하게 / 기본 / 넓게": "虚线环的虚线与间隔长度 · 紧密 / 基本 / 宽松",
+        "촘촘하게": "紧密", "넓게": "宽松",
+        "현재 이펙트 10가지를 C1~C3에 저장 · 이름(최대 8자) 편집 · ×로 슬롯 지우기": "将当前10项特效设置保存到C1~C3 · 编辑名称(最多8字) · ×清除槽位",
+        "현재 이펙트 10가지를 선택한 슬롯에 저장": "将当前10项特效设置保存到所选槽",
+        "글로우": "辉光"
+      }
+    };
+    for (var lg in V350) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V350[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V350[lg][k]; } }
+  })();
   ['en', 'ja', 'zh'].forEach(function (lg) { var ex = DICT_EXTRA[lg] || {}, d = DICT[lg]; for (var kk in ex) { if (ex.hasOwnProperty(kk) && !d[kk]) d[kk] = ex[kk]; } });
   var PATTERNS = [
     { re: /^프리셋 (\d+) 공유 링크 복사 완료!$/, tr: [], out: {"en": "Preset $1 share link copied!", "ja": "プリセット$1共有リンクをコピーしました！", "zh": "已复制预设$1分享链接！"} },

@@ -202,6 +202,9 @@ window.RA = window.RA || {};
     /* v34.0 — shockwave ring spin speed for the dashed ring (ra_killring_spin): slow / basic / fast (default basic) */
     var krsp = get('killring_spin');
     s.killring_spin = (krsp === 'slow' || krsp === 'fast') ? krsp : 'basic';
+    /* v35.0 — shockwave ring dash spacing for the dashed ring (ra_killring_dash): tight / basic / wide (default basic) */
+    var krdsh = get('killring_dash');
+    s.killring_dash = (krdsh === 'tight' || krdsh === 'wide') ? krdsh : 'basic';
     /* v32.0 — effect-quality custom presets 1~3 (ra_fx_custom_1..3): JSON snapshot of the 7 fx keys */
     /* v33.0 — custom preset names (ra_fx_custom_name_1..3, max 8 chars) */
     [1, 2, 3].forEach(function (fi) {
@@ -232,7 +235,7 @@ window.RA = window.RA || {};
      ============================================================ */
   var SET_BK_PREFIX = 'RA-SET:';
   var SET_BK_MAX = 4096;
-  var SET_BK_KEYS = ['sens', 'sound', 'autofire', 'killburst_mode', 'killvig_mode', 'decal_mode', 'decal_size', 'decal_fade', 'killring_count', 'killring_width', 'killring_color', 'killring_style', 'killring_spin', 'lang'];
+  var SET_BK_KEYS = ['sens', 'sound', 'autofire', 'killburst_mode', 'killvig_mode', 'decal_mode', 'decal_size', 'decal_fade', 'killring_count', 'killring_width', 'killring_color', 'killring_style', 'killring_spin', 'killring_dash', 'lang'];
   Core.SET_BK_KEYS = SET_BK_KEYS.slice();
   function setBkB64UrlEnc(str) {
     var b = btoa(unescape(encodeURIComponent(str)));
@@ -339,6 +342,7 @@ window.RA = window.RA || {};
       killring_color: (s.killring_color === 'gold' || s.killring_color === 'cyan' || s.killring_color === 'white') ? s.killring_color : 'skin',
       killring_style: (s.killring_style === 'dashed' || s.killring_style === 'double') ? s.killring_style : 'solid',
       killring_spin: (s.killring_spin === 'slow' || s.killring_spin === 'fast') ? s.killring_spin : 'basic',
+      killring_dash: (s.killring_dash === 'tight' || s.killring_dash === 'wide') ? s.killring_dash : 'basic',
       lang: (lang === 'en' || lang === 'ja' || lang === 'zh') ? lang : 'ko'
     };
     if (includePresets) o.presets = setBkPackPresets();
@@ -403,6 +407,8 @@ window.RA = window.RA || {};
           if (v === 'solid' || v === 'dashed' || v === 'double') vv = v; else { skipped.push(k); return; }
         } else if (k === 'killring_spin') {
           if (v === 'slow' || v === 'basic' || v === 'fast') vv = v; else { skipped.push(k); return; }
+        } else if (k === 'killring_dash') {
+          if (v === 'tight' || v === 'basic' || v === 'wide') vv = v; else { skipped.push(k); return; }
         } else if (k === 'lang') {
           if (v === 'ko' || v === 'en' || v === 'ja' || v === 'zh') vv = v; else { skipped.push(k); return; }
         }
@@ -470,7 +476,8 @@ window.RA = window.RA || {};
       killring_count: (s.killring_count === 1 || s.killring_count === 4) ? s.killring_count : 3,
       killring_width: (s.killring_width === 'thin' || s.killring_width === 'thick') ? s.killring_width : 'basic',
       killring_color: (s.killring_color === 'gold' || s.killring_color === 'cyan' || s.killring_color === 'white') ? s.killring_color : 'skin',
-      killring_style: (s.killring_style === 'dashed' || s.killring_style === 'double') ? s.killring_style : 'solid'
+      killring_style: (s.killring_style === 'dashed' || s.killring_style === 'double') ? s.killring_style : 'solid',
+      killring_spin: (s.killring_spin === 'slow' || s.killring_spin === 'fast') ? s.killring_spin : 'basic'
     };
   }
   Core.fxQualityState = fxNormState;
@@ -495,7 +502,8 @@ window.RA = window.RA || {};
      v32.0 — 🎛 CUSTOM EFFECT PRESETS C1~C3 (ra_fx_custom_1..3): snapshot of the 7 effect keys
      (killburst_mode · killvig_mode · decal_mode · decal_size · decal_fade · killring_count · killring_width)
      v34.0 — 9 keys: + killring_color (skin/gold/cyan/white) · killring_style (solid/dashed/double)
-     saved from the current settings and restored with one tap. Legacy 7-key snapshots load with defaults. Invalid / corrupted snapshots are ignored.
+     v35.0 — 10 keys: + killring_spin (slow/basic/fast) · legacy 7/9-key snapshots load with defaults.
+     saved from the current settings and restored with one tap. Invalid / corrupted snapshots are ignored.
      ============================================================ */
   var FX_CUSTOM_MAX = 3;
   Core.FX_CUSTOM_MAX = FX_CUSTOM_MAX;
@@ -510,10 +518,11 @@ window.RA = window.RA || {};
       killring_count: (o.killring_count === 1 || o.killring_count === 4) ? o.killring_count : 3,
       killring_width: (o.killring_width === 'thin' || o.killring_width === 'thick') ? o.killring_width : 'basic',
       killring_color: (o.killring_color === 'gold' || o.killring_color === 'cyan' || o.killring_color === 'white') ? o.killring_color : 'skin',
-      killring_style: (o.killring_style === 'dashed' || o.killring_style === 'double') ? o.killring_style : 'solid'
+      killring_style: (o.killring_style === 'dashed' || o.killring_style === 'double') ? o.killring_style : 'solid',
+      killring_spin: (o.killring_spin === 'slow' || o.killring_spin === 'fast') ? o.killring_spin : 'basic'
     };
   }
-  Core.FX_CUSTOM_KEYS = ['killburst_mode', 'killvig_mode', 'decal_mode', 'decal_size', 'decal_fade', 'killring_count', 'killring_width', 'killring_color', 'killring_style'];
+  Core.FX_CUSTOM_KEYS = ['killburst_mode', 'killvig_mode', 'decal_mode', 'decal_size', 'decal_fade', 'killring_count', 'killring_width', 'killring_color', 'killring_style', 'killring_spin'];
   Core.fxCustomLoad = function (slot) {
     slot = clamp(parseInt(slot, 10) || 1, 1, FX_CUSTOM_MAX);
     var raw = '';
@@ -2830,7 +2839,7 @@ window.RA = window.RA || {};
        v33.0 — editable preset names (max 8 chars, ra_fx_custom_name_1..3) + × delete button for saved slots */
     if (!G.fxCustomSlot || G.fxCustomSlot < 1 || G.fxCustomSlot > 3) G.fxCustomSlot = 1;
     var fxcCur = G.fxCustomSlot;
-    html += '<div class="set-row set-fxc-row"><div class="sl"><b>🎛 커스텀 프리셋</b><span>현재 이펙트 9가지를 C1~C3에 저장 · 이름(최대 8자) 편집 · ×로 슬롯 지우기</span></div><div class="set-fxc-wrap"><div class="set-langs set-fxc" id="setFxCustom" role="group" aria-label="커스텀 이펙트 프리셋">';
+    html += '<div class="set-row set-fxc-row"><div class="sl"><b>🎛 커스텀 프리셋</b><span>현재 이펙트 10가지를 C1~C3에 저장 · 이름(최대 8자) 편집 · ×로 슬롯 지우기</span></div><div class="set-fxc-wrap"><div class="set-langs set-fxc" id="setFxCustom" role="group" aria-label="커스텀 이펙트 프리셋">';
     for (var fci = 1; fci <= 3; fci++) {
       var fcs = Core.fxCustomLoad(fci);
       var fcl = Core.fxCustomLabel(fci);
@@ -2839,7 +2848,7 @@ window.RA = window.RA || {};
         (fcs ? '<button type="button" class="set-fxc-del" data-fxc-del="' + fci + '" title="' + sktEsc(fcl + ' 프리셋 지우기') + '" aria-label="' + sktEsc(fcl + ' 프리셋 지우기') + '">×</button>' : '') +
         '</span>';
     }
-    html += '<button type="button" class="skt-btn acc set-fxc-save" id="setFxCustomSave" title="현재 이펙트 9가지를 선택한 슬롯에 저장">💾 저장</button></div>' +
+    html += '<button type="button" class="skt-btn acc set-fxc-save" id="setFxCustomSave" title="현재 이펙트 10가지를 선택한 슬롯에 저장">💾 저장</button></div>' +
       '<div class="set-fxc-name-row"><input type="text" id="setFxcNameIn" class="skt-name-in set-fxc-name-in" maxlength="8" autocomplete="off" spellcheck="false" placeholder="이름 (최대 8자)" aria-label="커스텀 프리셋 이름 (최대 8자)" value="' + sktEsc(Core.fxCustomNameRaw(fxcCur)) + '"><button type="button" class="skt-btn set-fxc-name-save" id="setFxcNameSave">✏️ 이름 저장</button></div></div></div>';
     /* v26.0 — bullet decal option · v28.0 — lifetime seconds: 끄기 / 3초 / 6초 / 12초 (legacy basic→3초, long→6초 auto-mapped) */
     var DCAL = [['off', '끄기'], ['3', '3초'], ['6', '6초'], ['12', '12초']];
@@ -2887,6 +2896,11 @@ window.RA = window.RA || {};
     var krspCur = (s.killring_spin === 'slow' || s.killring_spin === 'fast') ? s.killring_spin : 'basic';
     html += '<div class="set-row"><div class="sl"><b>쇼크웨이브 링 회전 속도</b><span>점선 링이 도는 속도 · 느리게 / 기본 / 빠르게</span></div><div class="set-langs set-krsp-row" id="setKillRingSpin">' +
       KRSP.map(function (d) { return '<button type="button" class="set-lang-btn set-krsp-btn' + (krspCur === d[0] ? ' on' : '') + '" data-krsp="' + d[0] + '" aria-pressed="' + (krspCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
+    /* v35.0 — shockwave ring dash spacing for the dashed ring: 촘촘하게 / 기본 / 넓게 (ra_killring_dash, default basic) */
+    var KRD = [['tight', '촘촘하게'], ['basic', '기본'], ['wide', '넓게']];
+    var krdCur = (s.killring_dash === 'tight' || s.killring_dash === 'wide') ? s.killring_dash : 'basic';
+    html += '<div class="set-row"><div class="sl"><b>쇼크웨이브 링 대시 간격</b><span>점선 링의 대시 길이와 간격 · 촘촘하게 / 기본 / 넓게</span></div><div class="set-langs set-krd-row" id="setKillRingDash">' +
+      KRD.map(function (d) { return '<button type="button" class="set-lang-btn set-krd-btn' + (krdCur === d[0] ? ' on' : '') + '" data-krd="' + d[0] + '" aria-pressed="' + (krdCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
     /* v29.0 — decal fade curve: 부드럽게 / 선명하게 */
     var DFD = [['smooth', '부드럽게'], ['crisp', '선명하게']];
     var dfCur = (s.decal_fade === 'crisp') ? 'crisp' : 'smooth';
@@ -2967,6 +2981,7 @@ window.RA = window.RA || {};
       mark('setKillRingW', 'data-krw', st.killring_width);
       mark('setKillRingC', 'data-krcol', st.killring_color);
       mark('setKillRingS', 'data-krs', st.killring_style);
+      mark('setKillRingSpin', 'data-krsp', st.killring_spin);
       mark('setDecalFade', 'data-df', st.decal_fade);
       syncFxQuality();
     }
@@ -3032,7 +3047,7 @@ window.RA = window.RA || {};
       if (!ap) return;
       syncFxRows(); fxcMark();
       RA.Sfx.play('equip');
-      toast('커스텀 프리셋 C' + slot + ' 적용 · 9개 이펙트 설정');
+      toast('커스텀 프리셋 C' + slot + ' 적용 · 10개 이펙트 설정');
     });
     var fxcNameIn = $('setFxcNameIn'), fxcNameSave = $('setFxcNameSave');
     function fxcNameSaveNow() {
@@ -3052,7 +3067,7 @@ window.RA = window.RA || {};
       Core.fxCustomSave(slot);
       syncFxRows(); fxcMark();
       RA.Sfx.play('buy');
-      toast('커스텀 프리셋 C' + slot + ' 저장 완료 · 9개 이펙트 설정');
+      toast('커스텀 프리셋 C' + slot + ' 저장 완료 · 10개 이펙트 설정');
     });
     /* v26.0 — decal mode buttons (off / basic / long) */
     var setDecal = $('setDecal');
@@ -3178,6 +3193,18 @@ window.RA = window.RA || {};
       G.save.killring_spin = ks;
       Core.saveSet('killring_spin', ks);
       Array.prototype.forEach.call(setKRSP.querySelectorAll('.set-krsp-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      RA.Sfx.play('ui');
+    });
+    /* v35.0 — shockwave ring dash spacing buttons (tight / basic / wide) */
+    var setKRD = $('setKillRingDash');
+    if (setKRD) setKRD.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-krd]') : null;
+      if (!b) return;
+      var kd = b.getAttribute('data-krd');
+      if (kd !== 'tight' && kd !== 'wide') kd = 'basic';
+      G.save.killring_dash = kd;
+      Core.saveSet('killring_dash', kd);
+      Array.prototype.forEach.call(setKRD.querySelectorAll('.set-krd-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
       RA.Sfx.play('ui');
     });
     /* v29.0 — 📤 설정 코드 복사 / 📥 설정 불러오기 (RA-SET:{base64url(JSON)}) · v30.0 — 프리셋 포함 toggle + 📱 백업 QR */
@@ -4181,7 +4208,7 @@ window.RA = window.RA || {};
   var SET_BK_LABELS = {
     sens: '조준 감도', sound: '사운드', autofire: '자동 사격', killburst_mode: '킬 버스트', killvig_mode: '킬 비네트',
     decal_mode: '탄착 데칼', decal_size: '탄착 데칼 크기', decal_fade: '탄착 데칼 페이드',
-    killring_count: '쇼크웨이브 링', killring_width: '쇼크웨이브 링 두께', killring_color: '쇼크웨이브 링 색', killring_style: '쇼크웨이브 링 스타일', killring_spin: '쇼크웨이브 링 회전 속도', lang: '언어'
+    killring_count: '쇼크웨이브 링', killring_width: '쇼크웨이브 링 두께', killring_color: '쇼크웨이브 링 색', killring_style: '쇼크웨이브 링 스타일', killring_spin: '쇼크웨이브 링 회전 속도', killring_dash: '쇼크웨이브 링 대시 간격', lang: '언어'
   };
   function setBkValLabel(k, v) {
     if (k === 'sens') return Number(v).toFixed(1) + 'x';
@@ -4196,6 +4223,7 @@ window.RA = window.RA || {};
     if (k === 'killring_color') return ({ skin: '스킨색', gold: '골드', cyan: '시안', white: '화이트' })[v] || '스킨색';
     if (k === 'killring_style') return ({ solid: '실선', dashed: '점선', double: '이중' })[v] || '실선';
     if (k === 'killring_spin') return ({ slow: '느리게', basic: '기본', fast: '빠르게' })[v] || '기본';
+    if (k === 'killring_dash') return ({ tight: '촘촘하게', basic: '기본', wide: '넓게' })[v] || '기본';
     if (k === 'lang') return ({ ko: '한국어', en: 'English', ja: '日本語', zh: '中文' })[v] || '한국어';
     return String(v);
   }
@@ -4557,10 +4585,10 @@ window.RA = window.RA || {};
     RA.Sfx.play('ui');
     return G.presetQr;
   };
-  /* v32.0 — backup QR card theme (dark / light / custom colour) + resolution (720 / 1080): own storage keys (ra_bkqr_*) */
-  var BKQR_THEMES = ['dark', 'light', 'custom'];
+  /* v32.0 — backup QR card theme (dark / light / custom colour / neon glow) + resolution (720 / 1080): own storage keys (ra_bkqr_*) */
+  var BKQR_THEMES = ['dark', 'light', 'custom', 'glow'];
   Core.BKQR_THEMES = BKQR_THEMES;
-  function bkQrThemeNorm(t) { return (t === 'dark' || t === 'light' || t === 'custom') ? t : 'dark'; }
+  function bkQrThemeNorm(t) { return (t === 'dark' || t === 'light' || t === 'custom' || t === 'glow') ? t : 'dark'; }
   Core.bkQrThemeNorm = bkQrThemeNorm;
   Core.bkQrTheme = function () { var t = ''; try { t = Core.storageGet('ra_bkqr_theme') || ''; } catch (e) {} return bkQrThemeNorm(t || 'dark'); };
   Core.bkQrSetTheme = function (t) { var v = bkQrThemeNorm(t); try { Core.storageSet('ra_bkqr_theme', v); } catch (e) {} return v; };
@@ -4589,6 +4617,13 @@ window.RA = window.RA || {};
   };
   function bkQrPalette(theme) {
     var th = bkQrThemeNorm(theme);
+    if (th === 'glow') {
+      /* v35.0 — ✨ neon glow: deep purple / dark navy background + neon cyan & violet outer glow */
+      return { theme: 'glow', label: 'NEON GLOW', accent: '#c56bff', glowA: '#39f6ff', glowB: '#b26bff', dark: true,
+        bg: ['#0a0524', '#170a3c', '#090f2e'], strip: ['#39f6ff', '#b26bff', '#4f7bff'], border: '#7af6ff', border2: 'rgba(197,107,255,0.5)',
+        title: '#ffffff', sub: '#7af6ff', strong: '#f3efff', muted: '#bca9ec', dim: '#917cd6',
+        chip: '#1a1048', chipStroke: 'rgba(122,246,255,0.45)', chipText: '#eaf7ff', url: '#7af6ff', urlText: '#c7b6f2', panelStroke: '#b26bff', qrBg: '#ffffff', qrFg: '#0a0620' };
+    }
     if (th === 'custom') {
       var ca = Core.bkQrAccent();
       return { theme: 'custom', label: 'CUSTOM', accent: ca,
@@ -4660,9 +4695,22 @@ window.RA = window.RA || {};
     c.fillStyle = bg; c.fillRect(0, 0, W, H);
     var strip = c.createLinearGradient(0, 0, W, 0);
     strip.addColorStop(0, P.strip[0]); strip.addColorStop(0.5, P.strip[1]); strip.addColorStop(1, P.strip[2]);
-    c.fillStyle = strip; c.fillRect(0, 0, W, 14);
-    c.strokeStyle = P.border; c.lineWidth = 6; qrrPath(c, 18, 30, W - 36, H - 48, 28); c.stroke();
-    c.strokeStyle = P.border2; c.lineWidth = 2; qrrPath(c, 33, 45, W - 66, H - 78, 20); c.stroke();
+    if (th === 'glow') {
+      /* v35.0 — neon glow: violet/cyan auras + glowing top strip, then glowing frame passes (QR panel is painted opaque white on top afterwards) */
+      c.save(); c.shadowColor = P.glowA; c.shadowBlur = 26; c.fillStyle = strip; c.fillRect(0, 0, W, 16); c.restore();
+      var gA = c.createRadialGradient(W * 0.5, 110, 8, W * 0.5, 110, 430);
+      gA.addColorStop(0, 'rgba(57,246,255,0.24)'); gA.addColorStop(1, 'rgba(57,246,255,0)');
+      c.fillStyle = gA; c.fillRect(0, 0, W, H);
+      var gB = c.createRadialGradient(W * 0.5, H - 130, 8, W * 0.5, H - 130, 470);
+      gB.addColorStop(0, 'rgba(178,107,255,0.28)'); gB.addColorStop(1, 'rgba(178,107,255,0)');
+      c.fillStyle = gB; c.fillRect(0, 0, W, H);
+      c.save(); c.shadowColor = P.glowA; c.shadowBlur = 36; c.strokeStyle = P.glowA; c.lineWidth = 6; qrrPath(c, 18, 30, W - 36, H - 48, 28); c.stroke();
+      c.shadowColor = P.glowB; c.shadowBlur = 30; c.strokeStyle = 'rgba(197,107,255,0.9)'; c.lineWidth = 3; qrrPath(c, 33, 45, W - 66, H - 78, 20); c.stroke(); c.restore();
+    } else {
+      c.fillStyle = strip; c.fillRect(0, 0, W, 14);
+      c.strokeStyle = P.border; c.lineWidth = 6; qrrPath(c, 18, 30, W - 36, H - 48, 28); c.stroke();
+      c.strokeStyle = P.border2; c.lineWidth = 2; qrrPath(c, 33, 45, W - 66, H - 78, 20); c.stroke();
+    }
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     c.fillStyle = P.title; c.font = '900 ' + (isStory ? 44 : 40) + 'px "Arial Black", Arial, sans-serif'; c.fillText('RIVALS ARENA', W / 2, 84);
     if (note) {
@@ -4691,8 +4739,16 @@ window.RA = window.RA || {};
       qrTop = 206; qrBox = 496;
     }
     var qx = (W - qrBox) / 2;
+    if (th === 'glow') c.save();
+    if (th === 'glow') { c.shadowColor = P.glowB; c.shadowBlur = 30; }
     c.fillStyle = P.qrBg; c.strokeStyle = P.panelStroke; c.lineWidth = 3;
     qrrPath(c, qx, qrTop, qrBox, qrBox, 26); c.fill(); c.stroke();
+    if (th === 'glow') {
+      /* v35.0 — neon glow: cyan inner edge + violet halo around the white QR panel (outside the quiet zone, modules untouched) */
+      c.shadowColor = P.glowA; c.shadowBlur = 24; c.strokeStyle = P.glowA; c.lineWidth = 2.5;
+      qrrPath(c, qx + 7, qrTop + 7, qrBox - 14, qrBox - 14, 21); c.stroke();
+      c.restore();
+    }
     var q = 4, dim = m.size + q * 2, cell = Math.floor((qrBox - 36) / dim);
     if (cell < 1) cell = 1;
     var draw = cell * dim, ox = Math.round((W - draw) / 2), oy = Math.round(qrTop + (qrBox - draw) / 2);
@@ -4751,7 +4807,17 @@ window.RA = window.RA || {};
       }
     }
     c.textAlign = 'center'; c.fillStyle = P.dim; c.font = '700 15px Arial, sans-serif';
-    c.fillText('RIVALS ARENA · v' + bm.version + ' — 3D ONLINE · SETTINGS BACKUP · ' + P.label + (isStory ? ' · STORY 9:16' : ''), W / 2, H - 24);
+    var bkFootTxt = 'RIVALS ARENA · v' + bm.version + ' — 3D ONLINE · SETTINGS BACKUP · ' + P.label + (isStory ? ' · STORY 9:16' : '');
+    if (th === 'glow') {
+      /* v35.0 — neon glow: footer sits in a dark neon badge so the glowing frame lines stay behind it */
+      c.save();
+      var bkFootW = Math.min(W - 60, c.measureText(bkFootTxt).width + 34);
+      c.fillStyle = '#0c0730'; c.strokeStyle = 'rgba(122,246,255,0.6)'; c.lineWidth = 1.5;
+      qrrPath(c, W / 2 - bkFootW / 2, H - 43, bkFootW, 26, 13); c.fill(); c.stroke();
+      c.fillStyle = P.strong; c.font = '800 13.5px Arial, sans-serif';
+      c.fillText(bkFootTxt, W / 2, H - 25);
+      c.restore();
+    } else c.fillText(bkFootTxt, W / 2, H - 24);
     Core.backupQrLast = { w: cv.width, h: cv.height, theme: th, res: res, layout: lay, story: isStory, note: note, label: P.label, codePreview: bm.codePreview, presetSummary: bm.presetSummary, presets: bm.presets, watermark: bm.watermark, chips: chips.length, len: bm.len, at: Date.now() };
     return cv;
   };
@@ -4796,6 +4862,7 @@ window.RA = window.RA || {};
       '<button type="button" class="qr-theme-btn" data-bkqrt="dark"><i class="qrt-ic">🌙</i>다크</button>' +
       '<button type="button" class="qr-theme-btn" data-bkqrt="light"><i class="qrt-ic">☀️</i>라이트</button>' +
       '<button type="button" class="qr-theme-btn" data-bkqrt="custom"><i class="qrt-ic">🎨</i>커스텀 색</button>' +
+      '<button type="button" class="qr-theme-btn qrt-glow-btn" data-bkqrt="glow"><i class="qrt-ic">✨</i>글로우</button>' +
       '<label class="qr-accent-wrap" id="bkQrAccentWrap" title="커스텀 색"><input type="color" id="bkQrAccent" class="qr-accent" value="' + Core.bkQrAccent() + '" aria-label="커스텀 색"></label></div>' +
       '<div class="qr-res" id="bkQrRes" role="group" aria-label="백업 카드 해상도">' +
       '<button type="button" class="qr-res-btn" data-bkqres="720">표준 720</button>' +
@@ -4839,7 +4906,7 @@ window.RA = window.RA || {};
     }
     function paintBkQrTheme() {
       var box = $('bkQrBox'), P = bkQrPalette(thInit);
-      if (box) { box.classList.remove('qrt-dark', 'qrt-light', 'qrt-custom'); box.classList.add('qrt-' + thInit); if (thInit === 'custom') box.style.setProperty('--qrt-accent', P.accent); else box.style.removeProperty('--qrt-accent'); }
+      if (box) { box.classList.remove('qrt-dark', 'qrt-light', 'qrt-custom', 'qrt-glow'); box.classList.add('qrt-' + thInit); if (thInit === 'custom') box.style.setProperty('--qrt-accent', P.accent); else box.style.removeProperty('--qrt-accent'); }
       if (bkThemesEl) Array.prototype.forEach.call(bkThemesEl.querySelectorAll('[data-bkqrt]'), function (b) { var on = b.getAttribute('data-bkqrt') === thInit; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       if (bkAccentWrap) bkAccentWrap.classList.toggle('on', thInit === 'custom');
       if (G.setBkQr) { G.setBkQr.theme = thInit; G.setBkQr.themeLabel = P.label; G.setBkQr.accent = P.accent || ''; }
@@ -6079,13 +6146,27 @@ window.RA = window.RA || {};
      ============================================================ */
   var CRATE_HIST_MAX = 20;
   var crateTrendRange = 7; /* v29.0 — 7일 / 30일 토글 (ra_crate_trend_range) */
-  /* v34.0 — 📊 crate heatmap colour theme (blue / gold / heat, ra_heat_theme, default blue) + tapped-cell detail */
-  var HEAT_THEMES = ['blue', 'gold', 'heat'];
+  /* v34.0 — 📊 crate heatmap colour theme (blue / gold / heat, ra_heat_theme, default blue) + tapped-cell detail
+     v35.0 — + custom colour theme (ra_heat_theme 'custom' + accent colour ra_heat_accent) chosen with <input type=color> */
+  var HEAT_THEMES = ['blue', 'gold', 'heat', 'custom'];
   Core.HEAT_THEMES = HEAT_THEMES;
-  function heatThemeNorm(t) { return (t === 'gold' || t === 'heat') ? t : 'blue'; }
+  function heatThemeNorm(t) { return (t === 'gold' || t === 'heat' || t === 'custom') ? t : 'blue'; }
   Core.heatThemeNorm = heatThemeNorm;
   Core.heatTheme = function () { var t = ''; try { t = Core.storageGet('ra_heat_theme') || ''; } catch (e) { t = ''; } return heatThemeNorm(t); };
   Core.heatSetTheme = function (t) { var v = heatThemeNorm(t); try { Core.storageSet('ra_heat_theme', v); } catch (e) {} return v; };
+  Core.heatAccent = function () { var c = ''; try { c = Core.storageGet('ra_heat_accent') || ''; } catch (e) { c = ''; } return /^#[0-9a-fA-F]{6}$/.test(c) ? c.toLowerCase() : '#2f6bd8'; };
+  Core.heatSetAccent = function (c) { if (!/^#[0-9a-fA-F]{6}$/.test(String(c || ''))) return Core.heatAccent(); var v = String(c).toLowerCase(); try { Core.storageSet('ra_heat_accent', v); } catch (e) {} return v; };
+  function heatHexRgb(hex) {
+    var h = String(hex || '').replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) h = '2f6bd8';
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  function heatCustomRgb(ratio) {
+    /* custom accent: low intensity = pale tint of the accent → high = the accent itself */
+    var ac = heatHexRgb(Core.heatAccent()), mixW = 0.6 * (1 - ratio), out = [0, 0, 0];
+    for (var i = 0; i < 3; i++) out[i] = Math.round(ac[i] + (255 - ac[i]) * mixW);
+    return out;
+  }
   function heatCellBg(theme, ratio) {
     var a = 0.16 + 0.84 * ratio;
     if (theme === 'gold') {
@@ -6096,8 +6177,19 @@ window.RA = window.RA || {};
       /* low = yellow-orange → high = hot red */
       return 'rgba(255,' + Math.round(206 - 162 * ratio) + ',' + Math.round(64 - 40 * ratio) + ',' + a.toFixed(2) + ')';
     }
+    if (theme === 'custom') {
+      var cr = heatCustomRgb(ratio);
+      return 'rgba(' + cr[0] + ',' + cr[1] + ',' + cr[2] + ',' + a.toFixed(2) + ')';
+    }
     return 'rgba(47,107,216,' + a.toFixed(2) + ')';
   }
+  Core.heatCellBg = heatCellBg;
+  function heatBestGradient() {
+    var ac = heatHexRgb(Core.heatAccent()), pale = [0, 0, 0];
+    for (var i = 0; i < 3; i++) pale[i] = Math.round(ac[i] + (255 - ac[i]) * 0.62);
+    return 'linear-gradient(135deg, rgb(' + pale.join(',') + '), rgb(' + ac.join(',') + '))';
+  }
+  Core.heatBestGradient = heatBestGradient;
   Core.heatDetail = function (hd, hb) {
     hd = parseInt(hd, 10); hb = parseInt(hb, 10);
     if (!(hd >= 0 && hd < 7 && hb >= 0 && hb < 6)) return null;
@@ -6379,9 +6471,12 @@ window.RA = window.RA || {};
     var hBestDow = hBest >= 0 ? Math.floor(hBest / 6) : -1, hBestHb = hBest >= 0 ? (hBest % 6) : -1;
     var hEm = hSum > 0 ? ('가장 활발한 시간대 · ' + DOW_FULL[hBestDow] + ' ' + HB_LAB[hBestHb] + ' · ' + hBestN + '회') : '아직 시간대별 기록이 없습니다 · 새 뽑기부터 자동 기록됩니다';
     var HEAT_CHIPS = [['blue', '블루'], ['gold', '골드'], ['heat', '히트']];
-    o += '<div class="ch-heat theme-' + heatTh + '" id="chHeat" data-theme="' + heatTh + '" data-sum="' + hSum + '" data-best-dow="' + hBestDow + '" data-best-hb="' + hBestHb + '" data-best-n="' + hBestN + '"><div class="ch-heat-head"><b>🗓 요일×시간대 뽑기 히트맵</b><em id="chHeatSum">' + hEm + '</em></div>' +
+    var heatAccHex = Core.heatAccent();
+    o += '<div class="ch-heat theme-' + heatTh + '" id="chHeat" data-theme="' + heatTh + '" data-heat-accent="' + heatAccHex + '" data-sum="' + hSum + '" data-best-dow="' + hBestDow + '" data-best-hb="' + hBestHb + '" data-best-n="' + hBestN + '"' + (heatTh === 'custom' ? ' style="--heat-accent:' + heatAccHex + '"' : '') + '><div class="ch-heat-head"><b>🗓 요일×시간대 뽑기 히트맵</b><em id="chHeatSum">' + hEm + '</em></div>' +
       '<div class="ch-heat-themes" id="chHeatThemes" role="group" aria-label="히트맵 색 테마">' +
-      HEAT_CHIPS.map(function (d) { return '<button type="button" class="ch-heat-theme' + (heatTh === d[0] ? ' on' : '') + '" data-heat-theme="' + d[0] + '" aria-pressed="' + (heatTh === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div>';
+      HEAT_CHIPS.map(function (d) { return '<button type="button" class="ch-heat-theme' + (heatTh === d[0] ? ' on' : '') + '" data-heat-theme="' + d[0] + '" aria-pressed="' + (heatTh === d[0]) + '">' + d[1] + '</button>'; }).join('') +
+      /* v35.0 — custom heatmap colour picker: choosing a colour switches to the custom theme immediately (ra_heat_accent) */
+      '<label class="ch-heat-accent-wrap' + (heatTh === 'custom' ? ' on' : '') + '" id="chHeatAccentWrap" title="커스텀 색" aria-label="커스텀 색"><input type="color" id="chHeatAccent" class="ch-heat-accent" value="' + heatAccHex + '" aria-label="커스텀 색"></label></div>';
     if (hSum === 0) {
       o += '<div class="ch-empty" id="chHeatEmpty">아직 시간대별 기록이 없습니다 · 새 뽑기부터 자동 기록됩니다</div>';
     } else {
@@ -6393,6 +6488,7 @@ window.RA = window.RA || {};
           var hIdx2 = hd * 6 + hb2, cntH = hhArr[hIdx2] || 0;
           var isBestH = hIdx2 === hBest && cntH > 0;
           var hSty = cntH > 0 ? (' style="background:' + heatCellBg(heatTh, cntH / Math.max(1, hMax)) + '"') : '';
+          if (isBestH && heatTh === 'custom') hSty = ' style="background:' + heatBestGradient() + ';box-shadow:0 0 6px rgba(0,0,0,.32),inset 0 0 0 1px rgba(0,0,0,.22)"';
           o += '<button type="button" class="ch-heat-cell' + (cntH > 0 ? '' : ' zero') + (isBestH ? ' best' : '') + '" data-d="' + hd + '" data-h="' + hb2 + '" data-n="' + cntH + '"' + hSty + ' title="' + DOW_FULL[hd] + ' ' + HB_LAB[hb2] + ' · ' + cntH + '회" aria-label="' + DOW_FULL[hd] + ' ' + HB_LAB[hb2] + ' · ' + cntH + '회"></button>';
         }
       }
@@ -6505,6 +6601,34 @@ window.RA = window.RA || {};
       Array.prototype.forEach.call(heatBox.querySelectorAll('.ch-heat-cell.sel'), function (c) { c.classList.remove('sel'); c.setAttribute('aria-pressed', 'false'); });
       cell.classList.add('sel'); cell.setAttribute('aria-pressed', 'true');
       RA.Sfx.play('ui');
+    });
+    /* v35.0 — heatmap custom colour picker: input repaints the 7×6 grid in place as `custom` theme, change re-renders + keeps ra_heat_accent */
+    var heatAccIn = $('chHeatAccent');
+    function heatApplyCustomInPlace() {
+      var box = $('chHeat'); if (!box) return;
+      var ac = Core.heatAccent();
+      box.classList.remove('theme-blue', 'theme-gold', 'theme-heat'); box.classList.add('theme-custom');
+      box.dataset.theme = 'custom'; box.dataset.heatAccent = ac; box.style.setProperty('--heat-accent', ac);
+      var cells = box.querySelectorAll('.ch-heat-cell'), i, mx = 0;
+      for (i = 0; i < cells.length; i++) { var n = parseInt(cells[i].getAttribute('data-n'), 10) || 0; if (n > mx) mx = n; }
+      for (i = 0; i < cells.length; i++) {
+        var n2 = parseInt(cells[i].getAttribute('data-n'), 10) || 0;
+        if (n2 > 0) cells[i].style.background = cells[i].classList.contains('best') ? heatBestGradient() : heatCellBg('custom', n2 / Math.max(1, mx));
+      }
+      var wrap = $('chHeatAccentWrap'); if (wrap) wrap.classList.add('on');
+      Array.prototype.forEach.call(box.querySelectorAll('.ch-heat-theme'), function (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
+    }
+    if (heatAccIn) heatAccIn.addEventListener('input', function () {
+      var v = String(heatAccIn.value || '');
+      if (!/^#[0-9a-fA-F]{6}$/.test(v)) return;
+      Core.heatSetAccent(v); Core.heatSetTheme('custom');
+      heatApplyCustomInPlace();
+    });
+    if (heatAccIn) heatAccIn.addEventListener('change', function () {
+      var v = String(heatAccIn.value || '');
+      if (!/^#[0-9a-fA-F]{6}$/.test(v)) return;
+      Core.heatSetAccent(v); Core.heatSetTheme('custom');
+      RA.Sfx.play('ui'); renderCrateHistory();
     });
   }
   Core.crateHistoryRender = renderCrateHistory;

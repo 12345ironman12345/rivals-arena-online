@@ -4716,3 +4716,58 @@ body.sheet-open .hub-dock, body.hub-modal-open .hub-dock { display: none !import
   .set-krw-btn { min-width: 46px; padding: 0 8px; font-size: 11px; }
   .ch-trend.rng12 .ch-bars { height: 78px; }
 }
+
+/* ===================== v32.0 — 상자 12개월 등급 스택·전설 배지 · 백업 QR 카드 테마/해상도 미리보기 · 이펙트 커스텀 프리셋 C1~C3 · 쇼크웨이브 링 색 ===================== */
+/* 📊 crate history v32 — 12-month rarity stack (rare cyan / epic violet / legendary gold) + monthly legendary badge */
+.ch-bar-stack { display: flex; flex-direction: column-reverse; width: 100%; height: 100%; border-radius: 5px 5px 3px 3px; overflow: hidden; }
+.ch-seg { display: block; width: 100%; transition: height .25s; }
+.ch-seg-other { background: rgba(27, 43, 69, .14); }
+.ch-seg-r { background: linear-gradient(180deg, #7ff0ff, #1fc6e8); }
+.ch-seg-e { background: linear-gradient(180deg, #c7a6ff, #8a4dff); }
+.ch-seg-l { background: linear-gradient(180deg, #ffe27a, #f2a900); box-shadow: 0 0 6px rgba(255, 201, 60, .55); }
+.ch-bar-leg { display: inline-flex; align-items: center; justify-content: center; margin-left: 2px; padding: 0 3px; border-radius: 999px; background: linear-gradient(180deg, #ffe27a, #f2a900); color: #3a2600; font-style: normal; font-family: 'Barlow Condensed', 'Pretendard', sans-serif; font-weight: 900; font-size: 7.5px; line-height: 1.25; vertical-align: middle; box-shadow: 0 1px 0 rgba(138, 92, 0, .45); }
+.ch-bar-col.today .ch-bar-leg { box-shadow: 0 0 0 1.5px #fff, 0 1px 0 rgba(138, 92, 0, .45); }
+.ch-stack-legend { display: flex; align-items: center; gap: 8px; margin-top: 5px; padding-top: 4px; border-top: 1.5px dashed rgba(27, 43, 69, .14); font-size: 8.5px; font-weight: 800; color: var(--ink2); }
+.ch-slg { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.ch-slg i { display: inline-block; width: 8px; height: 8px; border-radius: 2.5px; }
+.ch-slg-r i { background: linear-gradient(180deg, #7ff0ff, #1fc6e8); }
+.ch-slg-e i { background: linear-gradient(180deg, #c7a6ff, #8a4dff); }
+.ch-slg-l i { background: linear-gradient(180deg, #ffe27a, #f2a900); }
+.ch-stack-legend em { margin-left: auto; font-style: normal; font-size: 8.5px; font-weight: 900; color: #b37a00; white-space: nowrap; }
+@media (max-width: 760px) {
+  .ch-bar-leg { font-size: 6.5px; padding: 0 2px; margin-left: 1px; }
+  .ch-stack-legend { gap: 5px; font-size: 7.5px; }
+  .ch-stack-legend em { font-size: 7.5px; }
+}
+/* settings v32 — 🎛 custom effect presets C1~C3 (save current 7 fx keys / one-tap restore) */
+.set-langs.set-fxc { flex: none; max-width: 232px; flex-wrap: wrap; row-gap: 3px; justify-content: flex-end; }
+.set-fxc-btn { position: relative; min-width: 40px; padding: 0 10px; justify-content: center; text-align: center; font-weight: 900; }
+.set-fxc-btn.has { border-color: #2f6bd8; }
+.set-fxc-btn.on { background: linear-gradient(180deg, #c9f5ff, #7fe3ff); border-color: #147c9b; color: #063042; box-shadow: 0 2px 0 rgba(20, 124, 155, .4); }
+.set-fxc-dot { position: absolute; top: 1px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: #18c06b; box-shadow: 0 0 3px rgba(24, 192, 107, .8); }
+.set-fxc-save { min-width: 62px; padding: 0 8px; justify-content: center; text-align: center; }
+.set-fxc-row .sl b { color: #147c9b; }
+/* settings v32 — shockwave ring colour (스킨색 / 골드 / 시안 / 화이트) */
+.set-langs.set-krcol-row { flex: none; max-width: 236px; }
+.set-krcol-btn { min-width: 46px; padding: 0 8px; justify-content: center; text-align: center; }
+.set-krcol-btn[data-krcol="gold"].on { background: linear-gradient(180deg, #ffe27a, #f2a900); border-color: #8a5c00; color: #3a2600; }
+.set-krcol-btn[data-krcol="cyan"].on { background: linear-gradient(180deg, #a8f2ff, #3fe3ff); border-color: #147c9b; color: #063042; }
+.set-krcol-btn[data-krcol="white"].on { background: linear-gradient(180deg, #ffffff, #dfe8f5); border-color: #7b8aa0; color: #1b2b45; }
+/* backup QR modal v32 — theme chips + resolution chips inside #bkQrBox + live card preview */
+.bk-qr-prev-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 6px; border-radius: 12px; background: rgba(27, 43, 69, .05); border: 1.5px solid rgba(27, 43, 69, .12); }
+.bk-qr-prev { display: block; width: auto; max-width: 92px; max-height: 128px; height: auto; border-radius: 8px; box-shadow: 0 2px 0 rgba(27, 43, 69, .18); flex: none; }
+.bk-qr-prev-cap { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.bk-qr-prev-cap b { font-size: 9.5px; font-weight: 900; color: var(--ink); }
+.bk-qr-prev-cap span { font-family: 'Barlow Condensed', 'Pretendard', sans-serif; font-size: 11px; font-weight: 900; color: #1b4fae; letter-spacing: .3px; }
+.bk-qr-prev-cap em { font-style: normal; font-size: 7.5px; font-weight: 700; color: var(--muted); line-height: 1.3; }
+.qr-chip-bk { border-left-color: #3fe3ff; }
+.qr-box.qrt-dark .qr-chip-bk { border-left-color: #3fe3ff; }
+.qr-box.qrt-light #bkQrThemes .qr-theme-btn.on, .qr-box.qrt-custom #bkQrThemes .qr-theme-btn.on { background: var(--qrt-accent, #2f6bd8); border-color: var(--qrt-accent, #2f6bd8); color: #fff; }
+@media (max-width: 760px) {
+  .set-fxc-btn { min-width: 34px; padding: 0 7px; font-size: 11px; }
+  .set-fxc-save { min-width: 52px; padding: 0 6px; font-size: 10px; }
+  .set-langs.set-fxc { max-width: 180px; }
+  .set-langs.set-krcol-row { max-width: 190px; }
+  .set-krcol-btn { min-width: 38px; padding: 0 6px; font-size: 10.5px; }
+  .bk-qr-prev { max-width: 68px; max-height: 96px; }
+}

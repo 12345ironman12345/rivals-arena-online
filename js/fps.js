@@ -937,11 +937,15 @@ window.RA = window.RA || {};
   var KB_SHAPE = { galaxy: 'star', sakura: 'petal', ice: 'shard', magma: 'ember', prism: 'rainbow',
     gold: 'crest', gold_damascus: 'crest', royal: 'crest', void: 'void', void_glow: 'void',
     crimson_dragon: 'dragon', tiger: 'dragon' };
-  /* v29.0 — kill-burst exclusive SE tint families (audio.js SKIN_KILL_TINTS): crest · void · dragon */
-  var KB_TINT = { crest: 'crest', void: 'void', dragon: 'dragon' };
-  var KB_RING_LIFE = [0.26, 0.36, 0.5], KB_RING_SIZE = [0.72, 1.12, 1.62];
+  /* v29.0 — kill-burst exclusive SE tint families (audio.js SKIN_KILL_TINTS): crest · void · dragon
+     v30.0 — + star (galaxy) · petal (sakura) · shard (ice) → 6 burst-tint families (10 SE families total) */
+  var KB_TINT = { crest: 'crest', void: 'void', dragon: 'dragon', star: 'star', petal: 'petal', shard: 'shard' };
+  var KB_RING_LIFE = [0.26, 0.36, 0.5, 0.62], KB_RING_SIZE = [0.72, 1.12, 1.62, 2.12];
   FPS.killBurstTint = function (wid) { return KB_TINT[burstShapeOf(wid)] || ''; };
   FPS.KB_TINT = KB_TINT;
+  /* v30.0 — shockwave ring count option (ra_killring_count): 1 / 3 / 4 · default 3 · same 224-slot KB_POOL ring buffer (GC 0) */
+  function kbRingCount() { var n = (G && G.save) ? parseInt(G.save.killring_count, 10) : 3; return (n === 1 || n === 4) ? n : 3; }
+  FPS.killRingCount = kbRingCount;
   var KB_COMBO_WINDOW = 2400, KB_ACCENTS = ['#ffd23f', '#3fe3ff'];
   var kbComboN = 0, kbComboAt = 0;
   function kbMode() { var m = (G && G.save && G.save.killburst_mode) || 'basic'; return m === 'off' ? 'off' : (m === 'strong' ? 'strong' : 'basic'); }
@@ -963,7 +967,7 @@ window.RA = window.RA || {};
     var shape = burstShapeOf(wid);
     var mode = kbMode();
     if (mode === 'off') {
-      G.kbLast = { at: Date.now(), mode: 'off', weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: 0, motes: 0, rings: 0, cores: 0, head: !!isHead, combo: 0, mixed: false, mixedMotes: 0, accents: [], colors: [], se: '', seVol: 0, active: kbActiveCount() };
+      G.kbLast = { at: Date.now(), mode: 'off', weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: 0, motes: 0, rings: 0, ringCount: 0, cores: 0, head: !!isHead, combo: 0, mixed: false, mixedMotes: 0, accents: [], colors: [], se: '', seVol: 0, active: kbActiveCount() };
       return G.kbLast;
     }
     var now = Date.now();
@@ -999,8 +1003,9 @@ window.RA = window.RA || {};
       b.rot = Math.random() * 6.2832; b.vr = rand(-7, 7); b.tw = rand(9, 17);
     }
     /* v29.0 — pooled TRIPLE shockwave rings (inner → mid → outer, staggered life + stronger expansion fade) + skin-coloured core flash.
-       Same 224-slot KB ring buffer — zero allocation, zero GC. */
-    for (var ri = -1; ri < 3; ri++) {
+       v30.0 — ring count option 1 / 3 / 4 (ra_killring_count) · same 224-slot KB ring buffer — zero allocation, zero GC. */
+    var ringN = kbRingCount();
+    for (var ri = -1; ri < ringN; ri++) {
       var rb2 = KB_POOL[kbCursor];
       kbCursor = (kbCursor + 1) % KB_MAX;
       rb2.active = true; rb2.t = 0; rb2.shape = ri < 0 ? 'core' : 'ring'; rb2.ringIdx = ri < 0 ? 0 : ri;
@@ -1014,7 +1019,7 @@ window.RA = window.RA || {};
     /* v29.0 — kill-burst exclusive SE tint: crest (golden chime) · void (deep reverse whoop/sub) · dragon (flame crackle) */
     var seTint = KB_TINT[shape] || '', seVol = seTint ? (strong ? 1.1 : (head ? 1.0 : 0.9)) : 0;
     if (seTint && RA.Sfx && RA.Sfx.play) { try { RA.Sfx.play('killBurst', seVol, seTint); } catch (eKbSe) {} }
-    G.kbLast = { at: now, mode: mode, weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: n + 4, motes: n, rings: 3, cores: 1, head: head,
+    G.kbLast = { at: now, mode: mode, weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: n + ringN + 1, motes: n, rings: ringN, ringCount: ringN, cores: 1, head: head,
       combo: combo, mixed: mixed, mixedMotes: mixedMotes, accents: mixed ? KB_ACCENTS.slice() : [], colors: [c1, c2, c3],
       se: seTint, seVol: seTint ? Math.round(seVol * 100) / 100 : 0, active: kbActiveCount() };
     return G.kbLast;

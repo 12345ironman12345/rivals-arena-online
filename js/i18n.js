@@ -504,6 +504,57 @@ window.RA = window.RA || {};
     };
     for (var lg in V290) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V290[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V290[lg][k]; } }
   })();
+  /* v30.0 — kill ring count · backup presets + QR · weekday distribution · QR resolution / custom accent (4 languages) */
+  (function () {
+    var V300 = {
+      en: {
+        "쇼크웨이브 링": "Shockwave Rings", "처치 순간 퍼지는 충격파 링 개수 · 1개 / 3개 / 4개": "Shockwave rings on a kill · 1 / 3 / 4",
+        "1개": "1", "3개": "3", "4개": "4",
+        "프리셋 포함": "Include Presets", "스킨 프리셋 1~5 이름·스킨도 코드에 함께 저장": "Also store skin presets 1–5 names & skins in the code",
+        "📱 백업 QR": "📱 Backup QR", "📱 설정 백업 QR 코드": "📱 Settings Backup QR Code",
+        "휴대폰 카메라로 스캔하면 설정 백업 코드(RA-SET:…)가 열립니다 · 다른 기기의 설정 → 📦 설정 백업 · 복원 입력칸에 붙여넣으면 그대로 복원됩니다.": "Scan with a phone camera to open the RA-SET:… backup code · paste it into Settings → 📦 Settings Backup · Restore on another device to restore.",
+        "백업 코드가 너무 깁니다 · 프리셋 포함을 끄고 다시 시도해 주세요": "Backup code is too long · turn off Include Presets and try again",
+        "설정 백업 코드": "Settings backup code", "📋 코드 복사": "📋 Copy Code",
+        "QR 카드 해상도": "QR Card Resolution", "표준 720": "Standard 720", "고화질 1080": "HD 1080",
+        "커스텀 액센트 색": "Custom accent colour",
+        "📅 요일별 뽑기 분포 (월~일)": "📅 Draws by Weekday (Mon–Sun)",
+        "아직 요일별 기록이 없습니다": "No weekday records yet",
+        "월요일": "Monday", "화요일": "Tuesday", "수요일": "Wednesday", "목요일": "Thursday", "금요일": "Friday", "토요일": "Saturday", "일요일": "Sunday",
+        "월": "Mon", "화": "Tue", "수": "Wed", "목": "Thu", "금": "Fri", "토": "Sat", "일": "Sun"
+      },
+      ja: {
+        "쇼크웨이브 링": "ショックウェーブリング", "처치 순간 퍼지는 충격파 링 개수 · 1개 / 3개 / 4개": "撃破瞬間に広がる衝撃波リングの数 · 1個 / 3個 / 4個",
+        "1개": "1個", "3개": "3個", "4개": "4個",
+        "프리셋 포함": "プリセットを含める", "스킨 프리셋 1~5 이름·스킨도 코드에 함께 저장": "スキンプリセット1〜5の名前・スキンもコードに一緒に保存",
+        "📱 백업 QR": "📱 バックアップQR", "📱 설정 백업 QR 코드": "📱 設定バックアップQRコード",
+        "휴대폰 카메라로 스캔하면 설정 백업 코드(RA-SET:…)가 열립니다 · 다른 기기의 설정 → 📦 설정 백업 · 복원 입력칸에 붙여넣으면 그대로 복원됩니다.": "スマホのカメラでスキャンすると設定バックアップコード（RA-SET:…）が開きます · 別の端末の設定 → 📦 設定バックアップ · 復元の入力欄に貼り付けるとそのまま復元されます。",
+        "백업 코드가 너무 깁니다 · 프리셋 포함을 끄고 다시 시도해 주세요": "バックアップコードが長すぎます · プリセットを含めるをオフにして再試行してください",
+        "설정 백업 코드": "設定バックアップコード", "📋 코드 복사": "📋 コードをコピー",
+        "QR 카드 해상도": "QRカード解像度", "표준 720": "標準 720", "고화질 1080": "高画質 1080",
+        "커스텀 액센트 색": "カスタムアクセントカラー",
+        "📅 요일별 뽑기 분포 (월~일)": "📅 曜日別ガチャ分布（月〜日）",
+        "아직 요일별 기록이 없습니다": "まだ曜日別の記録がありません",
+        "월요일": "月曜日", "화요일": "火曜日", "수요일": "水曜日", "목요일": "木曜日", "금요일": "金曜日", "토요일": "土曜日", "일요일": "日曜日",
+        "월": "月", "화": "火", "수": "水", "목": "木", "금": "金", "토": "土", "일": "日"
+      },
+      zh: {
+        "쇼크웨이브 링": "冲击波环", "처치 순간 퍼지는 충격파 링 개수 · 1개 / 3개 / 4개": "击杀瞬间扩散的冲击波环数量 · 1个 / 3个 / 4个",
+        "1개": "1个", "3개": "3个", "4개": "4个",
+        "프리셋 포함": "包含预设", "스킨 프리셋 1~5 이름·스킨도 코드에 함께 저장": "将皮肤预设1~5的名称·皮肤一并存入代码",
+        "📱 백업 QR": "📱 备份二维码", "📱 설정 백업 QR 코드": "📱 设置备份二维码",
+        "휴대폰 카메라로 스캔하면 설정 백업 코드(RA-SET:…)가 열립니다 · 다른 기기의 설정 → 📦 설정 백업 · 복원 입력칸에 붙여넣으면 그대로 복원됩니다.": "用手机相机扫描可打开设置备份代码(RA-SET:…) · 在另一台设备的设置 → 📦 设置备份 · 恢复输入框中粘贴即可还原。",
+        "백업 코드가 너무 깁니다 · 프리셋 포함을 끄고 다시 시도해 주세요": "备份代码过长 · 请关闭包含预设后重试",
+        "설정 백업 코드": "设置备份代码", "📋 코드 복사": "📋 复制代码",
+        "QR 카드 해상도": "QR卡片分辨率", "표준 720": "标准 720", "고화질 1080": "高清 1080",
+        "커스텀 액센트 색": "自定义强调色",
+        "📅 요일별 뽑기 분포 (월~일)": "📅 按星期抽取分布（周一~周日）",
+        "아직 요일별 기록이 없습니다": "还没有按星期的记录",
+        "월요일": "星期一", "화요일": "星期二", "수요일": "星期三", "목요일": "星期四", "금요일": "星期五", "토요일": "星期六", "일요일": "星期日",
+        "월": "一", "화": "二", "수": "三", "목": "四", "금": "五", "토": "六", "일": "日"
+      }
+    };
+    for (var lg in V300) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V300[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V300[lg][k]; } }
+  })();
   ['en', 'ja', 'zh'].forEach(function (lg) { var ex = DICT_EXTRA[lg] || {}, d = DICT[lg]; for (var kk in ex) { if (ex.hasOwnProperty(kk) && !d[kk]) d[kk] = ex[kk]; } });
   var PATTERNS = [
     { re: /^프리셋 (\d+) 공유 링크 복사 완료!$/, tr: [], out: {"en": "Preset $1 share link copied!", "ja": "プリセット$1共有リンクをコピーしました！", "zh": "已复制预设$1分享链接！"} },
@@ -580,7 +631,11 @@ window.RA = window.RA || {};
     /* v29.0 — settings backup code · 30-day trend · legendary gap histogram */
     { re: /^설정 불러오기 완료 · (\d+)개 항목 적용$/, tr: [], out: {"en": "Settings loaded · $1 items applied", "ja": "設定を読み込みました · $1項目を適用", "zh": "已读取设置 · 应用$1项"} },
     { re: /^(\d+)일 합계 (\d+)회 · 오늘 (\d+)회$/, tr: [], out: {"en": "$1-day total $2 draws · $3 today", "ja": "$1日合計$2回 · 今日$3回", "zh": "$1天合计$2次 · 今天$3次"} },
-    { re: /^구간별 횟수 · 최근 (\d+)회 기준$/, tr: [], out: {"en": "Counts per range · last $1", "ja": "区間別回数 · 直近$1回基準", "zh": "各区间次数 · 最近$1次"} }
+    { re: /^구간별 횟수 · 최근 (\d+)회 기준$/, tr: [], out: {"en": "Counts per range · last $1", "ja": "区間別回数 · 直近$1回基準", "zh": "各区间次数 · 最近$1次"} },
+    /* v30.0 — weekday distribution summary · average gap · settings-backup QR code length */
+    { re: /^총 (\d+)회 · 최다 (월요일|화요일|수요일|목요일|금요일|토요일|일요일) (\d+)회$/, tr: [2], out: {"en": "Total $1 draws · Busiest $2 ($3)", "ja": "合計$1回 · 最多$2 $3回", "zh": "共$1次 · 最多$2 $3次"} },
+    { re: /^평균 ([\d.]+)회$/, tr: [], out: {"en": "Avg $1 draws", "ja": "平均$1回", "zh": "平均$1次"} },
+    { re: /^(\d+)자$/, tr: [], out: {"en": "$1 chars", "ja": "$1文字", "zh": "$1字"} }
 
   ];
 

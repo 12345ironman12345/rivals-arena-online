@@ -4686,3 +4686,33 @@ body.sheet-open .hub-dock, body.hub-modal-open .hub-dock { display: none !import
 .ch-hist-avg-badge { position: absolute; top: -16px; left: 0; transform: translateX(-50%); display: inline-flex; align-items: baseline; gap: 2px; padding: 1px 6px; border-radius: 999px; background: #c9293b; color: #fff; font-size: 8px; font-weight: 900; line-height: 1.35; white-space: nowrap; box-shadow: 0 1px 0 rgba(27, 43, 69, .25); }
 .ch-hist-avg-badge i { font-style: normal; opacity: .9; }
 .ch-hist-avg-badge b { font-family: 'Barlow Condensed', sans-serif; font-size: 10px; font-weight: 900; }
+
+/* ===================== v31.0 — 설정 백업 링크(?set=) · 백업 QR PNG · 상자 12개월 추이 · 쇼크웨이브 링 두께 · ⚡ 이펙트 품질 프리셋 · 데칼 슬롯 배지 ===================== */
+/* settings v31 — ⚡ effect quality one-tap presets (저 / 중 / 고) */
+.set-langs.set-fxq { flex: none; max-width: 186px; }
+.set-fxq-btn { min-width: 46px; padding: 0 13px; justify-content: center; text-align: center; font-weight: 900; }
+.set-fxq-btn.on { background: linear-gradient(180deg, #ffe27a, #f2a900); border-color: #8a5c00; color: #3a2600; box-shadow: 0 2px 0 rgba(138, 92, 0, .45); }
+.set-fxq-row .sl b { color: #1b4fae; }
+/* settings v31 — shockwave ring thickness (얇게 / 기본 / 두껍게) */
+.set-langs.set-krw-row { flex: none; max-width: 200px; }
+.set-krw-btn { min-width: 54px; padding: 0 10px; justify-content: center; text-align: center; }
+/* settings v31 — decal slot usage badge (N / 128) beside the 탄착 데칼 row title */
+.set-row .sl b .set-slot-badge, .set-slot-badge { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 7px; border-radius: 999px; border: 1.5px solid rgba(47, 107, 216, .35); background: rgba(47, 107, 216, .1); font-family: 'Barlow Condensed', 'Pretendard', sans-serif; font-weight: 900; font-size: 11px; line-height: 1.35; color: #1b4fae; vertical-align: middle; white-space: nowrap; letter-spacing: .2px; }
+.set-row .sl b .set-slot-badge.warm, .set-slot-badge.warm { border-color: #f2a900; background: rgba(242, 169, 0, .16); color: #b37a00; }
+.set-row .sl b .set-slot-badge.hot, .set-slot-badge.hot { border-color: #c9293b; background: rgba(201, 41, 59, .16); color: #c9293b; }
+/* settings v31 — ?set= backup link confirm modal chips */
+.set-sl-list { max-height: 118px; overflow-y: auto; }
+.set-sl-chip { background: #f4f9ff; border-color: rgba(47, 107, 216, .28); color: #1b2b45; }
+/* crate history v31 — 12-month monthly trend tab */
+.ch-range-btn[data-range="12"] { padding: 2px 7px; }
+.ch-trend.rng12 .ch-bars { gap: 3px; height: 92px; }
+.ch-trend.rng12 .ch-bar-track { max-width: 20px; border-radius: 5px 5px 3px 3px; }
+.ch-trend.rng12 .ch-bar-fill { border-radius: 5px 5px 3px 3px; }
+.ch-trend.rng12 .ch-bar-n { font-size: 9.5px; }
+.ch-trend.rng12 .ch-bar-md { font-size: 7px; letter-spacing: -.2px; }
+.ch-trend.rng12 .ch-bar-col.today .ch-bar-md { color: #b37a00; font-weight: 900; }
+@media (max-width: 760px) {
+  .set-fxq-btn { min-width: 40px; padding: 0 9px; font-size: 11px; }
+  .set-krw-btn { min-width: 46px; padding: 0 8px; font-size: 11px; }
+  .ch-trend.rng12 .ch-bars { height: 78px; }
+}

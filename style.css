@@ -4525,3 +4525,53 @@ body.sheet-open .hub-dock, body.hub-modal-open .hub-dock { display: none !import
   .ch-rk-name { width: 78px; font-size: 9.5px; }
   .ch-pity b { font-size: 20px; }
 }
+
+/* ===================== v28.0 — 킬 버스트 확장 · QR 스킨 칩 + PNG 저장 · 상자 7일 추이/전설 간격 · 데칼 3·6·12초 ===================== */
+.set-langs.set-dcal-row { max-width: 272px; }
+.set-langs.set-kb-row { max-width: 224px; }
+.set-dcal-btn, .set-kb-btn { min-width: 42px; text-align: center; }
+/* QR modal — preset skin chips inside #qrBox + PNG save row */
+.qr-box { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.qr-chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; width: 100%; max-width: 208px; }
+.qr-chip { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; padding: 2px 6px 2px 4px; border-radius: 999px; background: #f4f8ff; border: 1.5px solid rgba(27, 43, 69, .14); border-left: 3px solid var(--rc, #8a9bb2); font-size: 8.5px; font-weight: 800; color: var(--ink); line-height: 1.25; }
+.qr-chip-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sc, #8a9bb2); box-shadow: 0 0 4px var(--sc, #8a9bb2); }
+.qr-chip b { font-weight: 900; color: var(--ink); white-space: nowrap; }
+.qr-chip em { font-style: normal; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qr-chip-more, .qr-chip-empty { font-size: 8.5px; font-weight: 800; color: var(--muted); border-left: 1.5px solid rgba(27, 43, 69, .14); }
+.qr-png-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.qr-png-note { font-size: 8.5px; font-weight: 700; color: var(--muted); line-height: 1.3; }
+@media (max-width: 760px) {
+  .qr-chips { max-width: 150px; }
+  .qr-chip { font-size: 7.5px; padding: 1px 5px 1px 3px; }
+  .qr-chip em { display: none; }
+}
+/* 📊 crate history v28 — 7-day draw bars + legendary gap stats */
+.ch-trend { margin-top: 8px; padding: 8px 10px; border-radius: 14px; background: #f7fbff; border: 2px solid rgba(27, 43, 69, .14); }
+.ch-trend-head, .ch-gap-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+.ch-trend-head b, .ch-gap-head b { font-family: 'Do Hyeon', 'Pretendard', sans-serif; font-weight: 400; font-size: 13px; color: var(--ink); }
+.ch-trend-head em, .ch-gap-head em { font-style: normal; font-size: 8.5px; font-weight: 700; color: var(--muted); text-align: right; }
+.ch-bars { display: flex; align-items: flex-end; gap: 5px; height: 86px; }
+.ch-bar-col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; }
+.ch-bar-n { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 11px; line-height: 1; color: var(--ink2); }
+.ch-bar-track { position: relative; width: 100%; max-width: 28px; flex: 1 1 auto; border-radius: 8px 8px 4px 4px; background: rgba(27, 43, 69, .08); overflow: hidden; display: flex; align-items: flex-end; }
+.ch-bar-fill { display: block; width: 100%; border-radius: 8px 8px 4px 4px; background: linear-gradient(180deg, #7fd0ff, #2f6bd8); transition: height .25s; }
+.ch-bar-col.today .ch-bar-fill { background: linear-gradient(180deg, #ffe27a, #f2a900); }
+.ch-bar-col.today .ch-bar-n { color: #b37a00; }
+.ch-bar-col.zero .ch-bar-fill { background: rgba(27, 43, 69, .14); }
+.ch-bar-col.zero .ch-bar-n { color: var(--muted); opacity: .7; }
+.ch-bar-dow { font-size: 8.5px; font-weight: 900; color: var(--ink2); }
+.ch-bar-col.today .ch-bar-dow { color: #b37a00; }
+.ch-bar-md { font-size: 7px; font-weight: 700; color: var(--muted); }
+.ch-gap { margin-top: 8px; padding: 8px 10px; border-radius: 14px; background: linear-gradient(180deg, #fffaf0, #fff3d6); border: 2px solid rgba(242, 169, 0, .34); }
+.ch-gap-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.ch-gap-stat { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 3px; border-radius: 10px; background: rgba(255, 255, 255, .72); border: 1.5px solid rgba(242, 169, 0, .24); }
+.ch-gap-stat span { font-size: 8px; font-weight: 800; color: #9a6a00; }
+.ch-gap-stat b { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 15px; line-height: 1.1; color: var(--ink); }
+.ch-gap-last { margin-top: 5px; font-size: 9px; font-weight: 800; color: #9a6a00; text-align: right; }
+.ch-gap-last b { font-family: 'Barlow Condensed', sans-serif; font-size: 13px; }
+.ch-gap .ch-empty { padding: 5px 4px; }
+@media (max-width: 760px) {
+  .ch-bars { height: 72px; }
+  .ch-gap-stat b { font-size: 13px; }
+  .ch-gap-head em { display: none; }
+}

@@ -711,6 +711,51 @@ window.RA = window.RA || {};
     };
     for (var lg in V330) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V330[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V330[lg][k]; } }
   })();
+  /* v34.0 — crate heatmap colour themes + cell detail · backup QR story layout + custom note · 9-key fx presets · ring spin speed (4 languages) */
+  (function () {
+    var V340 = {
+      en: {
+        "히트맵 색 테마": "Heatmap colour theme", "블루": "Blue", "히트": "Heat",
+        "셀을 누르면 그 시간대 상세가 표시됩니다": "Tap a cell to see that time slot's details",
+        "기록 없음": "No records",
+        "백업 카드 레이아웃": "Backup card layout", "표준": "Standard", "스토리 9:16": "Story 9:16",
+        "커스텀 문구 (최대 20자)": "Custom text (max 20)", "백업 카드 커스텀 문구": "Backup card custom text",
+        "테마·해상도·레이아웃·문구를 바꾸면 즉시 반영 · PNG 저장에 그대로 적용됩니다": "Changes to theme, resolution, layout or text apply instantly · used as-is for PNG save",
+        "현재 이펙트 9가지를 C1~C3에 저장 · 이름(최대 8자) 편집 · ×로 슬롯 지우기": "Save the current 9 effect settings into C1~C3 · edit name (max 8 chars) · × clears a slot",
+        "현재 이펙트 9가지를 선택한 슬롯에 저장": "Save the current 9 effect settings into the selected slot",
+        "쇼크웨이브 링 회전 속도": "Shockwave Ring Spin Speed",
+        "점선 링이 도는 속도 · 느리게 / 기본 / 빠르게": "Speed of the rotating dashed ring · Slow / Basic / Fast",
+        "느리게": "Slow", "빠르게": "Fast"
+      },
+      ja: {
+        "히트맵 색 테마": "ヒートマップのカラーテーマ", "블루": "ブルー", "히트": "ヒート",
+        "셀을 누르면 그 시간대 상세가 표시됩니다": "セルを押すとその時間帯の詳細が表示されます",
+        "기록 없음": "記録なし",
+        "백업 카드 레이아웃": "バックアップカードのレイアウト", "표준": "標準", "스토리 9:16": "ストーリー 9:16",
+        "커스텀 문구 (최대 20자)": "カスタム文言（最大20文字）", "백업 카드 커스텀 문구": "バックアップカードのカスタム文言",
+        "테마·해상도·레이아웃·문구를 바꾸면 즉시 반영 · PNG 저장에 그대로 적용됩니다": "テーマ・解像度・レイアウト・文言を変えると即反映 · PNG保存にそのまま適用されます",
+        "현재 이펙트 9가지를 C1~C3에 저장 · 이름(최대 8자) 편집 · ×로 슬롯 지우기": "現在のエフェクト9項目をC1~C3に保存 · 名前(最大8文字)編集 · ×でスロット消去",
+        "현재 이펙트 9가지를 선택한 슬롯에 저장": "現在のエフェクト9項目を選択スロットに保存",
+        "쇼크웨이브 링 회전 속도": "ショックウェーブリングの回転速度",
+        "점선 링이 도는 속도 · 느리게 / 기본 / 빠르게": "点線リングが回る速度 · 遅く / 基本 / 速く",
+        "느리게": "遅く", "빠르게": "速く"
+      },
+      zh: {
+        "히트맵 색 테마": "热力图配色主题", "블루": "蓝色", "히트": "热力",
+        "셀을 누르면 그 시간대 상세가 표시됩니다": "点击格子显示该时段的详细",
+        "기록 없음": "无记录",
+        "백업 카드 레이아웃": "备份卡片布局", "표준": "标准", "스토리 9:16": "Story 9:16",
+        "커스텀 문구 (최대 20자)": "自定义文字（最多20字）", "백업 카드 커스텀 문구": "备份卡片自定义文字",
+        "테마·해상도·레이아웃·문구를 바꾸면 즉시 반영 · PNG 저장에 그대로 적용됩니다": "更改主题/分辨率/布局/文字即时更新 · PNG保存直接应用",
+        "현재 이펙트 9가지를 C1~C3에 저장 · 이름(최대 8자) 편집 · ×로 슬롯 지우기": "将当前9项特效设置保存到C1~C3 · 编辑名称(最多8字) · ×清除槽位",
+        "현재 이펙트 9가지를 선택한 슬롯에 저장": "将当前9项特效设置保存到所选槽",
+        "쇼크웨이브 링 회전 속도": "冲击波环旋转速度",
+        "점선 링이 도는 속도 · 느리게 / 기본 / 빠르게": "虚线环旋转速度 · 慢 / 基本 / 快",
+        "느리게": "慢", "빠르게": "快"
+      }
+    };
+    for (var lg in V340) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V340[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V340[lg][k]; } }
+  })();
   ['en', 'ja', 'zh'].forEach(function (lg) { var ex = DICT_EXTRA[lg] || {}, d = DICT[lg]; for (var kk in ex) { if (ex.hasOwnProperty(kk) && !d[kk]) d[kk] = ex[kk]; } });
   var PATTERNS = [
     { re: /^프리셋 (\d+) 공유 링크 복사 완료!$/, tr: [], out: {"en": "Preset $1 share link copied!", "ja": "プリセット$1共有リンクをコピーしました！", "zh": "已复制预设$1分享链接！"} },
@@ -810,7 +855,11 @@ window.RA = window.RA || {};
     { re: /^C(\d+) 프리셋 삭제 완료$/, tr: [], out: {"en": "C$1 preset deleted", "ja": "C$1プリセットを削除しました", "zh": "已删除C$1预设"} },
     { re: /^(.+) 프리셋 지우기$/, tr: [], out: {"en": "Delete $1 preset", "ja": "$1プリセットを削除", "zh": "删除$1预设"} },
     { re: /^(.+) · 저장된 이펙트 복원$/, tr: [], out: {"en": "$1 · restore saved effects", "ja": "$1 · 保存済みエフェクトを復元", "zh": "$1 · 恢复已保存特效"} },
-    { re: /^(.+) · 비어 있음$/, tr: [], out: {"en": "$1 · empty", "ja": "$1 · 空", "zh": "$1 · 空"} }
+    { re: /^(.+) · 비어 있음$/, tr: [], out: {"en": "$1 · empty", "ja": "$1 · 空", "zh": "$1 · 空"} },
+    /* v34.0 — heatmap cell detail (weekday · band · count · vs all-slot average) */
+    { re: /^(.+) (\d+~\d+시) · (\d+)회 · 전체 시간대 평균 대비 ×([\d.]+)배$/, tr: [1, 2], out: {"en": "$1 $2 · $3 draws · ×$4 the all-slot average", "ja": "$1 $2 · $3回 · 全時間帯平均の×$4倍", "zh": "$1 $2 · $3次 · 全时段平均的×$4倍"} },
+    { re: /^(.+) (\d+~\d+시) · (\d+)회 · 전체 시간대 평균 대비 ([+-]\d+)%$/, tr: [1, 2], out: {"en": "$1 $2 · $3 draws · $4% vs the all-slot average", "ja": "$1 $2 · $3回 · 全時間帯平均比 $4%", "zh": "$1 $2 · $3次 · 与全时段平均相比 $4%"} },
+    { re: /^(.+) (\d+~\d+시) · (\d+)회 · 기록 없음$/, tr: [1, 2], out: {"en": "$1 $2 · $3 draws · no records", "ja": "$1 $2 · $3回 · 記録なし", "zh": "$1 $2 · $3次 · 无记录"} }
 
   ];
 

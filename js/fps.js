@@ -968,6 +968,13 @@ window.RA = window.RA || {};
   function kbRingStyle() { var s = (G && G.save && G.save.killring_style) || 'solid'; return (s === 'dashed' || s === 'double') ? s : 'solid'; }
   FPS.killRingStyle = kbRingStyle;
   FPS.KB_RING_STYLES = KB_RING_STYLES;
+  /* v34.0 — shockwave ring spin speed option (ra_killring_spin): slow ×0.4 / basic ×1 / fast ×2.4 — speed of the rotating dashed ring pattern */
+  var KB_RING_SPINS = ['slow', 'basic', 'fast'];
+  function kbRingSpin() { var s = (G && G.save && G.save.killring_spin) || 'basic'; return (s === 'slow' || s === 'fast') ? s : 'basic'; }
+  function kbRingSpinMul() { var s = kbRingSpin(); return s === 'slow' ? 0.4 : (s === 'fast' ? 2.4 : 1); }
+  FPS.killRingSpin = kbRingSpin;
+  FPS.killRingSpinMul = kbRingSpinMul;
+  FPS.KB_RING_SPINS = KB_RING_SPINS;
   var KB_COMBO_WINDOW = 2400, KB_ACCENTS = ['#ffd23f', '#3fe3ff'];
   var kbComboN = 0, kbComboAt = 0;
   function kbMode() { var m = (G && G.save && G.save.killburst_mode) || 'basic'; return m === 'off' ? 'off' : (m === 'strong' ? 'strong' : 'basic'); }
@@ -989,7 +996,7 @@ window.RA = window.RA || {};
     var shape = burstShapeOf(wid);
     var mode = kbMode();
     if (mode === 'off') {
-      G.kbLast = { at: Date.now(), mode: 'off', weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: 0, motes: 0, rings: 0, ringCount: 0, cores: 0, head: !!isHead, combo: 0, mixed: false, mixedMotes: 0, accents: [], colors: [], se: '', seVol: 0, ringWidth: kbRingWidth(), ringWidthMul: 0, ringColor: kbRingColor(), ringColorHex: kbRingColorHex(), ringStyle: kbRingStyle(), active: kbActiveCount() };
+      G.kbLast = { at: Date.now(), mode: 'off', weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: 0, motes: 0, rings: 0, ringCount: 0, cores: 0, head: !!isHead, combo: 0, mixed: false, mixedMotes: 0, accents: [], colors: [], se: '', seVol: 0, ringWidth: kbRingWidth(), ringWidthMul: 0, ringColor: kbRingColor(), ringColorHex: kbRingColorHex(), ringStyle: kbRingStyle(), ringSpin: kbRingSpin(), ringSpinMul: kbRingSpinMul(), active: kbActiveCount() };
       return G.kbLast;
     }
     var now = Date.now();
@@ -1048,7 +1055,7 @@ window.RA = window.RA || {};
     if (seTint && RA.Sfx && RA.Sfx.play) { try { RA.Sfx.play('killBurst', seVol, seTint); } catch (eKbSe) {} }
     G.kbLast = { at: now, mode: mode, weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: n + ringN + 1, motes: n, rings: ringN, ringCount: ringN, cores: 1, head: head,
       combo: combo, mixed: mixed, mixedMotes: mixedMotes, accents: mixed ? KB_ACCENTS.slice() : [], colors: [c1, c2, c3],
-      se: seTint, seVol: seTint ? Math.round(seVol * 100) / 100 : 0, ringWidth: ringW, ringWidthMul: ringWM, ringColor: kbRingColor(), ringColorHex: kbRingColorHex(), ringStyle: ringS, active: kbActiveCount() };
+      se: seTint, seVol: seTint ? Math.round(seVol * 100) / 100 : 0, ringWidth: ringW, ringWidthMul: ringWM, ringColor: kbRingColor(), ringColorHex: kbRingColorHex(), ringStyle: ringS, ringSpin: kbRingSpin(), ringSpinMul: kbRingSpinMul(), active: kbActiveCount() };
     return G.kbLast;
   }
   FPS.killBurst = killBurst;
@@ -4061,7 +4068,8 @@ window.RA = window.RA || {};
         var kwBase = ((6.2 - kri * 1.2) * (1 - kbk) + 0.9) * kwm;
         if (krst === 'dashed') {
           ctx.setLineDash([Math.max(4, krpx * 0.42), Math.max(2.6, krpx * 0.24)]);
-          ctx.lineDashOffset = -(km2.t * 70 + kri * 9);
+          /* v34.0 — dashed ring rotation speed follows ra_killring_spin (slow ×0.4 / basic ×1 / fast ×2.4) */
+          ctx.lineDashOffset = -(km2.t * 70 * kbRingSpinMul() + kri * 9);
         } else ctx.setLineDash([]);
         ctx.lineWidth = Math.max(1.1, kwBase);
         ctx.beginPath(); ctx.arc(kx, ky, krpx, 0, 6.3); ctx.stroke();

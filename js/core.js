@@ -6190,6 +6190,13 @@ window.RA = window.RA || {};
     return 'linear-gradient(135deg, rgb(' + pale.join(',') + '), rgb(' + ac.join(',') + '))';
   }
   Core.heatBestGradient = heatBestGradient;
+  function heatBestVars() {
+    /* v35.0 — CSS custom properties for the custom-theme best cell (pale tint → accent) + accent itself */
+    var ac = heatHexRgb(Core.heatAccent()), pale = [0, 0, 0], hx = function (c) { return '#' + ((1 << 24) + (c[0] << 16) + (c[1] << 8) + c[2]).toString(16).slice(1); };
+    for (var i = 0; i < 3; i++) pale[i] = Math.round(ac[i] + (255 - ac[i]) * 0.62);
+    return { a: hx(pale), b: hx(ac), accent: hx(ac) };
+  }
+  Core.heatBestVars = heatBestVars;
   Core.heatDetail = function (hd, hb) {
     hd = parseInt(hd, 10); hb = parseInt(hb, 10);
     if (!(hd >= 0 && hd < 7 && hb >= 0 && hb < 6)) return null;
@@ -6472,7 +6479,8 @@ window.RA = window.RA || {};
     var hEm = hSum > 0 ? ('가장 활발한 시간대 · ' + DOW_FULL[hBestDow] + ' ' + HB_LAB[hBestHb] + ' · ' + hBestN + '회') : '아직 시간대별 기록이 없습니다 · 새 뽑기부터 자동 기록됩니다';
     var HEAT_CHIPS = [['blue', '블루'], ['gold', '골드'], ['heat', '히트']];
     var heatAccHex = Core.heatAccent();
-    o += '<div class="ch-heat theme-' + heatTh + '" id="chHeat" data-theme="' + heatTh + '" data-heat-accent="' + heatAccHex + '" data-sum="' + hSum + '" data-best-dow="' + hBestDow + '" data-best-hb="' + hBestHb + '" data-best-n="' + hBestN + '"' + (heatTh === 'custom' ? ' style="--heat-accent:' + heatAccHex + '"' : '') + '><div class="ch-heat-head"><b>🗓 요일×시간대 뽑기 히트맵</b><em id="chHeatSum">' + hEm + '</em></div>' +
+    var heatVars = heatBestVars();
+    o += '<div class="ch-heat theme-' + heatTh + '" id="chHeat" data-theme="' + heatTh + '" data-heat-accent="' + heatAccHex + '" data-sum="' + hSum + '" data-best-dow="' + hBestDow + '" data-best-hb="' + hBestHb + '" data-best-n="' + hBestN + '"' + (heatTh === 'custom' ? ' style="--heat-accent:' + heatAccHex + ';--heat-best-a:' + heatVars.a + ';--heat-best-b:' + heatVars.b + '"' : '') + '><div class="ch-heat-head"><b>🗓 요일×시간대 뽑기 히트맵</b><em id="chHeatSum">' + hEm + '</em></div>' +
       '<div class="ch-heat-themes" id="chHeatThemes" role="group" aria-label="히트맵 색 테마">' +
       HEAT_CHIPS.map(function (d) { return '<button type="button" class="ch-heat-theme' + (heatTh === d[0] ? ' on' : '') + '" data-heat-theme="' + d[0] + '" aria-pressed="' + (heatTh === d[0]) + '">' + d[1] + '</button>'; }).join('') +
       /* v35.0 — custom heatmap colour picker: choosing a colour switches to the custom theme immediately (ra_heat_accent) */
@@ -6606,9 +6614,9 @@ window.RA = window.RA || {};
     var heatAccIn = $('chHeatAccent');
     function heatApplyCustomInPlace() {
       var box = $('chHeat'); if (!box) return;
-      var ac = Core.heatAccent();
+      var ac = Core.heatAccent(), hv = heatBestVars();
       box.classList.remove('theme-blue', 'theme-gold', 'theme-heat'); box.classList.add('theme-custom');
-      box.dataset.theme = 'custom'; box.dataset.heatAccent = ac; box.style.setProperty('--heat-accent', ac);
+      box.dataset.theme = 'custom'; box.dataset.heatAccent = ac; box.style.setProperty('--heat-accent', ac); box.style.setProperty('--heat-best-a', hv.a); box.style.setProperty('--heat-best-b', hv.b);
       var cells = box.querySelectorAll('.ch-heat-cell'), i, mx = 0;
       for (i = 0; i < cells.length; i++) { var n = parseInt(cells[i].getAttribute('data-n'), 10) || 0; if (n > mx) mx = n; }
       for (i = 0; i < cells.length; i++) {

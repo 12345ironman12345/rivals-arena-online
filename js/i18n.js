@@ -417,6 +417,48 @@ window.RA = window.RA || {};
     };
     for (var lg in V270) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V270[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V270[lg][k]; } }
   })();
+  /* v28.0 — kill burst intensity · decal 3/6/12s · QR skin chips + PNG save · crate 7-day trend & legendary gap (4 languages) */
+  (function () {
+    var V280 = {
+      en: {
+        "킬 버스트": "Kill Burst", "처치 순간 스킨 파티클 폭발 · 끄기 / 기본 / 강하게": "Skin particle burst on a kill · Off / Default / Strong",
+        "벽·바닥에 남는 총알 자국 · 끄기 / 3초 / 6초 / 12초": "Bullet marks on walls & floors · Off / 3s / 6s / 12s",
+        "📥 이미지 저장": "📥 Save Image", "QR · 프리셋 이름 · 무기 수 · 링크를 카드 PNG로 저장": "Saves a PNG card with QR · preset name · weapon count · link",
+        "스킨이 없는 프리셋입니다": "This preset has no skins", "프리셋 스킨 미리보기": "Preset skin preview",
+        "이미지 저장에 실패했습니다 · 다시 시도해 주세요": "Image save failed · please try again",
+        "📅 최근 7일 일별 뽑기": "📅 Draws per Day (Last 7 Days)",
+        "⏳ 전설 획득 간격": "⏳ Legendary Drop Gap",
+        "간격 = 전설이 나올 때까지 뽑은 횟수(그 전설 포함)": "Gap = draws until a Legendary (including that draw)",
+        "아직 전설 획득 기록이 없습니다": "No Legendary obtained yet",
+        "평균": "Avg", "최소": "Min", "최대": "Max", "기록": "Logs", "마지막 간격": "Last gap"
+      },
+      ja: {
+        "킬 버스트": "キルバースト", "처치 순간 스킨 파티클 폭발 · 끄기 / 기본 / 강하게": "撃破瞬間にスキンパーティクルが爆発 · オフ / 標準 / 強く",
+        "벽·바닥에 남는 총알 자국 · 끄기 / 3초 / 6초 / 12초": "壁・床に残る弾痕 · オフ / 3秒 / 6秒 / 12秒",
+        "📥 이미지 저장": "📥 画像を保存", "QR · 프리셋 이름 · 무기 수 · 링크를 카드 PNG로 저장": "QR・プリセット名・武器数・リンクをカードPNGで保存",
+        "스킨이 없는 프리셋입니다": "スキンのないプリセットです", "프리셋 스킨 미리보기": "プリセットのスキンプレビュー",
+        "이미지 저장에 실패했습니다 · 다시 시도해 주세요": "画像の保存に失敗しました · もう一度お試しください",
+        "📅 최근 7일 일별 뽑기": "📅 直近7日の日別ガチャ",
+        "⏳ 전설 획득 간격": "⏳ 伝説獲得間隔",
+        "간격 = 전설이 나올 때까지 뽑은 횟수(그 전설 포함)": "間隔 = 伝説が出るまでに引いた回数（その伝説を含む）",
+        "아직 전설 획득 기록이 없습니다": "まだ伝説の獲得記録がありません",
+        "평균": "平均", "최소": "最小", "최대": "最大", "기록": "記録", "마지막 간격": "最後の間隔"
+      },
+      zh: {
+        "킬 버스트": "击杀爆发", "처치 순간 스킨 파티클 폭발 · 끄기 / 기본 / 강하게": "击杀瞬间皮肤粒子爆发 · 关闭 / 标准 / 强",
+        "벽·바닥에 남는 총알 자국 · 끄기 / 3초 / 6초 / 12초": "墙面·地面弹痕 · 关闭 / 3秒 / 6秒 / 12秒",
+        "📥 이미지 저장": "📥 保存图片", "QR · 프리셋 이름 · 무기 수 · 링크를 카드 PNG로 저장": "将QR·预设名·武器数·链接保存为卡片PNG",
+        "스킨이 없는 프리셋입니다": "此预设没有皮肤", "프리셋 스킨 미리보기": "预设皮肤预览",
+        "이미지 저장에 실패했습니다 · 다시 시도해 주세요": "图片保存失败 · 请重试",
+        "📅 최근 7일 일별 뽑기": "📅 最近7天每日抽取",
+        "⏳ 전설 획득 간격": "⏳ 传说获得间隔",
+        "간격 = 전설이 나올 때까지 뽑은 횟수(그 전설 포함)": "间隔 = 抽到传说为止的抽取次数（含该传说）",
+        "아직 전설 획득 기록이 없습니다": "还没有获得传说的记录",
+        "평균": "平均", "최소": "最小", "최대": "最大", "기록": "记录", "마지막 간격": "最后间隔"
+      }
+    };
+    for (var lg in V280) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V280[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V280[lg][k]; } }
+  })();
   ['en', 'ja', 'zh'].forEach(function (lg) { var ex = DICT_EXTRA[lg] || {}, d = DICT[lg]; for (var kk in ex) { if (ex.hasOwnProperty(kk) && !d[kk]) d[kk] = ex[kk]; } });
   var PATTERNS = [
     { re: /^프리셋 (\d+) 공유 링크 복사 완료!$/, tr: [], out: {"en": "Preset $1 share link copied!", "ja": "プリセット$1共有リンクをコピーしました！", "zh": "已复制预设$1分享链接！"} },
@@ -485,7 +527,11 @@ window.RA = window.RA || {};
     { re: /^프리셋 (\d+) · (.+) · (\d+)개 무기 스킨$/, tr: [2], out: {"en": "Preset $1 · $2 · $3 weapon skins", "ja": "プリセット$1 · $2 · $3武器スキン", "zh": "预设$1 · $2 · $3件武器皮肤"} },
     { re: /^×(\d+)$/, tr: [], out: {"en": "×$1", "ja": "×$1", "zh": "×$1"} },
     { re: /^QR v(\d+)$/, tr: [], out: {"en": "QR v$1", "ja": "QR v$1", "zh": "QR v$1"} },
-    { re: /^(\d+)×(\d+) · EC (M|L)$/, tr: [], out: {"en": "$1×$2 · EC $3", "ja": "$1×$2 · EC $3", "zh": "$1×$2 · EC $3"} }
+    { re: /^(\d+)×(\d+) · EC (M|L)$/, tr: [], out: {"en": "$1×$2 · EC $3", "ja": "$1×$2 · EC $3", "zh": "$1×$2 · EC $3"} },
+    /* v28.0 — QR PNG save · 7-day trend · legendary gap */
+    { re: /^프리셋 (\d+) 이미지 저장 완료!$/, tr: [], out: {"en": "Preset $1 image saved!", "ja": "プリセット$1の画像を保存しました！", "zh": "已保存预设$1图片！"} },
+    { re: /^7일 합계 (\d+)회 · 오늘 (\d+)회$/, tr: [], out: {"en": "$1 draws in 7 days · $2 today", "ja": "7日合計$1回 · 今日$2回", "zh": "7天合计$1次 · 今天$2次"} },
+    { re: /^(\d+(?:\.\d+)?)회$/, tr: [], out: {"en": "$1 draws", "ja": "$1回", "zh": "$1次"} }
 
   ];
 

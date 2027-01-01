@@ -898,29 +898,66 @@ window.RA = window.RA || {};
     if (m === dz0) return [0, 0, -1];
     return [0, 0, 1];
   }
-  /* v26.0 — bullet decal option (settings: 끄기 / 기본 / 길게) — stored in G.save.decal_mode */
-  function decalMode() { var m = (G && G.save && G.save.decal_mode) || 'basic'; return (m === 'off' || m === 'long') ? m : 'basic'; }
+  /* v26.0 — bullet decal option · v28.0 — decal lifetime in seconds: off / 3 / 6 / 12
+     (legacy stored values auto-map: basic → 3초, long → 6초) — stored in G.save.decal_mode */
+  var DECAL_LIFE_SEC = { '3': 3.0, '6': 6.0, '12': 12.0 };
+  function decalMode() {
+    var m = (G && G.save && G.save.decal_mode) || '3';
+    if (m === 'off') return 'off';
+    if (m === '12') return '12';
+    if (m === '6' || m === 'long') return '6';
+    return '3';
+  }
   FPS.decalMode = decalMode;
-  FPS.decalLifeMul = function () { var m = decalMode(); return m === 'long' ? 1.8 : (m === 'off' ? 0 : 1); };
+  FPS.DECAL_LIFE_SEC = DECAL_LIFE_SEC;
+  FPS.decalLifeSec = function () { var m = decalMode(); return m === 'off' ? 0 : (DECAL_LIFE_SEC[m] || 3); };
+  FPS.decalLifeMul = function () { var m = decalMode(); return m === 'off' ? 0 : ((DECAL_LIFE_SEC[m] || 3) / 3.4); };
   /* v27.0 — decal size option (settings: 작게 / 기본 / 크게) — stored in G.save.decal_size */
   function decalSizeMode() { var m = (G && G.save && G.save.decal_size) || 'basic'; return (m === 'small' || m === 'large') ? m : 'basic'; }
   FPS.decalSizeMode = decalSizeMode;
   FPS.decalSizeMul = function () { var m = decalSizeMode(); return m === 'small' ? 0.68 : (m === 'large' ? 1.5 : 1); };
   /* v27.0 — skin kill burst: pooled 3D mote explosion at the victim, tinted by the killer's weapon skin.
-     galaxy=star twinkles · sakura=petals · ice=shards · magma=embers · prism=rainbow · default=sparks. */
-  var KB_SHAPE = { galaxy: 'star', sakura: 'petal', ice: 'shard', magma: 'ember', prism: 'rainbow' };
+     galaxy=star twinkles · sakura=petals · ice=shards · magma=embers · prism=rainbow · default=sparks.
+     v28.0 — 3 more families: gold/royal=crest (gold crown shards) · void=void (purple black-hole swirl) ·
+     crimson_dragon/tiger=dragon (blazing scale-flame). Intensity option ra_killburst_mode: off / basic / strong.
+     Consecutive kills (double/triple+) within 2.4s mix gold/cyan accent motes into the burst. */
+  var KB_SHAPE = { galaxy: 'star', sakura: 'petal', ice: 'shard', magma: 'ember', prism: 'rainbow',
+    gold: 'crest', gold_damascus: 'crest', royal: 'crest', void: 'void', void_glow: 'void',
+    crimson_dragon: 'dragon', tiger: 'dragon' };
+  var KB_COMBO_WINDOW = 2400, KB_ACCENTS = ['#ffd23f', '#3fe3ff'];
+  var kbComboN = 0, kbComboAt = 0;
+  function kbMode() { var m = (G && G.save && G.save.killburst_mode) || 'basic'; return m === 'off' ? 'off' : (m === 'strong' ? 'strong' : 'basic'); }
+  FPS.killBurstMode = kbMode;
+  FPS.killBurstCombo = function () { return { combo: kbComboN, at: kbComboAt, window: KB_COMBO_WINDOW, accents: KB_ACCENTS.slice() }; };
+  FPS.killBurstResetCombo = function () { kbComboN = 0; kbComboAt = 0; G.kbCombo = { combo: 0, at: 0 }; };
   function burstShapeOf(wid) {
     var sk = wid ? skinOf(wid) : null;
     return (sk && KB_SHAPE[sk.id]) || 'spark';
   }
   FPS.burstShapeOf = burstShapeOf;
+  function kbActiveCount() {
+    var c = 0; for (var i = 0; i < KB_MAX; i++) if (KB_POOL[i].active) c++;
+    return c;
+  }
   function killBurst(x, y, z, wid, isHead) {
     var fx = wid ? fxOf(wid) : { feed: '#ffffff', tr2: '#ffffff', spark: '#ffffff', tr: '#ffffff' };
     var sk = wid ? skinOf(wid) : null;
     var shape = burstShapeOf(wid);
+    var mode = kbMode();
+    if (mode === 'off') {
+      G.kbLast = { at: Date.now(), mode: 'off', weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: 0, motes: 0, rings: 0, cores: 0, head: !!isHead, combo: 0, mixed: false, mixedMotes: 0, accents: [], colors: [], active: kbActiveCount() };
+      return G.kbLast;
+    }
+    var now = Date.now();
+    if (kbComboAt && (now - kbComboAt) <= KB_COMBO_WINDOW) kbComboN++; else kbComboN = 1;
+    kbComboAt = now;
+    var combo = kbComboN, mixed = combo >= 2;
+    G.kbCombo = { combo: combo, at: now };
     var c1 = fx.feed || fx.spark || '#ffffff', c2 = fx.tr2 || '#ffffff', c3 = fx.spark || c1;
-    var head = !!isHead;
-    var n = head ? 38 : 28, speed = head ? 8.6 : 7.0;
+    var head = !!isHead, strong = mode === 'strong';
+    var n = Math.round((head ? 38 : 28) * (strong ? 1.45 : 1)), speed = (head ? 8.6 : 7.0) * (strong ? 1.28 : 1);
+    var szMul = (head ? 1.15 : 1) * (strong ? 1.22 : 1), lifeMul = (head ? 1.18 : 1) * (strong ? 1.12 : 1);
+    var mixedMotes = 0;
     for (var i = 0; i < n; i++) {
       var b = KB_POOL[kbCursor];
       kbCursor = (kbCursor + 1) % KB_MAX;
@@ -929,13 +966,18 @@ window.RA = window.RA || {};
       b.active = true; b.t = 0;
       b.x = x + rand(-0.14, 0.14); b.y = y + rand(-0.35, 0.45); b.z = z + rand(-0.14, 0.14);
       b.vx = Math.sin(ph) * Math.cos(th) * sp; b.vy = Math.cos(ph) * sp * 0.82 + speed * 0.22; b.vz = Math.sin(ph) * Math.sin(th) * sp;
-      b.life = rand(0.42, 0.9) * (head ? 1.18 : 1);
-      b.size = rand(0.15, 0.34) * (head ? 1.15 : 1);
+      b.life = rand(0.42, 0.9) * lifeMul;
+      b.size = rand(0.15, 0.34) * szMul;
       b.shape = shape;
       var pick = i % 3;
       b.color = pick === 0 ? c1 : (pick === 1 ? c2 : c3);
       b.color2 = pick === 0 ? c2 : c1;
-      b.grav = shape === 'ember' ? -2.6 : (shape === 'petal' ? 2.2 : (shape === 'star' ? 1.4 : (shape === 'shard' ? 9.5 : (shape === 'rainbow' ? 2.4 : 7.5))));
+      /* v28.0 — multi-kill (double/triple+) accent mix: every 4th mote alternates gold / cyan */
+      if (mixed && (i % 4 === 3)) {
+        var ai = (i >> 2) & 1;
+        b.color = KB_ACCENTS[ai]; b.color2 = KB_ACCENTS[1 - ai]; mixedMotes++;
+      }
+      b.grav = shape === 'ember' ? -2.6 : (shape === 'petal' ? 2.2 : (shape === 'star' ? 1.4 : (shape === 'shard' ? 9.5 : (shape === 'rainbow' ? 2.4 : (shape === 'crest' ? 5.5 : (shape === 'void' ? -0.6 : (shape === 'dragon' ? 3.4 : 7.5)))))));
       b.rot = Math.random() * 6.2832; b.vr = rand(-7, 7); b.tw = rand(9, 17);
     }
     /* pooled shockwave rings + skin-coloured core flash (same ring buffer — no extra allocation) */
@@ -945,20 +987,23 @@ window.RA = window.RA || {};
       rb2.active = true; rb2.t = 0; rb2.shape = ri < 0 ? 'core' : 'ring';
       rb2.x = x; rb2.y = y + (ri > 0 ? 0.05 : 0); rb2.z = z;
       rb2.vx = 0; rb2.vy = 0; rb2.vz = 0; rb2.grav = 0; rb2.rot = 0; rb2.vr = 0; rb2.tw = 0;
-      rb2.life = ri < 0 ? 0.2 : (ri ? 0.24 : 0.34);
-      rb2.size = (ri < 0 ? 0.95 : (ri ? 0.62 : 1)) * (head ? 1.3 : 1);
-      rb2.color = ri < 0 ? c1 : (ri ? c2 : c1); rb2.color2 = ri < 0 ? c2 : (ri ? c1 : c2);
+      rb2.life = (ri < 0 ? 0.2 : (ri ? 0.24 : 0.34)) * (strong ? 1.12 : 1);
+      rb2.size = (ri < 0 ? 0.95 : (ri ? 0.62 : 1)) * (head ? 1.3 : 1) * (strong ? 1.15 : 1);
+      rb2.color = ri < 0 ? c1 : (ri ? c2 : c1);
+      rb2.color2 = ri < 0 ? c2 : (ri ? (mixed ? KB_ACCENTS[1] : c1) : (mixed ? KB_ACCENTS[0] : c2));
     }
-    G.kbLast = { at: Date.now(), weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: n + 3, motes: n, rings: 2, cores: 1, head: head, colors: [c1, c2, c3] };
+    G.kbLast = { at: now, mode: mode, weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: n + 3, motes: n, rings: 2, cores: 1, head: head,
+      combo: combo, mixed: mixed, mixedMotes: mixedMotes, accents: mixed ? KB_ACCENTS.slice() : [], colors: [c1, c2, c3], active: kbActiveCount() };
     return G.kbLast;
   }
   FPS.killBurst = killBurst;
   function addDecal(x, y, z, nx, ny, nz, color, core, life, dist, shape) {
-    if (decalMode() === 'off') return null;
+    var dmam = decalMode();
+    if (dmam === 'off') return null;
     var d = DECAL_POOL[decalCursor];
     decalCursor = (decalCursor + 1) % DECAL_MAX;
     d.active = true; d.x = x; d.y = y; d.z = z; d.nx = nx; d.ny = ny; d.nz = nz; d.t = 0;
-    d.life = (life || 3.2) * (decalMode() === 'long' ? 1.8 : 1);
+    d.life = (DECAL_LIFE_SEC[dmam] || 3) * ((life || 3.4) / 3.4);
     d.r = clamp((0.075 + (dist || 8) * 0.0045) * FPS.decalSizeMul(), 0.05, 0.42);
     d.color = color || '#ffffff'; d.core = core || color || '#ffffff';
     d.shape = shape || 'ring'; d.rot = Math.random() * 6.2832;
@@ -3985,6 +4030,40 @@ window.RA = window.RA || {};
         ctx.save(); ctx.translate(kx, ky); ctx.rotate(km2.rot);
         var krr = ksz * 0.8;
         ctx.beginPath(); ctx.moveTo(0, -krr); ctx.lineTo(krr, 0); ctx.lineTo(0, krr); ctx.lineTo(-krr, 0); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      } else if (km2.shape === 'crest') {
+        /* v28.0 gold_damascus / royal — golden crown crest shard */
+        ctx.save(); ctx.translate(kx, ky); ctx.rotate(km2.rot * 0.45);
+        var kcrw = ksz * 0.95;
+        ctx.beginPath();
+        ctx.moveTo(-kcrw, kcrw * 0.58); ctx.lineTo(-kcrw * 1.05, -kcrw * 0.42); ctx.lineTo(-kcrw * 0.44, kcrw * 0.04);
+        ctx.lineTo(0, -kcrw * 0.74); ctx.lineTo(kcrw * 0.44, kcrw * 0.04); ctx.lineTo(kcrw * 1.05, -kcrw * 0.42);
+        ctx.lineTo(kcrw, kcrw * 0.58); ctx.closePath(); ctx.fill();
+        ctx.lineWidth = Math.max(1, kcrw * 0.16); ctx.strokeStyle = 'rgba(255,255,255,' + (kba * 0.65) + ')'; ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, kcrw * 0.2, Math.max(1, kcrw * 0.2), 0, 6.3); ctx.fill();
+        ctx.restore();
+      } else if (km2.shape === 'void') {
+        /* v28.0 void_glow — purple black-hole swirl */
+        ctx.save(); ctx.translate(kx, ky);
+        ctx.lineWidth = Math.max(1.2, ksz * 0.2); ctx.lineCap = 'round';
+        ctx.beginPath();
+        var kvor = km2.rot + km2.t * 5.2, kvs;
+        for (kvs = 0; kvs <= 14; kvs++) {
+          var kva = kvs / 14 * 4.6, kvr = ksz * (0.16 + kva * 0.17);
+          var kvx = Math.cos(kva + kvor) * kvr, kvy = Math.sin(kva + kvor) * kvr;
+          if (kvs === 0) ctx.moveTo(kvx, kvy); else ctx.lineTo(kvx, kvy);
+        }
+        ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, Math.max(1, ksz * 0.24), 0, 6.3); ctx.fill();
+        ctx.restore();
+      } else if (km2.shape === 'dragon') {
+        /* v28.0 crimson_dragon / tiger — blazing scale-flame */
+        ctx.save(); ctx.translate(kx, ky); ctx.rotate(km2.rot);
+        ctx.beginPath(); ctx.moveTo(0, -ksz);
+        ctx.quadraticCurveTo(ksz * 0.95, 0, 0, ksz);
+        ctx.quadraticCurveTo(-ksz * 0.95, 0, 0, -ksz); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, ksz * 0.1, Math.max(1, ksz * 0.28), 0, 6.3);
+        ctx.fillStyle = 'rgba(255,255,255,' + (kba * 0.55) + ')'; ctx.fill();
         ctx.restore();
       } else {
         if (M4.project(r.vp, W, H, km2.x - km2.vx * 0.035, km2.y - km2.vy * 0.035, km2.z - km2.vz * 0.035, tmpP2)) {

@@ -173,14 +173,17 @@ window.RA = window.RA || {};
     });
     var spc = parseInt(get('skin_preset_cur'), 10);
     s.skin_preset_cur = (spc >= 1 && spc <= 5) ? spc : 1;
-    /* v26.0 — bullet decal option: off / basic / long (default basic) */
+    /* v26.0 — bullet decal option · v28.0 — lifetime seconds (off / 3 / 6 / 12); legacy basic / long kept & auto-mapped */
     var dcm = get('decal_mode');
-    s.decal_mode = (dcm === 'off' || dcm === 'long' || dcm === 'basic') ? dcm : 'basic';
+    s.decal_mode = (dcm === 'off' || dcm === 'long' || dcm === 'basic' || dcm === '3' || dcm === '6' || dcm === '12') ? dcm : '3';
     /* v27.0 — kill vignette intensity (ra_killvig_mode) · decal size (ra_decal_size) */
     var kvm = get('killvig_mode');
     s.killvig_mode = (kvm === 'off' || kvm === 'weak' || kvm === 'strong' || kvm === 'basic') ? kvm : 'basic';
     var dsz = get('decal_size');
     s.decal_size = (dsz === 'small' || dsz === 'large' || dsz === 'basic') ? dsz : 'basic';
+    /* v28.0 — kill burst intensity (ra_killburst_mode): off / basic / strong */
+    var kbm = get('killburst_mode');
+    s.killburst_mode = (kbm === 'off' || kbm === 'strong' || kbm === 'basic') ? kbm : 'basic';
     return s;
   }
   Core.saveSet = function (key, val) {
@@ -2440,10 +2443,11 @@ window.RA = window.RA || {};
     html += Core.playerStatsCardHtml();
     html += '<div class="set-row"><div class="sl"><b>조준 감도</b><span>마우스 · 터치 드래그 민감도</span></div><div style="display:flex;align-items:center;gap:8px"><input type="range" class="slider" id="setSens" min="0.4" max="2.4" step="0.1" value="' + s.sens + '"><span class="sens-val" id="setSensVal">' + Number(s.sens).toFixed(1) + 'x</span></div></div>';
     html += '<div class="set-row"><div class="sl"><b>사운드</b><span>효과음 켜기 / 끄기</span></div><button class="switch' + (s.sound ? ' on' : '') + '" id="swSound" aria-label="사운드"></button></div>';
-    /* v26.0 — bullet decal option: 끄기 / 기본 / 길게 */
-    var DCAL = [['off', '끄기'], ['basic', '기본'], ['long', '길게']];
-    var dcmCur = (s.decal_mode === 'off' || s.decal_mode === 'long') ? s.decal_mode : 'basic';
-    html += '<div class="set-row"><div class="sl"><b>탄착 데칼</b><span>벽·바닥에 남는 총알 자국 · 끄기 / 기본 / 길게</span></div><div class="set-langs" id="setDecal">' +
+    /* v26.0 — bullet decal option · v28.0 — lifetime seconds: 끄기 / 3초 / 6초 / 12초 (legacy basic→3초, long→6초 auto-mapped) */
+    var DCAL = [['off', '끄기'], ['3', '3초'], ['6', '6초'], ['12', '12초']];
+    var dcmRaw = s.decal_mode;
+    var dcmCur = (dcmRaw === 'off') ? 'off' : (dcmRaw === '12' ? '12' : ((dcmRaw === '6' || dcmRaw === 'long') ? '6' : '3'));
+    html += '<div class="set-row"><div class="sl"><b>탄착 데칼</b><span>벽·바닥에 남는 총알 자국 · 끄기 / 3초 / 6초 / 12초</span></div><div class="set-langs set-dcal-row" id="setDecal">' +
       DCAL.map(function (d) { return '<button type="button" class="set-lang-btn set-decal-btn' + (dcmCur === d[0] ? ' on' : '') + '" data-decal="' + d[0] + '" aria-pressed="' + (dcmCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
     /* v27.0 — kill vignette intensity: 끄기 / 약하게 / 기본 / 강하게 */
     var KVM = [['off', '끄기'], ['weak', '약하게'], ['basic', '기본'], ['strong', '강하게']];
@@ -2455,6 +2459,11 @@ window.RA = window.RA || {};
     var dsCur = (s.decal_size === 'small' || s.decal_size === 'large') ? s.decal_size : 'basic';
     html += '<div class="set-row"><div class="sl"><b>탄착 데칼 크기</b><span>벽·바닥 총알 자국 크기 · 작게 / 기본 / 크게</span></div><div class="set-langs set-dsz-row" id="setDecalSize">' +
       DSC.map(function (d) { return '<button type="button" class="set-lang-btn set-dsz-btn' + (dsCur === d[0] ? ' on' : '') + '" data-ds="' + d[0] + '" aria-pressed="' + (dsCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
+    /* v28.0 — kill burst intensity: 끄기 / 기본 / 강하게 */
+    var KBM = [['off', '끄기'], ['basic', '기본'], ['strong', '강하게']];
+    var kbCur = (s.killburst_mode === 'off' || s.killburst_mode === 'strong') ? s.killburst_mode : 'basic';
+    html += '<div class="set-row"><div class="sl"><b>킬 버스트</b><span>처치 순간 스킨 파티클 폭발 · 끄기 / 기본 / 강하게</span></div><div class="set-langs set-kb-row" id="setKillBurst">' +
+      KBM.map(function (d) { return '<button type="button" class="set-lang-btn set-kb-btn' + (kbCur === d[0] ? ' on' : '') + '" data-kb="' + d[0] + '" aria-pressed="' + (kbCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
     // v9.0 — language picker (ko · en · ja · zh)
     var curLang = (RA.I18n && RA.I18n.getLang) ? RA.I18n.getLang() : 'ko';
     var LANGS4 = [['ko', '🇰🇷', '한국어'], ['en', '🇺🇸', 'English'], ['ja', '🇯🇵', '日本語'], ['zh', '🇨🇳', '中文']];
@@ -2489,7 +2498,7 @@ window.RA = window.RA || {};
       var b = e.target && e.target.closest ? e.target.closest('[data-decal]') : null;
       if (!b) return;
       var dm = b.getAttribute('data-decal');
-      if (dm !== 'off' && dm !== 'long') dm = 'basic';
+      if (dm !== 'off' && dm !== '3' && dm !== '6' && dm !== '12') dm = '3';
       G.save.decal_mode = dm;
       Core.saveSet('decal_mode', dm);
       Array.prototype.forEach.call(setDecal.querySelectorAll('.set-decal-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
@@ -2517,6 +2526,18 @@ window.RA = window.RA || {};
       G.save.decal_size = ds;
       Core.saveSet('decal_size', ds);
       Array.prototype.forEach.call(setDS.querySelectorAll('.set-dsz-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      RA.Sfx.play('ui');
+    });
+    /* v28.0 — kill burst intensity buttons (off / basic / strong) */
+    var setKB = $('setKillBurst');
+    if (setKB) setKB.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-kb]') : null;
+      if (!b) return;
+      var km = b.getAttribute('data-kb');
+      if (km !== 'off' && km !== 'strong') km = 'basic';
+      G.save.killburst_mode = km;
+      Core.saveSet('killburst_mode', km);
+      Array.prototype.forEach.call(setKB.querySelectorAll('.set-kb-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
       RA.Sfx.play('ui');
     });
     var swAuto = $('swAuto');
@@ -3449,6 +3470,119 @@ window.RA = window.RA || {};
     return true;
   };
 
+  /* v28.0 — 🖼 PNG card builder for a preset QR (self <canvas>, zero external libs):
+     QR matrix + preset name + weapon count + URL label + skin chips → rivals-preset-pN.png */
+  function qrrPath(c, x, y, w, h, r) {
+    c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+  }
+  function qrFitText(c, s, maxW) {
+    s = String(s == null ? '' : s);
+    if (c.measureText(s).width <= maxW) return s;
+    var lo = 0, hi = s.length;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (c.measureText(s.slice(0, mid) + '…').width <= maxW) lo = mid; else hi = mid - 1; }
+    return s.slice(0, lo) + '…';
+  }
+  Core.presetQrCanvas = function (slot) {
+    slot = clamp(parseInt(slot, 10) || 1, 1, 5);
+    var code = Core.skinPresetExport(slot);
+    if (!code) return null;
+    var link = Core.skinPresetLink(slot);
+    var m = Core.qrMatrix(link, 'M') || Core.qrMatrix(link, 'L');
+    if (!m) return null;
+    var pk = Core.skinPresetPeek(code);
+    var nm = (pk.ok && pk.name) ? pk.name : ('프리셋 ' + slot);
+    var items = (pk.ok && pk.items) ? pk.items : [];
+    var nCount = pk.ok ? pk.count : 0;
+    var W = 720, H = 1040;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var c = cv.getContext('2d');
+    var bg = c.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#fbfdff'); bg.addColorStop(0.55, '#eef6ff'); bg.addColorStop(1, '#dcebfb');
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+    var strip = c.createLinearGradient(0, 0, W, 0);
+    strip.addColorStop(0, '#2f6bd8'); strip.addColorStop(0.5, '#00b4ff'); strip.addColorStop(1, '#8d4dff');
+    c.fillStyle = strip; c.fillRect(0, 0, W, 14);
+    c.strokeStyle = '#1b2b45'; c.lineWidth = 6; qrrPath(c, 18, 30, W - 36, H - 48, 28); c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    c.fillStyle = '#1b2b45'; c.font = '900 40px "Arial Black", Arial, sans-serif'; c.fillText('RIVALS ARENA', W / 2, 92);
+    c.fillStyle = '#2f6bd8'; c.font = '800 21px Arial, sans-serif'; c.fillText('SKIN PRESET · SHARE QR', W / 2, 124);
+    c.fillStyle = '#1b2b45'; c.font = '900 38px Arial, sans-serif';
+    c.fillText(qrFitText(c, nm, W - 120), W / 2, 178);
+    c.fillStyle = '#5a6b82'; c.font = '800 22px Arial, sans-serif'; c.fillText(nCount + ' WEAPON SKINS', W / 2, 210);
+    var qrTop = 236, qrBox = 520, qx = (W - qrBox) / 2;
+    c.fillStyle = '#ffffff'; c.strokeStyle = 'rgba(27,43,69,0.18)'; c.lineWidth = 3;
+    qrrPath(c, qx, qrTop, qrBox, qrBox, 26); c.fill(); c.stroke();
+    var q = 4, dim = m.size + q * 2, cell = Math.floor((qrBox - 36) / dim);
+    if (cell < 1) cell = 1;
+    var draw = cell * dim, ox = Math.round((W - draw) / 2), oy = Math.round(qrTop + (qrBox - draw) / 2);
+    c.fillStyle = '#0b1220';
+    for (var yy = 0; yy < m.size; yy++) {
+      var xx = 0;
+      while (xx < m.size) {
+        if (m.modules[yy][xx]) {
+          var x0 = xx; while (xx < m.size && m.modules[yy][xx]) xx++;
+          c.fillRect(ox + (x0 + q) * cell, oy + (yy + q) * cell, (xx - x0) * cell, cell);
+        } else xx++;
+      }
+    }
+    var yUrl = qrTop + qrBox + 40;
+    c.fillStyle = '#2f6bd8'; c.font = '900 20px Arial, sans-serif'; c.fillText('SCAN OR OPEN THIS LINK', W / 2, yUrl);
+    c.fillStyle = '#33455e'; c.font = '700 18px "Courier New", monospace';
+    var disp = link.replace(/^https?:\/\//, '');
+    c.fillText(qrFitText(c, disp, W - 96), W / 2, yUrl + 28);
+    var y = yUrl + 62;
+    if (items.length) {
+      var vis = Math.min(items.length, 8);
+      var rows = Math.ceil(vis / 2);
+      var cw = (W - 96 - 16) / 2;
+      for (var ci = 0; ci < vis; ci++) {
+        var it = items[ci], w = RA.WEAPONS[it.wid], sk2 = RA.SKIN_BY_ID[it.sid];
+        if (!w || !sk2) continue;
+        var col = ci % 2, row = (ci / 2) | 0;
+        var bx = 48 + col * (cw + 16), by = y + row * 46;
+        c.fillStyle = '#ffffff'; c.strokeStyle = 'rgba(27,43,69,0.16)'; c.lineWidth = 2;
+        qrrPath(c, bx, by, cw, 38, 12); c.fill(); c.stroke();
+        c.fillStyle = sk2.accent || '#8a9bb2';
+        c.beginPath(); c.arc(bx + 20, by + 19, 9, 0, 6.3); c.fill();
+        c.textAlign = 'left'; c.fillStyle = '#1b2b45'; c.font = '800 16px Arial, sans-serif';
+        c.fillText(qrFitText(c, w.name, cw * 0.42), bx + 36, by + 24);
+        c.fillStyle = '#5a6b82'; c.font = '700 14px Arial, sans-serif';
+        c.fillText(qrFitText(c, sk2.name, cw * 0.5), bx + 36 + cw * 0.44, by + 24);
+      }
+      if (items.length > 8) {
+        c.textAlign = 'center'; c.fillStyle = '#5a6b82'; c.font = '800 16px Arial, sans-serif';
+        c.fillText('+' + (items.length - 8), W / 2, y + rows * 46 + 12);
+      }
+    }
+    c.textAlign = 'center'; c.fillStyle = '#7b8aa0'; c.font = '700 15px Arial, sans-serif';
+    c.fillText('RIVALS ARENA — 3D ONLINE', W / 2, H - 46);
+    return cv;
+  };
+  Core.presetQrPng = function (slot) {
+    slot = clamp(parseInt(slot, 10) || 1, 1, 5);
+    var cv = Core.presetQrCanvas(slot);
+    if (!cv) return null;
+    var fn = 'rivals-preset-p' + slot + '.png';
+    var fin = function (blob) {
+      if (!blob) return;
+      G.presetPng = { slot: slot, filename: fn, w: cv.width, h: cv.height, bytes: blob.size, type: blob.type, at: Date.now() };
+      try {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a'); a.href = url; a.download = fn; a.style.display = 'none';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { try { document.body.removeChild(a); URL.revokeObjectURL(url); } catch (e1) {} }, 1200);
+      } catch (e2) {}
+      toast('프리셋 ' + slot + ' 이미지 저장 완료!');
+    };
+    try {
+      if (cv.toBlob) cv.toBlob(fin, 'image/png');
+      else { var du = cv.toDataURL('image/png'); fin({ size: Math.round(du.length * 0.75), type: 'image/png' }); }
+    } catch (e3) { return null; }
+    return { ok: true, slot: slot, filename: fn, w: cv.width, h: cv.height };
+  };
+
   /* v27.0 — 📱 QR 보기 modal: encodes the ?preset= share link with the built-in QR encoder */
   Core.openPresetQr = function (slot) {
     slot = clamp(parseInt(slot, 10) || 1, 1, 5);
@@ -3460,15 +3594,27 @@ window.RA = window.RA || {};
     var svg = Core.qrSvg(link, { ecl: m.ecl });
     var pk = Core.skinPresetPeek(code);
     var nm = (pk.ok && pk.name) ? sktEsc(pk.name) : ('프리셋 ' + slot);
+    /* v28.0 — preset skin chips preview inside #qrBox (weapon + skin name, rarity / accent colour) */
+    var qrItems = (pk.ok && pk.items) ? pk.items : [];
+    var chipHtml = '', chipCap = 8;
+    qrItems.slice(0, chipCap).forEach(function (it) {
+      var w = RA.WEAPONS[it.wid], sk2 = RA.SKIN_BY_ID[it.sid];
+      if (!w || !sk2) return;
+      var rr = RA.RARITIES[sk2.rarity] || RA.RARITIES.common;
+      chipHtml += '<span class="qr-chip" data-wid="' + it.wid + '" data-sid="' + it.sid + '" style="--sc:' + sk2.accent + ';--rc:' + rr.color + '" title="' + sktEsc(w.name + ' · ' + sk2.name + ' · ' + rr.name) + '"><i class="qr-chip-dot"></i><b>' + sktEsc(w.name) + '</b><em>' + sktEsc(sk2.name) + '</em></span>';
+    });
+    if (qrItems.length > chipCap) chipHtml += '<span class="qr-chip qr-chip-more">+' + (qrItems.length - chipCap) + '</span>';
+    if (!chipHtml) chipHtml = '<span class="qr-chip-empty">스킨이 없는 프리셋입니다</span>';
     var html = '<div class="modal-title"><div class="mt-kicker">SKIN PRESET QR</div><h2>📱 스킨 프리셋 QR 코드</h2><p>프리셋 ' + slot + ' · ' + nm + ' · ' + (pk.ok ? pk.count : 0) + '개 무기 스킨</p></div>' +
-      '<div class="qr-wrap"><div class="qr-box" id="qrBox">' + svg + '</div>' +
+      '<div class="qr-wrap"><div class="qr-box" id="qrBox">' + svg + '<div class="qr-chips" id="qrChips" aria-label="프리셋 스킨 미리보기">' + chipHtml + '</div></div>' +
       '<div class="qr-info"><div class="qr-meta"><b>QR v' + m.version + '</b><span>' + m.size + '×' + m.size + ' · EC ' + m.ecl + '</span></div>' +
       '<p class="qr-desc">휴대폰 카메라로 스캔하면 이 프리셋의 공유 링크가 열립니다 · 링크로 접속해도 자동 적용되지 않고 확인 모달이 뜹니다.</p>' +
-      '<div class="qr-link-row"><input type="text" id="qrLinkIn" class="skt-name-in qr-link-in" readonly value="' + sktEsc(link) + '" aria-label="프리셋 공유 링크"><button type="button" class="skt-btn acc" id="qrCopy">📋 링크 복사</button></div></div></div>' +
+      '<div class="qr-link-row"><input type="text" id="qrLinkIn" class="skt-name-in qr-link-in" readonly value="' + sktEsc(link) + '" aria-label="프리셋 공유 링크"><button type="button" class="skt-btn acc" id="qrCopy">📋 링크 복사</button></div>' +
+      '<div class="qr-png-row"><button type="button" class="skt-btn acc" id="qrPng">📥 이미지 저장</button><span class="qr-png-note">QR · 프리셋 이름 · 무기 수 · 링크를 카드 PNG로 저장</span></div></div></div>' +
       '<div class="modal-actions"><button class="mbtn primary" id="qrClose">닫기</button></div>';
     openModal(html);
     $('modalCard').classList.add('qr-modal-card');
-    G.presetQr = { slot: slot, name: pk.ok ? pk.name : '', count: pk.ok ? pk.count : 0, link: link, version: m.version, ecl: m.ecl, size: m.size, svg: svg };
+    G.presetQr = { slot: slot, name: pk.ok ? pk.name : '', count: pk.ok ? pk.count : 0, link: link, version: m.version, ecl: m.ecl, size: m.size, svg: svg, chips: qrItems.length };
     var bc = $('qrClose'), bcp = $('qrCopy'), mx = $('modalX');
     if (mx) mx.addEventListener('click', function () { closeModal(); });
     if (bc) bc.addEventListener('click', function () { RA.Sfx.play('ui'); closeModal(); });
@@ -3478,6 +3624,13 @@ window.RA = window.RA || {};
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done).catch(function () { sktLegacyCopy(link); done(); });
         else { sktLegacyCopy(link); done(); }
       } catch (eQrC) { sktLegacyCopy(link); done(); }
+    });
+    /* v28.0 — 📥 이미지 저장: draw the QR card on a self <canvas> and download rivals-preset-pN.png */
+    var bpg = $('qrPng');
+    if (bpg) bpg.addEventListener('click', function () {
+      RA.Sfx.play('ui');
+      var r = Core.presetQrPng(slot);
+      if (!r) { RA.Sfx.play('deny'); toast('이미지 저장에 실패했습니다 · 다시 시도해 주세요'); }
     });
     RA.Sfx.play('ui');
     return G.presetQr;
@@ -4652,8 +4805,15 @@ window.RA = window.RA || {};
      v26.0 — 📊 내 상자 기록: personal crate history stored in ra_crate_history
      { total, rare, epic, legendary, dupKeys, recent[20] = { t, kind, rar, name, skinId, dup, refund } }
      v27.0 — + pity (legendary drought counter, display-only) · skins { skinId: 획득 횟수 }
+     v28.0 — + days { 'YYYY-MM-DD': draws } (7-day mini bar chart) · legGaps [draws between legendaries]
      ============================================================ */
   var CRATE_HIST_MAX = 20;
+  function crateDayKey(t) {
+    try {
+      var d = new Date(t), p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    } catch (e) { return ''; }
+  }
   function crateHistoryLoad() {
     var h = null;
     try { h = JSON.parse(Core.storageGet('ra_crate_history') || 'null'); } catch (e) { h = null; }
@@ -4672,9 +4832,25 @@ window.RA = window.RA || {};
       });
     }
     h.skins = skm;
+    /* v28.0 — daily draw counts (YYYY-MM-DD, last 40 days) + legendary acquisition gaps (last 50) */
+    var dd = {};
+    if (h.days && typeof h.days === 'object' && !Array.isArray(h.days)) {
+      Object.keys(h.days).forEach(function (dk) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dk)) return;
+        var dn = parseInt(h.days[dk], 10);
+        if (dn > 0) dd[dk] = Math.min(99999, dn);
+      });
+    }
+    var dkeys0 = Object.keys(dd).sort();
+    if (dkeys0.length > 40) dkeys0.slice(0, dkeys0.length - 40).forEach(function (k) { delete dd[k]; });
+    h.days = dd;
+    var lg = [];
+    if (Array.isArray(h.legGaps)) h.legGaps.forEach(function (g) { var n = parseInt(g, 10); if (n > 0) lg.push(Math.min(99999, n)); });
+    h.legGaps = lg.slice(-50);
     return h;
   }
   Core.crateHistory = crateHistoryLoad;
+  Core.crateDayKey = crateDayKey;
   function crateHistoryReset() {
     try { Core.storageRemove('ra_crate_history'); } catch (e) {}
     G.crateHist = null;
@@ -4685,14 +4861,23 @@ window.RA = window.RA || {};
     try {
       var h = crateHistoryLoad();
       var rar = (reward && reward.rarity) || 'common';
+      var nowT = Date.now();
       h.total++;
       if (rar === 'rare' || rar === 'epic' || rar === 'legendary') h[rar]++;
       if (reward.dup) h.dupKeys += (reward.refund || 1);
       /* v27.0 — legendary pity counter (display only) + per-skin acquisition ranking */
-      if (rar === 'legendary') h.pity = 0; else h.pity = (h.pity || 0) + 1;
+      /* v28.0 — legendary gap = draws since the previous legendary including this one (capped at 50) */
+      if (rar === 'legendary') {
+        h.legGaps.push(Math.min(99999, (h.pity || 0) + 1));
+        if (h.legGaps.length > 50) h.legGaps.shift();
+        h.pity = 0;
+      } else h.pity = (h.pity || 0) + 1;
+      /* v28.0 — daily draw count for the 7-day trend chart */
+      var dk2 = crateDayKey(nowT);
+      if (dk2) h.days[dk2] = Math.min(99999, (h.days[dk2] || 0) + 1);
       if (reward.skin && reward.skin.id) h.skins[reward.skin.id] = Math.min(9999, (h.skins[reward.skin.id] || 0) + 1);
       h.recent.unshift({
-        t: Date.now(), kind: kind || 'skin', rar: rar,
+        t: nowT, kind: kind || 'skin', rar: rar,
         name: reward.skin ? reward.skin.name : String(reward.name || '').replace(' 스킨', ''),
         skinId: reward.skin ? reward.skin.id : '', dup: !!reward.dup, refund: reward.dup ? (reward.refund || 1) : 0
       });
@@ -4722,6 +4907,44 @@ window.RA = window.RA || {};
       '</div>';
     /* v27.0 — legendary drought counter (display only, rates untouched) */
     o += '<div class="ch-pity' + (h.pity >= 30 ? ' hot' : '') + '" id="chPityRow"><div class="ch-pity-l"><span>🔮 전설 미획득 연속 뽑기</span><em>전설이 나오면 0으로 초기화 · 확률은 변하지 않아요</em></div><b id="chPity">' + h.pity + '</b></div>';
+    /* v28.0 — 최근 7일 일별 뽑기 미니 바 차트 (pure CSS, no library) */
+    var today0 = new Date(); today0.setHours(0, 0, 0, 0);
+    var DOW7 = ['일', '월', '화', '수', '목', '금', '토'];
+    var dayList = [], dmax = 0, weekSum = 0, di;
+    for (di = 6; di >= 0; di--) {
+      var dt7 = new Date(today0.getTime() - di * 86400000);
+      var dk7 = crateDayKey(dt7.getTime());
+      var dn7 = h.days[dk7] || 0;
+      dayList.push({ key: dk7, n: dn7, dow: DOW7[dt7.getDay()], md: (dt7.getMonth() + 1) + '/' + dt7.getDate(), today: di === 0 });
+      if (dn7 > dmax) dmax = dn7;
+      weekSum += dn7;
+    }
+    o += '<div class="ch-trend" id="chTrend"><div class="ch-trend-head"><b>📅 최근 7일 일별 뽑기</b><em id="chWeekSum">7일 합계 ' + weekSum + '회 · 오늘 ' + dayList[6].n + '회</em></div><div class="ch-bars" id="chBars">';
+    dayList.forEach(function (d7) {
+      var hp7 = dmax > 0 ? (d7.n > 0 ? Math.max(12, Math.round(d7.n / dmax * 100)) : 0) : 0;
+      o += '<div class="ch-bar-col' + (d7.today ? ' today' : '') + (d7.n ? '' : ' zero') + '" data-day="' + d7.key + '" data-n="' + d7.n + '">' +
+        '<span class="ch-bar-n">' + d7.n + '</span>' +
+        '<span class="ch-bar-track"><i class="ch-bar-fill" style="height:' + hp7 + '%"></i></span>' +
+        '<span class="ch-bar-dow">' + d7.dow + '</span><span class="ch-bar-md">' + d7.md + '</span></div>';
+    });
+    o += '</div></div>';
+    /* v28.0 — 전설 획득 간격 통계 (legGaps: 평균/최소/최대, 없으면 안내) */
+    var lg7 = h.legGaps || [];
+    o += '<div class="ch-gap" id="chLegGap"><div class="ch-gap-head"><b>⏳ 전설 획득 간격</b><em>간격 = 전설이 나올 때까지 뽑은 횟수(그 전설 포함)</em></div>';
+    if (!lg7.length) {
+      o += '<div class="ch-empty" id="chGapEmpty">아직 전설 획득 기록이 없습니다</div>';
+    } else {
+      var gmin = lg7[0], gmax = lg7[0], gsum = 0;
+      lg7.forEach(function (g7) { if (g7 < gmin) gmin = g7; if (g7 > gmax) gmax = g7; gsum += g7; });
+      var gavg = Math.round(gsum / lg7.length * 10) / 10;
+      o += '<div class="ch-gap-stats">' +
+        '<div class="ch-gap-stat"><span>평균</span><b id="chGapAvg">' + gavg + '회</b></div>' +
+        '<div class="ch-gap-stat"><span>최소</span><b id="chGapMin">' + gmin + '회</b></div>' +
+        '<div class="ch-gap-stat"><span>최대</span><b id="chGapMax">' + gmax + '회</b></div>' +
+        '<div class="ch-gap-stat"><span>기록</span><b id="chGapCount">' + lg7.length + '</b></div>' +
+        '</div><div class="ch-gap-last" id="chGapLast"><span>마지막 간격</span> <b>' + lg7[lg7.length - 1] + '회</b></div>';
+    }
+    o += '</div>';
     /* v27.0 — top acquired skins ranking bars (max 6) */
     var rankList = [];
     Object.keys(h.skins || {}).forEach(function (sid) {

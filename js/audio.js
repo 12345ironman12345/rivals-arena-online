@@ -117,10 +117,15 @@ window.RA = window.RA || {};
     magma: function (v) { noise({ dur: 0.16, gain: 0.06 * v, freq: 380, to: 90, q: 0.8, type: 'bandpass', delay: 0.07 }); tone({ freq: 68, to: 38, dur: 0.2, type: 'sawtooth', gain: 0.06 * v, delay: 0.06 }); },
     cyber: function (v) { tone({ freq: 3136, dur: 0.016, type: 'square', gain: 0.04 * v, delay: 0.08 }); tone({ freq: 4698, dur: 0.014, type: 'square', gain: 0.03 * v, delay: 0.11 }); tone({ freq: 6272, dur: 0.02, type: 'square', gain: 0.024 * v, delay: 0.14 }); },
     sakura: function (v) { tone({ freq: 2093, to: 2637, dur: 0.16, type: 'sine', gain: 0.055 * v, delay: 0.08 }); tone({ freq: 3136, dur: 0.16, type: 'sine', gain: 0.03 * v, delay: 0.14 }); },
-    dragon: function (v) { tone({ freq: 98, to: 44, dur: 0.22, type: 'sine', gain: 0.14 * v, delay: 0.07 }); noise({ dur: 0.08, gain: 0.05 * v, freq: 2600, to: 700, q: 1.3, type: 'bandpass', delay: 0.07 }); }
+    /* v29.0 — dragon upgraded to a layered flame crackle (crimson_dragon / tiger kill-burst SE) */
+    dragon: function (v) { tone({ freq: 98, to: 44, dur: 0.24, type: 'sine', gain: 0.14 * v, delay: 0.06 }); noise({ dur: 0.06, gain: 0.055 * v, freq: 3400, to: 1200, q: 2.4, type: 'bandpass', delay: 0.06 }); noise({ dur: 0.05, gain: 0.05 * v, freq: 2600, to: 900, q: 2.8, type: 'bandpass', delay: 0.12 }); noise({ dur: 0.07, gain: 0.045 * v, freq: 4200, to: 1500, q: 2.2, type: 'bandpass', delay: 0.18 }); noise({ dur: 0.09, gain: 0.04 * v, freq: 700, to: 260, q: 1.3, type: 'bandpass', delay: 0.07 }); },
+    /* v29.0 — kill-burst exclusive SE tints: crest (golden chime) · void (deep reverse whoop / sub) */
+    crest: function (v) { tone({ freq: 1568, dur: 0.18, type: 'sine', gain: 0.05 * v, delay: 0.04 }); tone({ freq: 2093, dur: 0.18, type: 'sine', gain: 0.044 * v, delay: 0.1 }); tone({ freq: 3136, dur: 0.26, type: 'sine', gain: 0.036 * v, delay: 0.16 }); tone({ freq: 1046, dur: 0.24, type: 'triangle', gain: 0.03 * v, delay: 0.04 }); },
+    void: function (v) { tone({ freq: 96, to: 34, dur: 0.36, type: 'sine', gain: 0.16 * v, delay: 0.04 }); tone({ freq: 230, to: 52, dur: 0.28, type: 'sawtooth', gain: 0.048 * v, delay: 0.02 }); noise({ dur: 0.2, gain: 0.036 * v, freq: 170, to: 58, q: 1.2, type: 'bandpass', delay: 0.02 }); }
   };
 
   var SFX = {
+    killTints: Object.keys(SKIN_KILL_TINTS),
     init: function () { ensure(); },
     setEnabled: function (v) { enabled = !!v; },
     last: { name: '', tint: '' },
@@ -618,6 +623,11 @@ window.RA = window.RA || {};
           tone({ freq: 6272, dur: 0.18, type: 'triangle', gain: 0.045 * v, delay: 0.088 });
           tone({ freq: 1046, dur: 0.05, type: 'sine', gain: 0.10 * v });
           break;
+        case 'killBurst':
+          /* v29.0 — kill-burst impact thump under the skin-family tint layer (crest / void / dragon) */
+          noise({ dur: 0.12, gain: 0.1 * v, freq: 1800, to: 260, q: 0.7 });
+          tone({ freq: 132, to: 50, dur: 0.15, type: 'sine', gain: 0.12 * v });
+          break;
         case 'killChime':
           // v22.0 — kill confirm: punchy sub thump + bright rising confirm chime with a shimmer tail
           tone({ freq: 150, to: 52, dur: 0.16, type: 'sine', gain: 0.26 * v });
@@ -670,6 +680,10 @@ window.RA = window.RA || {};
       }
       if (tint && name === 'killChime' && SKIN_KILL_TINTS[tint]) {
         try { SKIN_KILL_TINTS[tint](v * 0.9); } catch (eK) {}
+      }
+      /* v29.0 — kill-burst exclusive SE tint layer (crest golden chime · void deep reverse whoop/sub · dragon flame crackle) */
+      if (tint && name === 'killBurst' && SKIN_KILL_TINTS[tint]) {
+        try { SKIN_KILL_TINTS[tint](v * 0.9); } catch (eKB) {}
       }
     }
   };

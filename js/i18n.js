@@ -459,6 +459,51 @@ window.RA = window.RA || {};
     };
     for (var lg in V280) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V280[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V280[lg][k]; } }
   })();
+  /* v29.0 — QR card themes · crate 7/30-day trend + legendary gap histogram · decal fade · settings backup code (4 languages) */
+  (function () {
+    var V290 = {
+      en: {
+        "다크": "Dark", "라이트": "Light", "스킨색 프레임": "Skin Frame", "QR 카드 테마": "QR Card Theme",
+        "📅 최근 30일 일별 뽑기": "📅 Draws per Day (Last 30 Days)", "추이 기간": "Trend range",
+        "📊 전설 간격 분포": "📊 Legendary Gap Distribution",
+        "탄착 데칼 페이드": "Decal Fade", "벽·바닥 총알 자국이 사라지는 방식 · 부드럽게 / 선명하게": "How bullet marks fade out · Smooth / Crisp",
+        "부드럽게": "Smooth", "선명하게": "Crisp",
+        "📦 설정 백업 · 복원": "📦 Settings Backup · Restore",
+        "감도·킬 버스트·킬 비네트·데칼·언어 설정을 코드로 복사/복원": "Copy / restore sensitivity, kill burst, kill vignette, decal & language settings as a code",
+        "📤 설정 코드 복사": "📤 Copy Settings Code", "📥 설정 불러오기": "📥 Load Settings",
+        "RA-SET:… 설정 코드 붙여넣기": "Paste RA-SET:… settings code",
+        "설정 코드 복사 완료!": "Settings code copied!",
+        "설정 코드를 읽을 수 없습니다 · RA-SET:… 형식 확인": "Cannot read settings code · check the RA-SET:… format"
+      },
+      ja: {
+        "다크": "ダーク", "라이트": "ライト", "스킨색 프레임": "スキンカラーフレーム", "QR 카드 테마": "QRカードテーマ",
+        "📅 최근 30일 일별 뽑기": "📅 直近30日の日別ガチャ", "추이 기간": "集計期間",
+        "📊 전설 간격 분포": "📊 伝説獲得間隔の分布",
+        "탄착 데칼 페이드": "弾痕フェード", "벽·바닥 총알 자국이 사라지는 방식 · 부드럽게 / 선명하게": "壁・床の弾痕の消え方 · なめらか / くっきり",
+        "부드럽게": "なめらか", "선명하게": "くっきり",
+        "📦 설정 백업 · 복원": "📦 設定バックアップ・復元",
+        "감도·킬 버스트·킬 비네트·데칼·언어 설정을 코드로 복사/복원": "感度・キルバースト・キルビネット・デカール・言語設定をコードでコピー/復元",
+        "📤 설정 코드 복사": "📤 設定コードをコピー", "📥 설정 불러오기": "📥 設定を読み込む",
+        "RA-SET:… 설정 코드 붙여넣기": "RA-SET:… 設定コードを貼り付け",
+        "설정 코드 복사 완료!": "設定コードをコピーしました！",
+        "설정 코드를 읽을 수 없습니다 · RA-SET:… 형식 확인": "設定コードを読み取れません · RA-SET:… 形式を確認"
+      },
+      zh: {
+        "다크": "深色", "라이트": "浅色", "스킨색 프레임": "皮肤色边框", "QR 카드 테마": "QR卡片主题",
+        "📅 최근 30일 일별 뽑기": "📅 最近30天每日抽取", "추이 기간": "统计期间",
+        "📊 전설 간격 분포": "📊 传说间隔分布",
+        "탄착 데칼 페이드": "弹痕淡出", "벽·바닥 총알 자국이 사라지는 방식 · 부드럽게 / 선명하게": "墙面·地面弹痕消失方式 · 柔和 / 清晰",
+        "부드럽게": "柔和", "선명하게": "清晰",
+        "📦 설정 백업 · 복원": "📦 设置备份·恢复",
+        "감도·킬 버스트·킬 비네트·데칼·언어 설정을 코드로 복사/복원": "将灵敏度·击杀爆发·击杀暗角·弹痕·语言设置复制/恢复为代码",
+        "📤 설정 코드 복사": "📤 复制设置代码", "📥 설정 불러오기": "📥 读取设置",
+        "RA-SET:… 설정 코드 붙여넣기": "粘贴 RA-SET:… 设置代码",
+        "설정 코드 복사 완료!": "已复制设置代码！",
+        "설정 코드를 읽을 수 없습니다 · RA-SET:… 형식 확인": "无法读取设置代码 · 请确认 RA-SET:… 格式"
+      }
+    };
+    for (var lg in V290) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V290[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V290[lg][k]; } }
+  })();
   ['en', 'ja', 'zh'].forEach(function (lg) { var ex = DICT_EXTRA[lg] || {}, d = DICT[lg]; for (var kk in ex) { if (ex.hasOwnProperty(kk) && !d[kk]) d[kk] = ex[kk]; } });
   var PATTERNS = [
     { re: /^프리셋 (\d+) 공유 링크 복사 완료!$/, tr: [], out: {"en": "Preset $1 share link copied!", "ja": "プリセット$1共有リンクをコピーしました！", "zh": "已复制预设$1分享链接！"} },
@@ -531,7 +576,11 @@ window.RA = window.RA || {};
     /* v28.0 — QR PNG save · 7-day trend · legendary gap */
     { re: /^프리셋 (\d+) 이미지 저장 완료!$/, tr: [], out: {"en": "Preset $1 image saved!", "ja": "プリセット$1の画像を保存しました！", "zh": "已保存预设$1图片！"} },
     { re: /^7일 합계 (\d+)회 · 오늘 (\d+)회$/, tr: [], out: {"en": "$1 draws in 7 days · $2 today", "ja": "7日合計$1回 · 今日$2回", "zh": "7天合计$1次 · 今天$2次"} },
-    { re: /^(\d+(?:\.\d+)?)회$/, tr: [], out: {"en": "$1 draws", "ja": "$1回", "zh": "$1次"} }
+    { re: /^(\d+(?:\.\d+)?)회$/, tr: [], out: {"en": "$1 draws", "ja": "$1回", "zh": "$1次"} },
+    /* v29.0 — settings backup code · 30-day trend · legendary gap histogram */
+    { re: /^설정 불러오기 완료 · (\d+)개 항목 적용$/, tr: [], out: {"en": "Settings loaded · $1 items applied", "ja": "設定を読み込みました · $1項目を適用", "zh": "已读取设置 · 应用$1项"} },
+    { re: /^(\d+)일 합계 (\d+)회 · 오늘 (\d+)회$/, tr: [], out: {"en": "$1-day total $2 draws · $3 today", "ja": "$1日合計$2回 · 今日$3回", "zh": "$1天合计$2次 · 今天$3次"} },
+    { re: /^구간별 횟수 · 최근 (\d+)회 기준$/, tr: [], out: {"en": "Counts per range · last $1", "ja": "区間別回数 · 直近$1回基準", "zh": "各区间次数 · 最近$1次"} }
 
   ];
 

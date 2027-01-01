@@ -184,6 +184,9 @@ window.RA = window.RA || {};
     /* v28.0 — kill burst intensity (ra_killburst_mode): off / basic / strong */
     var kbm = get('killburst_mode');
     s.killburst_mode = (kbm === 'off' || kbm === 'strong' || kbm === 'basic') ? kbm : 'basic';
+    /* v29.0 — decal fade curve (ra_decal_fade): smooth / crisp */
+    var dfd = get('decal_fade');
+    s.decal_fade = (dfd === 'crisp' || dfd === 'smooth') ? dfd : 'smooth';
     return s;
   }
   Core.saveSet = function (key, val) {
@@ -198,6 +201,116 @@ window.RA = window.RA || {};
     } catch (e) {}
     if (RA.Auth && RA.Auth.markDirty) RA.Auth.markDirty();
   };
+  /* ============================================================
+     v29.0 — SETTINGS BACKUP / RESTORE CODE: RA-SET:{base64url(JSON)}
+     Whitelisted local settings only (sens · sound · autofire · kill burst · kill vignette ·
+     decal time/size/fade · language) · length ≤ 2048 · strict type checks · __proto__ blocked.
+     ============================================================ */
+  var SET_BK_PREFIX = 'RA-SET:';
+  var SET_BK_MAX = 2048;
+  var SET_BK_KEYS = ['sens', 'sound', 'autofire', 'killburst_mode', 'killvig_mode', 'decal_mode', 'decal_size', 'decal_fade', 'lang'];
+  Core.SET_BK_KEYS = SET_BK_KEYS.slice();
+  function setBkB64UrlEnc(str) {
+    var b = btoa(unescape(encodeURIComponent(str)));
+    return b.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function setBkB64UrlDec(str) {
+    var b = String(str).replace(/-/g, '+').replace(/_/g, '/');
+    while (b.length % 4) b += '=';
+    return decodeURIComponent(escape(atob(b)));
+  }
+  function setBkDecalMode(m) {
+    if (m === 'off' || m === '3' || m === '6' || m === '12') return m;
+    if (m === 'long') return '6';
+    if (m === 'basic') return '3';
+    return '3';
+  }
+  Core.settingsBackupObj = function () {
+    var s = G.save || {};
+    var lang = (RA.I18n && RA.I18n.getLang) ? RA.I18n.getLang() : 'ko';
+    return {
+      v: 1,
+      sens: Math.round(clamp(Number(s.sens) || 1, 0.4, 2.4) * 10) / 10,
+      sound: s.sound ? 1 : 0,
+      autofire: s.autofire ? 1 : 0,
+      killburst_mode: (s.killburst_mode === 'off' || s.killburst_mode === 'strong') ? s.killburst_mode : 'basic',
+      killvig_mode: (s.killvig_mode === 'off' || s.killvig_mode === 'weak' || s.killvig_mode === 'strong') ? s.killvig_mode : 'basic',
+      decal_mode: setBkDecalMode(s.decal_mode),
+      decal_size: (s.decal_size === 'small' || s.decal_size === 'large') ? s.decal_size : 'basic',
+      decal_fade: (s.decal_fade === 'crisp') ? 'crisp' : 'smooth',
+      lang: (lang === 'en' || lang === 'ja' || lang === 'zh') ? lang : 'ko'
+    };
+  };
+  Core.settingsBackupCode = function () {
+    return SET_BK_PREFIX + setBkB64UrlEnc(JSON.stringify(Core.settingsBackupObj()));
+  };
+  Core.settingsBackupDecode = function (raw) {
+    try {
+      if (typeof raw !== 'string') return { ok: false, reason: 'type' };
+      var str = raw.trim();
+      if (!str) return { ok: false, reason: 'empty' };
+      if (str.length > SET_BK_PREFIX.length + SET_BK_MAX) return { ok: false, reason: 'length' };
+      if (str.indexOf(SET_BK_PREFIX) !== 0) return { ok: false, reason: 'prefix' };
+      var body = str.slice(SET_BK_PREFIX.length);
+      if (!/^[A-Za-z0-9_-]{8,2731}$/.test(body)) return { ok: false, reason: 'charset' };
+      var json = setBkB64UrlDec(body);
+      if (json.length > 4096) return { ok: false, reason: 'length' };
+      /* prototype-pollution guard: never accept __proto__ / constructor / prototype keys in the raw JSON */
+      if (/(^|[^A-Za-z0-9_])(__proto__|constructor|prototype)([^A-Za-z0-9_]|$)/.test(json)) return { ok: false, reason: 'proto' };
+      var o = JSON.parse(json);
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, reason: 'object' };
+      if (Object.keys(o).length > 24) return { ok: false, reason: 'keys' };
+      var out = {}, applied = [], skipped = [];
+      Object.keys(o).forEach(function (k) {
+        if (SET_BK_KEYS.indexOf(k) < 0) { skipped.push(k); return; }
+        var v = o[k], vv;
+        if (k === 'sens') {
+          if (typeof v !== 'number' || !isFinite(v) || v < 0.4 || v > 2.4) { skipped.push(k); return; }
+          vv = Math.round(v * 10) / 10;
+        } else if (k === 'sound' || k === 'autofire') {
+          if (v === 1 || v === true) vv = 1; else if (v === 0 || v === false) vv = 0; else { skipped.push(k); return; }
+        } else if (k === 'killburst_mode') {
+          if (v === 'off' || v === 'basic' || v === 'strong') vv = v; else { skipped.push(k); return; }
+        } else if (k === 'killvig_mode') {
+          if (v === 'off' || v === 'weak' || v === 'basic' || v === 'strong') vv = v; else { skipped.push(k); return; }
+        } else if (k === 'decal_mode') {
+          if (v === 'off' || v === '3' || v === '6' || v === '12') vv = v; else if (v === 'basic') vv = '3'; else if (v === 'long') vv = '6'; else { skipped.push(k); return; }
+        } else if (k === 'decal_size') {
+          if (v === 'small' || v === 'basic' || v === 'large') vv = v; else { skipped.push(k); return; }
+        } else if (k === 'decal_fade') {
+          if (v === 'smooth' || v === 'crisp') vv = v; else { skipped.push(k); return; }
+        } else if (k === 'lang') {
+          if (v === 'ko' || v === 'en' || v === 'ja' || v === 'zh') vv = v; else { skipped.push(k); return; }
+        }
+        if (vv !== undefined) { out[k] = vv; applied.push(k); }
+        else skipped.push(k);
+      });
+      return { ok: true, applied: applied, skipped: skipped, values: out };
+    } catch (e) { return { ok: false, reason: 'parse' }; }
+  };
+  Core.settingsBackupApply = function (o) {
+    var applied = [], skipped = [];
+    if (!o || typeof o !== 'object') return { ok: false, reason: 'object', applied: [], skipped: [] };
+    Object.keys(o).forEach(function (k) {
+      if (SET_BK_KEYS.indexOf(k) < 0 || k === '__proto__' || k === 'constructor' || k === 'prototype') { skipped.push(k); return; }
+      var v = o[k];
+      if (k === 'lang') {
+        try { if (RA.I18n && RA.I18n.setLang) RA.I18n.setLang(v); } catch (eL) {}
+      } else {
+        try { Core.saveSet(k, v); } catch (eS) { G.save[k] = v; }
+        if (k === 'sound' && RA.Sfx && RA.Sfx.setEnabled) { try { RA.Sfx.setEnabled(!!v); } catch (eS2) {} }
+      }
+      applied.push(k);
+    });
+    return { ok: true, applied: applied, skipped: skipped };
+  };
+  Core.settingsRestoreCode = function (raw) {
+    var dec = Core.settingsBackupDecode(raw);
+    if (!dec.ok) return dec;
+    var res = Core.settingsBackupApply(dec.values);
+    return { ok: true, applied: res.applied, skipped: dec.skipped, reason: '' };
+  };
+
   Core.isAdmin = function () { return !!(RA.Auth && RA.Auth.isAdmin && RA.Auth.isAdmin()); };
   // v4.1 — in-game 👑 cheat access: manager-tab session OR a regular-login account
   // whose server role is subadmin/admin. A plain 'user' account never qualifies.
@@ -2464,6 +2577,17 @@ window.RA = window.RA || {};
     var kbCur = (s.killburst_mode === 'off' || s.killburst_mode === 'strong') ? s.killburst_mode : 'basic';
     html += '<div class="set-row"><div class="sl"><b>킬 버스트</b><span>처치 순간 스킨 파티클 폭발 · 끄기 / 기본 / 강하게</span></div><div class="set-langs set-kb-row" id="setKillBurst">' +
       KBM.map(function (d) { return '<button type="button" class="set-lang-btn set-kb-btn' + (kbCur === d[0] ? ' on' : '') + '" data-kb="' + d[0] + '" aria-pressed="' + (kbCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
+    /* v29.0 — decal fade curve: 부드럽게 / 선명하게 */
+    var DFD = [['smooth', '부드럽게'], ['crisp', '선명하게']];
+    var dfCur = (s.decal_fade === 'crisp') ? 'crisp' : 'smooth';
+    html += '<div class="set-row"><div class="sl"><b>탄착 데칼 페이드</b><span>벽·바닥 총알 자국이 사라지는 방식 · 부드럽게 / 선명하게</span></div><div class="set-langs set-dfd-row" id="setDecalFade">' +
+      DFD.map(function (d) { return '<button type="button" class="set-lang-btn set-dfd-btn' + (dfCur === d[0] ? ' on' : '') + '" data-df="' + d[0] + '" aria-pressed="' + (dfCur === d[0]) + '">' + d[1] + '</button>'; }).join('') + '</div></div>';
+    /* v29.0 — settings backup / restore code card (RA-SET:…) */
+    html += '<div class="set-admin set-backup" id="setBackup"><div class="sl"><b>📦 설정 백업 · 복원</b><span>감도·킬 버스트·킬 비네트·데칼·언어 설정을 코드로 복사/복원</span></div>' +
+      '<div class="set-bk-tools">' +
+      '<input type="text" id="setBkIn" class="skt-name-in set-bk-in" maxlength="2064" autocomplete="off" spellcheck="false" placeholder="RA-SET:… 설정 코드 붙여넣기" aria-label="RA-SET:… 설정 코드 붙여넣기">' +
+      '<div class="set-bk-btns"><button type="button" class="skt-btn acc" id="setBkCopy">📤 설정 코드 복사</button>' +
+      '<button type="button" class="skt-btn" id="setBkLoad">📥 설정 불러오기</button></div></div></div>';
     // v9.0 — language picker (ko · en · ja · zh)
     var curLang = (RA.I18n && RA.I18n.getLang) ? RA.I18n.getLang() : 'ko';
     var LANGS4 = [['ko', '🇰🇷', '한국어'], ['en', '🇺🇸', 'English'], ['ja', '🇯🇵', '日本語'], ['zh', '🇨🇳', '中文']];
@@ -2539,6 +2663,37 @@ window.RA = window.RA || {};
       Core.saveSet('killburst_mode', km);
       Array.prototype.forEach.call(setKB.querySelectorAll('.set-kb-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
       RA.Sfx.play('ui');
+    });
+    /* v29.0 — decal fade buttons (smooth / crisp) */
+    var setDF = $('setDecalFade');
+    if (setDF) setDF.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-df]') : null;
+      if (!b) return;
+      var df = b.getAttribute('data-df') === 'crisp' ? 'crisp' : 'smooth';
+      G.save.decal_fade = df;
+      Core.saveSet('decal_fade', df);
+      Array.prototype.forEach.call(setDF.querySelectorAll('.set-dfd-btn'), function (x) { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      RA.Sfx.play('ui');
+    });
+    /* v29.0 — 📤 설정 코드 복사 / 📥 설정 불러오기 (RA-SET:{base64url(JSON)}) */
+    var bkCopy = $('setBkCopy'), bkLoad = $('setBkLoad'), bkIn = $('setBkIn');
+    if (bkCopy) bkCopy.addEventListener('click', function () {
+      var code = Core.settingsBackupCode();
+      if (bkIn) bkIn.value = code;
+      var done = function () { RA.Sfx.play('ui'); toast('설정 코드 복사 완료!'); };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done).catch(function () { sktLegacyCopy(code); done(); });
+        else { sktLegacyCopy(code); done(); }
+      } catch (eBkC) { sktLegacyCopy(code); done(); }
+    });
+    if (bkLoad) bkLoad.addEventListener('click', function () {
+      var raw = bkIn ? String(bkIn.value || '') : '';
+      if (!raw.trim()) { RA.Sfx.play('deny'); toast('설정 코드를 읽을 수 없습니다 · RA-SET:… 형식 확인'); return; }
+      var res = Core.settingsRestoreCode(raw);
+      if (!res.ok) { RA.Sfx.play('deny'); toast('설정 코드를 읽을 수 없습니다 · RA-SET:… 형식 확인'); return; }
+      RA.Sfx.play('equip');
+      toast('설정 불러오기 완료 · ' + res.applied.length + '개 항목 적용');
+      openSettings(fromPause); /* re-render so the restored values show on every control */
     });
     var swAuto = $('swAuto');
     if (swAuto) swAuto.addEventListener('click', function () { var v = G.save.autofire ? 0 : 1; G.save.autofire = v; Core.saveSet('autofire', v); this.classList.toggle('on', !!v); RA.Sfx.play('ui'); });
@@ -3471,7 +3626,8 @@ window.RA = window.RA || {};
   };
 
   /* v28.0 — 🖼 PNG card builder for a preset QR (self <canvas>, zero external libs):
-     QR matrix + preset name + weapon count + URL label + skin chips → rivals-preset-pN.png */
+     QR matrix + preset name + weapon count + URL label + skin chips → rivals-preset-pN.png
+     v29.0 — theme selection: dark · light · skin (skin-colour frame from the preset's first equipped skin) */
   function qrrPath(c, x, y, w, h, r) {
     c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
     c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h);
@@ -3484,8 +3640,55 @@ window.RA = window.RA || {};
     while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (c.measureText(s.slice(0, mid) + '…').width <= maxW) lo = mid; else hi = mid - 1; }
     return s.slice(0, lo) + '…';
   }
-  Core.presetQrCanvas = function (slot) {
+  var QR_THEMES = ['dark', 'light', 'skin'];
+  Core.QR_THEMES = QR_THEMES;
+  function qrThemeNorm(t) { return (t === 'dark' || t === 'skin' || t === 'light') ? t : 'light'; }
+  Core.qrThemeNorm = qrThemeNorm;
+  Core.qrTheme = function () { var t = ''; try { t = Core.storageGet('ra_qr_theme') || ''; } catch (e) {} return qrThemeNorm(t || 'light'); };
+  /* skin-accent source for the 스킨색 프레임 theme: first equipped skin inside the preset → current AR skin → brand blue */
+  function qrThemeSkin(slot) {
+    var acc = '#2f6bd8', acc2 = '#00b4ff', nm = 'RIVALS';
+    try {
+      var code = Core.skinPresetExport(slot);
+      var pk = code ? Core.skinPresetPeek(code) : null;
+      var it = (pk && pk.ok && pk.items && pk.items[0]) ? pk.items[0] : null;
+      var sk = it ? RA.SKIN_BY_ID[it.sid] : null;
+      if (!sk) sk = RA.SKIN_BY_ID[(G.save && G.save.skin_ar) || ''] || null;
+      if (sk) { acc = sk.accent || acc; acc2 = (sk.fx && (sk.fx.feed || sk.fx.tr2)) || acc; nm = sk.name || nm; }
+    } catch (e) {}
+    return { accent: acc, accent2: acc2, name: nm };
+  }
+  function qrThemePalette(theme, slot) {
+    var th = qrThemeNorm(theme);
+    if (th === 'dark') return {
+      theme: 'dark', label: 'DARK',
+      bg: ['#0b1220', '#101c30', '#0a1424'], strip: ['#3fe3ff', '#8d4dff', '#ffd23f'],
+      border: 'rgba(63,227,255,0.62)', title: '#f2f8ff', sub: '#3fe3ff', strong: '#f2f8ff', muted: '#9fb1c9', dim: '#7f90a8',
+      chip: '#15223a', chipStroke: 'rgba(150,195,255,0.3)', chipText: '#eaf4ff',
+      url: '#3fe3ff', urlText: '#9fd8ff', panelStroke: 'rgba(63,227,255,0.55)', qrBg: '#ffffff', qrFg: '#0b1220'
+    };
+    if (th === 'skin') {
+      var sk = qrThemeSkin(slot);
+      return {
+        theme: 'skin', label: 'SKIN FRAME', accent: sk.accent, accent2: sk.accent2, skinName: sk.name,
+        bg: ['#ffffff', '#f5f9ff', '#e4eeff'], strip: [sk.accent, sk.accent2, sk.accent],
+        border: sk.accent, title: '#1b2b45', sub: sk.accent, strong: '#1b2b45', muted: '#5a6b82', dim: '#7b8aa0',
+        chip: '#ffffff', chipStroke: sk.accent, chipText: '#1b2b45',
+        url: sk.accent, urlText: '#33455e', panelStroke: sk.accent, qrBg: '#ffffff', qrFg: '#0b1220'
+      };
+    }
+    return {
+      theme: 'light', label: 'LIGHT',
+      bg: ['#fbfdff', '#eef6ff', '#dcebfb'], strip: ['#2f6bd8', '#00b4ff', '#8d4dff'],
+      border: '#1b2b45', title: '#1b2b45', sub: '#2f6bd8', strong: '#1b2b45', muted: '#5a6b82', dim: '#7b8aa0',
+      chip: '#ffffff', chipStroke: 'rgba(27,43,69,0.16)', chipText: '#1b2b45',
+      url: '#2f6bd8', urlText: '#33455e', panelStroke: 'rgba(27,43,69,0.18)', qrBg: '#ffffff', qrFg: '#0b1220'
+    };
+  }
+  Core.qrThemePalette = qrThemePalette;
+  Core.presetQrCanvas = function (slot, theme) {
     slot = clamp(parseInt(slot, 10) || 1, 1, 5);
+    var th = qrThemeNorm(theme || Core.qrTheme());
     var code = Core.skinPresetExport(slot);
     if (!code) return null;
     var link = Core.skinPresetLink(slot);
@@ -3495,29 +3698,32 @@ window.RA = window.RA || {};
     var nm = (pk.ok && pk.name) ? pk.name : ('프리셋 ' + slot);
     var items = (pk.ok && pk.items) ? pk.items : [];
     var nCount = pk.ok ? pk.count : 0;
+    var P = qrThemePalette(th, slot);
     var W = 720, H = 1040;
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var c = cv.getContext('2d');
     var bg = c.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#fbfdff'); bg.addColorStop(0.55, '#eef6ff'); bg.addColorStop(1, '#dcebfb');
+    bg.addColorStop(0, P.bg[0]); bg.addColorStop(0.55, P.bg[1]); bg.addColorStop(1, P.bg[2]);
     c.fillStyle = bg; c.fillRect(0, 0, W, H);
     var strip = c.createLinearGradient(0, 0, W, 0);
-    strip.addColorStop(0, '#2f6bd8'); strip.addColorStop(0.5, '#00b4ff'); strip.addColorStop(1, '#8d4dff');
+    strip.addColorStop(0, P.strip[0]); strip.addColorStop(0.5, P.strip[1]); strip.addColorStop(1, P.strip[2]);
     c.fillStyle = strip; c.fillRect(0, 0, W, 14);
-    c.strokeStyle = '#1b2b45'; c.lineWidth = 6; qrrPath(c, 18, 30, W - 36, H - 48, 28); c.stroke();
+    c.strokeStyle = P.border; c.lineWidth = (th === 'skin') ? 9 : 6; qrrPath(c, 18, 30, W - 36, H - 48, 28); c.stroke();
+    if (th === 'dark') { c.strokeStyle = 'rgba(63,227,255,0.26)'; c.lineWidth = 2; qrrPath(c, 33, 45, W - 66, H - 78, 20); c.stroke(); }
+    if (th === 'skin') { c.strokeStyle = P.accent2; c.lineWidth = 3; qrrPath(c, 34, 46, W - 68, H - 80, 20); c.stroke(); }
     c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    c.fillStyle = '#1b2b45'; c.font = '900 40px "Arial Black", Arial, sans-serif'; c.fillText('RIVALS ARENA', W / 2, 92);
-    c.fillStyle = '#2f6bd8'; c.font = '800 21px Arial, sans-serif'; c.fillText('SKIN PRESET · SHARE QR', W / 2, 124);
-    c.fillStyle = '#1b2b45'; c.font = '900 38px Arial, sans-serif';
+    c.fillStyle = P.title; c.font = '900 40px "Arial Black", Arial, sans-serif'; c.fillText('RIVALS ARENA', W / 2, 92);
+    c.fillStyle = P.sub; c.font = '800 21px Arial, sans-serif'; c.fillText('SKIN PRESET · SHARE QR · ' + P.label, W / 2, 124);
+    c.fillStyle = P.strong; c.font = '900 38px Arial, sans-serif';
     c.fillText(qrFitText(c, nm, W - 120), W / 2, 178);
-    c.fillStyle = '#5a6b82'; c.font = '800 22px Arial, sans-serif'; c.fillText(nCount + ' WEAPON SKINS', W / 2, 210);
+    c.fillStyle = P.muted; c.font = '800 22px Arial, sans-serif'; c.fillText(nCount + ' WEAPON SKINS', W / 2, 210);
     var qrTop = 236, qrBox = 520, qx = (W - qrBox) / 2;
-    c.fillStyle = '#ffffff'; c.strokeStyle = 'rgba(27,43,69,0.18)'; c.lineWidth = 3;
+    c.fillStyle = P.qrBg; c.strokeStyle = P.panelStroke; c.lineWidth = (th === 'skin') ? 5 : 3;
     qrrPath(c, qx, qrTop, qrBox, qrBox, 26); c.fill(); c.stroke();
     var q = 4, dim = m.size + q * 2, cell = Math.floor((qrBox - 36) / dim);
     if (cell < 1) cell = 1;
     var draw = cell * dim, ox = Math.round((W - draw) / 2), oy = Math.round(qrTop + (qrBox - draw) / 2);
-    c.fillStyle = '#0b1220';
+    c.fillStyle = P.qrFg;
     for (var yy = 0; yy < m.size; yy++) {
       var xx = 0;
       while (xx < m.size) {
@@ -3528,8 +3734,8 @@ window.RA = window.RA || {};
       }
     }
     var yUrl = qrTop + qrBox + 40;
-    c.fillStyle = '#2f6bd8'; c.font = '900 20px Arial, sans-serif'; c.fillText('SCAN OR OPEN THIS LINK', W / 2, yUrl);
-    c.fillStyle = '#33455e'; c.font = '700 18px "Courier New", monospace';
+    c.fillStyle = P.url; c.font = '900 20px Arial, sans-serif'; c.fillText('SCAN OR OPEN THIS LINK', W / 2, yUrl);
+    c.fillStyle = P.urlText; c.font = '700 18px "Courier New", monospace';
     var disp = link.replace(/^https?:\/\//, '');
     c.fillText(qrFitText(c, disp, W - 96), W / 2, yUrl + 28);
     var y = yUrl + 62;
@@ -3542,32 +3748,33 @@ window.RA = window.RA || {};
         if (!w || !sk2) continue;
         var col = ci % 2, row = (ci / 2) | 0;
         var bx = 48 + col * (cw + 16), by = y + row * 46;
-        c.fillStyle = '#ffffff'; c.strokeStyle = 'rgba(27,43,69,0.16)'; c.lineWidth = 2;
+        c.fillStyle = P.chip; c.strokeStyle = P.chipStroke; c.lineWidth = 2;
         qrrPath(c, bx, by, cw, 38, 12); c.fill(); c.stroke();
         c.fillStyle = sk2.accent || '#8a9bb2';
         c.beginPath(); c.arc(bx + 20, by + 19, 9, 0, 6.3); c.fill();
-        c.textAlign = 'left'; c.fillStyle = '#1b2b45'; c.font = '800 16px Arial, sans-serif';
+        c.textAlign = 'left'; c.fillStyle = P.chipText; c.font = '800 16px Arial, sans-serif';
         c.fillText(qrFitText(c, w.name, cw * 0.42), bx + 36, by + 24);
-        c.fillStyle = '#5a6b82'; c.font = '700 14px Arial, sans-serif';
+        c.fillStyle = P.muted; c.font = '700 14px Arial, sans-serif';
         c.fillText(qrFitText(c, sk2.name, cw * 0.5), bx + 36 + cw * 0.44, by + 24);
       }
       if (items.length > 8) {
-        c.textAlign = 'center'; c.fillStyle = '#5a6b82'; c.font = '800 16px Arial, sans-serif';
+        c.textAlign = 'center'; c.fillStyle = P.muted; c.font = '800 16px Arial, sans-serif';
         c.fillText('+' + (items.length - 8), W / 2, y + rows * 46 + 12);
       }
     }
-    c.textAlign = 'center'; c.fillStyle = '#7b8aa0'; c.font = '700 15px Arial, sans-serif';
-    c.fillText('RIVALS ARENA — 3D ONLINE', W / 2, H - 46);
+    c.textAlign = 'center'; c.fillStyle = P.dim; c.font = '700 15px Arial, sans-serif';
+    c.fillText('RIVALS ARENA — 3D ONLINE · ' + (th === 'skin' ? (P.skinName || 'SKIN') : P.label + ' THEME'), W / 2, H - 46);
     return cv;
   };
-  Core.presetQrPng = function (slot) {
+  Core.presetQrPng = function (slot, theme) {
     slot = clamp(parseInt(slot, 10) || 1, 1, 5);
-    var cv = Core.presetQrCanvas(slot);
+    var th = qrThemeNorm(theme || Core.qrTheme());
+    var cv = Core.presetQrCanvas(slot, th);
     if (!cv) return null;
-    var fn = 'rivals-preset-p' + slot + '.png';
+    var fn = 'rivals-preset-p' + slot + '-' + th + '.png';
     var fin = function (blob) {
       if (!blob) return;
-      G.presetPng = { slot: slot, filename: fn, w: cv.width, h: cv.height, bytes: blob.size, type: blob.type, at: Date.now() };
+      G.presetPng = { slot: slot, theme: th, filename: fn, w: cv.width, h: cv.height, bytes: blob.size, type: blob.type, at: Date.now() };
       try {
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a'); a.href = url; a.download = fn; a.style.display = 'none';
@@ -3580,7 +3787,7 @@ window.RA = window.RA || {};
       if (cv.toBlob) cv.toBlob(fin, 'image/png');
       else { var du = cv.toDataURL('image/png'); fin({ size: Math.round(du.length * 0.75), type: 'image/png' }); }
     } catch (e3) { return null; }
-    return { ok: true, slot: slot, filename: fn, w: cv.width, h: cv.height };
+    return { ok: true, slot: slot, theme: th, filename: fn, w: cv.width, h: cv.height };
   };
 
   /* v27.0 — 📱 QR 보기 modal: encodes the ?preset= share link with the built-in QR encoder */
@@ -3606,7 +3813,12 @@ window.RA = window.RA || {};
     if (qrItems.length > chipCap) chipHtml += '<span class="qr-chip qr-chip-more">+' + (qrItems.length - chipCap) + '</span>';
     if (!chipHtml) chipHtml = '<span class="qr-chip-empty">스킨이 없는 프리셋입니다</span>';
     var html = '<div class="modal-title"><div class="mt-kicker">SKIN PRESET QR</div><h2>📱 스킨 프리셋 QR 코드</h2><p>프리셋 ' + slot + ' · ' + nm + ' · ' + (pk.ok ? pk.count : 0) + '개 무기 스킨</p></div>' +
-      '<div class="qr-wrap"><div class="qr-box" id="qrBox">' + svg + '<div class="qr-chips" id="qrChips" aria-label="프리셋 스킨 미리보기">' + chipHtml + '</div></div>' +
+      '<div class="qr-wrap"><div class="qr-box" id="qrBox">' +
+      '<div class="qr-themes" id="qrThemes" role="group" aria-label="QR 카드 테마">' +
+      '<button type="button" class="qr-theme-btn" data-qrt="dark"><i class="qrt-ic">🌙</i>다크</button>' +
+      '<button type="button" class="qr-theme-btn" data-qrt="light"><i class="qrt-ic">☀️</i>라이트</button>' +
+      '<button type="button" class="qr-theme-btn" data-qrt="skin"><i class="qrt-ic">🎨</i>스킨색 프레임</button></div>' +
+      svg + '<div class="qr-chips" id="qrChips" aria-label="프리셋 스킨 미리보기">' + chipHtml + '</div></div>' +
       '<div class="qr-info"><div class="qr-meta"><b>QR v' + m.version + '</b><span>' + m.size + '×' + m.size + ' · EC ' + m.ecl + '</span></div>' +
       '<p class="qr-desc">휴대폰 카메라로 스캔하면 이 프리셋의 공유 링크가 열립니다 · 링크로 접속해도 자동 적용되지 않고 확인 모달이 뜹니다.</p>' +
       '<div class="qr-link-row"><input type="text" id="qrLinkIn" class="skt-name-in qr-link-in" readonly value="' + sktEsc(link) + '" aria-label="프리셋 공유 링크"><button type="button" class="skt-btn acc" id="qrCopy">📋 링크 복사</button></div>' +
@@ -3614,7 +3826,27 @@ window.RA = window.RA || {};
       '<div class="modal-actions"><button class="mbtn primary" id="qrClose">닫기</button></div>';
     openModal(html);
     $('modalCard').classList.add('qr-modal-card');
-    G.presetQr = { slot: slot, name: pk.ok ? pk.name : '', count: pk.ok ? pk.count : 0, link: link, version: m.version, ecl: m.ecl, size: m.size, svg: svg, chips: qrItems.length };
+    G.presetQr = { slot: slot, name: pk.ok ? pk.name : '', count: pk.ok ? pk.count : 0, link: link, version: m.version, ecl: m.ecl, size: m.size, svg: svg, chips: qrItems.length, theme: 'light' };
+    /* v29.0 — QR card theme chips (다크 / 라이트 / 스킨색 프레임): instant preview in #qrBox + used by 📥 이미지 저장 */
+    var qrThemesEl = $('qrThemes');
+    function applyQrTheme(th) {
+      th = qrThemeNorm(th);
+      var box = $('qrBox'); var pal = qrThemePalette(th, slot);
+      if (box) {
+        box.classList.remove('qrt-dark', 'qrt-light', 'qrt-skin'); box.classList.add('qrt-' + th);
+        if (th === 'skin') box.style.setProperty('--qrt-accent', pal.accent); else box.style.removeProperty('--qrt-accent');
+      }
+      if (qrThemesEl) Array.prototype.forEach.call(qrThemesEl.querySelectorAll('[data-qrt]'), function (b) { var on = b.getAttribute('data-qrt') === th; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      if (G.presetQr) { G.presetQr.theme = th; G.presetQr.themeLabel = pal.label || th; G.presetQr.accent = pal.accent || ''; }
+      try { Core.storageSet('ra_qr_theme', th); } catch (eQt) {}
+    }
+    Core.qrApplyTheme = applyQrTheme;
+    if (qrThemesEl) qrThemesEl.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-qrt]') : null;
+      if (!b) return;
+      RA.Sfx.play('ui'); applyQrTheme(b.getAttribute('data-qrt'));
+    });
+    applyQrTheme(Core.qrTheme());
     var bc = $('qrClose'), bcp = $('qrCopy'), mx = $('modalX');
     if (mx) mx.addEventListener('click', function () { closeModal(); });
     if (bc) bc.addEventListener('click', function () { RA.Sfx.play('ui'); closeModal(); });
@@ -3629,7 +3861,7 @@ window.RA = window.RA || {};
     var bpg = $('qrPng');
     if (bpg) bpg.addEventListener('click', function () {
       RA.Sfx.play('ui');
-      var r = Core.presetQrPng(slot);
+      var r = Core.presetQrPng(slot, G.presetQr ? G.presetQr.theme : Core.qrTheme());
       if (!r) { RA.Sfx.play('deny'); toast('이미지 저장에 실패했습니다 · 다시 시도해 주세요'); }
     });
     RA.Sfx.play('ui');
@@ -4808,6 +5040,7 @@ window.RA = window.RA || {};
      v28.0 — + days { 'YYYY-MM-DD': draws } (7-day mini bar chart) · legGaps [draws between legendaries]
      ============================================================ */
   var CRATE_HIST_MAX = 20;
+  var crateTrendRange = 7; /* v29.0 — 7일 / 30일 토글 (ra_crate_trend_range) */
   function crateDayKey(t) {
     try {
       var d = new Date(t), p = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -4907,25 +5140,34 @@ window.RA = window.RA || {};
       '</div>';
     /* v27.0 — legendary drought counter (display only, rates untouched) */
     o += '<div class="ch-pity' + (h.pity >= 30 ? ' hot' : '') + '" id="chPityRow"><div class="ch-pity-l"><span>🔮 전설 미획득 연속 뽑기</span><em>전설이 나오면 0으로 초기화 · 확률은 변하지 않아요</em></div><b id="chPity">' + h.pity + '</b></div>';
-    /* v28.0 — 최근 7일 일별 뽑기 미니 바 차트 (pure CSS, no library) */
+    /* v28.0 — 최근 7일 일별 뽑기 미니 바 차트 (pure CSS, no library) · v29.0 — 7일 / 30일 추이 토글 */
+    var rngStored = parseInt(Core.storageGet('ra_crate_trend_range') || '0', 10);
+    if (rngStored === 7 || rngStored === 30) crateTrendRange = rngStored;
+    var rng = (crateTrendRange === 30) ? 30 : 7;
     var today0 = new Date(); today0.setHours(0, 0, 0, 0);
     var DOW7 = ['일', '월', '화', '수', '목', '금', '토'];
-    var dayList = [], dmax = 0, weekSum = 0, di;
-    for (di = 6; di >= 0; di--) {
+    var dayList = [], dmax = 0, rangeSum = 0, di;
+    for (di = rng - 1; di >= 0; di--) {
       var dt7 = new Date(today0.getTime() - di * 86400000);
       var dk7 = crateDayKey(dt7.getTime());
       var dn7 = h.days[dk7] || 0;
-      dayList.push({ key: dk7, n: dn7, dow: DOW7[dt7.getDay()], md: (dt7.getMonth() + 1) + '/' + dt7.getDate(), today: di === 0 });
+      dayList.push({ key: dk7, n: dn7, dow: DOW7[dt7.getDay()], md: (dt7.getMonth() + 1) + '/' + dt7.getDate(), today: di === 0, lbl: (rng === 7 || di % 5 === 0 || di === 0) });
       if (dn7 > dmax) dmax = dn7;
-      weekSum += dn7;
+      rangeSum += dn7;
     }
-    o += '<div class="ch-trend" id="chTrend"><div class="ch-trend-head"><b>📅 최근 7일 일별 뽑기</b><em id="chWeekSum">7일 합계 ' + weekSum + '회 · 오늘 ' + dayList[6].n + '회</em></div><div class="ch-bars" id="chBars">';
+    var todayN = dayList[dayList.length - 1].n;
+    o += '<div class="ch-trend' + (rng === 30 ? ' rng30' : '') + '" id="chTrend" data-range="' + rng + '"><div class="ch-trend-head"><b id="chTrendTitle">' + (rng === 30 ? '📅 최근 30일 일별 뽑기' : '📅 최근 7일 일별 뽑기') + '</b>' +
+      '<span class="ch-range" id="chRange" role="group" aria-label="추이 기간">' +
+      '<button type="button" class="ch-range-btn' + (rng === 7 ? ' on' : '') + '" data-range="7" aria-pressed="' + (rng === 7) + '">7일</button>' +
+      '<button type="button" class="ch-range-btn' + (rng === 30 ? ' on' : '') + '" data-range="30" aria-pressed="' + (rng === 30) + '">30일</button></span>' +
+      '<em id="chWeekSum">' + rng + '일 합계 ' + rangeSum + '회 · 오늘 ' + todayN + '회</em></div><div class="ch-bars" id="chBars">';
     dayList.forEach(function (d7) {
       var hp7 = dmax > 0 ? (d7.n > 0 ? Math.max(12, Math.round(d7.n / dmax * 100)) : 0) : 0;
       o += '<div class="ch-bar-col' + (d7.today ? ' today' : '') + (d7.n ? '' : ' zero') + '" data-day="' + d7.key + '" data-n="' + d7.n + '">' +
         '<span class="ch-bar-n">' + d7.n + '</span>' +
         '<span class="ch-bar-track"><i class="ch-bar-fill" style="height:' + hp7 + '%"></i></span>' +
-        '<span class="ch-bar-dow">' + d7.dow + '</span><span class="ch-bar-md">' + d7.md + '</span></div>';
+        (rng === 30 ? '' : '<span class="ch-bar-dow">' + d7.dow + '</span>') +
+        (d7.lbl ? '<span class="ch-bar-md">' + d7.md + '</span>' : '<span class="ch-bar-md"></span>') + '</div>';
     });
     o += '</div></div>';
     /* v28.0 — 전설 획득 간격 통계 (legGaps: 평균/최소/최대, 없으면 안내) */
@@ -4943,6 +5185,18 @@ window.RA = window.RA || {};
         '<div class="ch-gap-stat"><span>최대</span><b id="chGapMax">' + gmax + '회</b></div>' +
         '<div class="ch-gap-stat"><span>기록</span><b id="chGapCount">' + lg7.length + '</b></div>' +
         '</div><div class="ch-gap-last" id="chGapLast"><span>마지막 간격</span> <b>' + lg7[lg7.length - 1] + '회</b></div>';
+      /* v29.0 — 전설 간격 분포 미니 히스토그램: 1~10 / 11~20 / 21~30 / 31+ */
+      var GH_BINS = [['1~10', 1, 10], ['11~20', 11, 20], ['21~30', 21, 30], ['31+', 31, 1e9]];
+      var ghc = [0, 0, 0, 0];
+      lg7.forEach(function (gv) { for (var gi = 0; gi < GH_BINS.length; gi++) { if (gv >= GH_BINS[gi][1] && gv <= GH_BINS[gi][2]) { ghc[gi]++; break; } } });
+      var ghMax = Math.max(1, ghc[0], ghc[1], ghc[2], ghc[3]);
+      o += '<div class="ch-hist" id="chLegHist"><div class="ch-hist-head"><b>📊 전설 간격 분포</b><em id="chHistSub">구간별 횟수 · 최근 ' + lg7.length + '회 기준</em></div><div class="ch-hist-bars">';
+      GH_BINS.forEach(function (gb, bi) {
+        var hh = ghc[bi] > 0 ? Math.max(14, Math.round(ghc[bi] / ghMax * 100)) : 0;
+        o += '<div class="ch-hist-col' + (ghc[bi] ? '' : ' zero') + '" data-bin="' + gb[0] + '" data-n="' + ghc[bi] + '">' +
+          '<span class="ch-hist-n">' + ghc[bi] + '</span><span class="ch-hist-track"><i style="height:' + hh + '%"></i></span><span class="ch-hist-lbl">' + gb[0] + '</span></div>';
+      });
+      o += '</div></div>';
     }
     o += '</div>';
     /* v27.0 — top acquired skins ranking bars (max 6) */
@@ -4984,8 +5238,20 @@ window.RA = window.RA || {};
     if (br) br.addEventListener('click', function () {
       crateHistoryReset(); RA.Sfx.play('ui'); toast('내 상자 기록을 지웠습니다'); renderCrateHistory();
     });
+    /* v29.0 — 7일 / 30일 추이 토글 */
+    var rngEl = $('chRange');
+    if (rngEl) rngEl.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-range]') : null;
+      if (!b) return;
+      var rg = parseInt(b.getAttribute('data-range'), 10) === 30 ? 30 : 7;
+      if (rg === (crateTrendRange === 30 ? 30 : 7)) return;
+      crateTrendRange = rg;
+      try { Core.storageSet('ra_crate_trend_range', String(rg)); } catch (eRg) {}
+      RA.Sfx.play('ui'); renderCrateHistory();
+    });
   }
   Core.crateHistoryRender = renderCrateHistory;
+  Core.crateTrendRange = function (v) { if (v === 7 || v === 30) { crateTrendRange = v; try { Core.storageSet('ra_crate_trend_range', String(v)); } catch (e) {} } return crateTrendRange; };
   function rollWeighted(list) {
     var tot = 0, i; for (i = 0; i < list.length; i++) tot += list[i].w;
     var rr = Math.random() * tot;

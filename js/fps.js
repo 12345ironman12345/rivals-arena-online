@@ -32,7 +32,7 @@ window.RA = window.RA || {};
      Each mote carries the skin palette + a family-specific shape nuance (star/petal/shard/ember/rainbow/spark). */
   var KB_MAX = 224, KB_POOL = [], kbCursor = 0;
   for (var kbInit = 0; kbInit < KB_MAX; kbInit++) {
-    KB_POOL.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 0, size: 0, color: '#ffffff', color2: '#ffffff', shape: 'spark', grav: 6, rot: 0, vr: 0, tw: 0, ringIdx: 0 });
+    KB_POOL.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 0, size: 0, color: '#ffffff', color2: '#ffffff', shape: 'spark', grav: 6, rot: 0, vr: 0, tw: 0, ringIdx: 0, wmul: 1 });
   }
   FX.kb = KB_POOL; FX.kbMax = KB_MAX;
   var vmMuzzle = [0, 0, -1];
@@ -920,6 +920,11 @@ window.RA = window.RA || {};
      smooth = steady exponential fade · crisp = hold full opacity, then drop sharply over the last 40% of life. */
   function decalFadeMode() { var m = (G && G.save && G.save.decal_fade) || 'smooth'; return m === 'crisp' ? 'crisp' : 'smooth'; }
   FPS.decalFadeMode = decalFadeMode;
+  /* v31.0 — decal slot usage badge source: active decals in the 128-slot ring buffer */
+  FPS.decalSlotUsage = function () {
+    var a = 0; for (var i = 0; i < DECAL_MAX; i++) if (DECAL_POOL[i].active) a++;
+    return { active: a, max: DECAL_MAX, pct: Math.round(a / DECAL_MAX * 1000) / 10 };
+  };
   FPS.decalFadeAlpha = function (k) {
     k = clamp(k, 0, 1);
     if (decalFadeMode() === 'crisp') {
@@ -946,6 +951,11 @@ window.RA = window.RA || {};
   /* v30.0 — shockwave ring count option (ra_killring_count): 1 / 3 / 4 · default 3 · same 224-slot KB_POOL ring buffer (GC 0) */
   function kbRingCount() { var n = (G && G.save) ? parseInt(G.save.killring_count, 10) : 3; return (n === 1 || n === 4) ? n : 3; }
   FPS.killRingCount = kbRingCount;
+  /* v31.0 — shockwave ring thickness option (ra_killring_width): thin ×0.65 · basic ×1 · thick ×1.55 — same 224-slot KB_POOL */
+  function kbRingWidth() { var m = (G && G.save && G.save.killring_width) || 'basic'; return (m === 'thin' || m === 'thick') ? m : 'basic'; }
+  function kbRingWidthMul() { var m = kbRingWidth(); return m === 'thin' ? 0.65 : (m === 'thick' ? 1.55 : 1); }
+  FPS.killRingWidth = kbRingWidth;
+  FPS.killRingWidthMul = kbRingWidthMul;
   var KB_COMBO_WINDOW = 2400, KB_ACCENTS = ['#ffd23f', '#3fe3ff'];
   var kbComboN = 0, kbComboAt = 0;
   function kbMode() { var m = (G && G.save && G.save.killburst_mode) || 'basic'; return m === 'off' ? 'off' : (m === 'strong' ? 'strong' : 'basic'); }
@@ -967,7 +977,7 @@ window.RA = window.RA || {};
     var shape = burstShapeOf(wid);
     var mode = kbMode();
     if (mode === 'off') {
-      G.kbLast = { at: Date.now(), mode: 'off', weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: 0, motes: 0, rings: 0, ringCount: 0, cores: 0, head: !!isHead, combo: 0, mixed: false, mixedMotes: 0, accents: [], colors: [], se: '', seVol: 0, active: kbActiveCount() };
+      G.kbLast = { at: Date.now(), mode: 'off', weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: 0, motes: 0, rings: 0, ringCount: 0, cores: 0, head: !!isHead, combo: 0, mixed: false, mixedMotes: 0, accents: [], colors: [], se: '', seVol: 0, ringWidth: kbRingWidth(), ringWidthMul: 0, active: kbActiveCount() };
       return G.kbLast;
     }
     var now = Date.now();
@@ -1005,10 +1015,11 @@ window.RA = window.RA || {};
     /* v29.0 — pooled TRIPLE shockwave rings (inner → mid → outer, staggered life + stronger expansion fade) + skin-coloured core flash.
        v30.0 — ring count option 1 / 3 / 4 (ra_killring_count) · same 224-slot KB ring buffer — zero allocation, zero GC. */
     var ringN = kbRingCount();
+    var ringW = kbRingWidth(), ringWM = kbRingWidthMul();
     for (var ri = -1; ri < ringN; ri++) {
       var rb2 = KB_POOL[kbCursor];
       kbCursor = (kbCursor + 1) % KB_MAX;
-      rb2.active = true; rb2.t = 0; rb2.shape = ri < 0 ? 'core' : 'ring'; rb2.ringIdx = ri < 0 ? 0 : ri;
+      rb2.active = true; rb2.t = 0; rb2.shape = ri < 0 ? 'core' : 'ring'; rb2.ringIdx = ri < 0 ? 0 : ri; rb2.wmul = ringWM;
       rb2.x = x; rb2.y = y + (ri > 0 ? 0.05 * ri : 0); rb2.z = z;
       rb2.vx = 0; rb2.vy = 0; rb2.vz = 0; rb2.grav = 0; rb2.rot = 0; rb2.vr = 0; rb2.tw = 0;
       rb2.life = (ri < 0 ? 0.2 : KB_RING_LIFE[ri]) * (strong ? 1.12 : 1);
@@ -1021,7 +1032,7 @@ window.RA = window.RA || {};
     if (seTint && RA.Sfx && RA.Sfx.play) { try { RA.Sfx.play('killBurst', seVol, seTint); } catch (eKbSe) {} }
     G.kbLast = { at: now, mode: mode, weapon: wid || '', skin: (sk && sk.id) || 'classic', shape: shape, count: n + ringN + 1, motes: n, rings: ringN, ringCount: ringN, cores: 1, head: head,
       combo: combo, mixed: mixed, mixedMotes: mixedMotes, accents: mixed ? KB_ACCENTS.slice() : [], colors: [c1, c2, c3],
-      se: seTint, seVol: seTint ? Math.round(seVol * 100) / 100 : 0, active: kbActiveCount() };
+      se: seTint, seVol: seTint ? Math.round(seVol * 100) / 100 : 0, ringWidth: ringW, ringWidthMul: ringWM, active: kbActiveCount() };
     return G.kbLast;
   }
   FPS.killBurst = killBurst;
@@ -4017,17 +4028,19 @@ window.RA = window.RA || {};
         continue;
       }
       if (km2.shape === 'ring') {
-        /* v29.0 — triple shockwave: inner ring is crisp & fast, mid/outer rings expand wider with a sharper fade */
+        /* v29.0 — triple shockwave: inner ring is crisp & fast, mid/outer rings expand wider with a sharper fade
+           v31.0 — ring thickness option (thin ×0.65 / basic ×1 / thick ×1.55) via km2.wmul */
         var kri = km2.ringIdx || 0;
+        var kwm = km2.wmul || 1;
         var kre = 1 - Math.pow(1 - kbk, 2.55 - kri * 0.22);
         var kra = Math.pow(1 - kbk, 0.55 + kri * 0.16);
         var krpx = Math.max(3, km2.size * (0.18 + 1.5 * kre) * focal / Math.max(0.5, tmpP.w));
         ctx.strokeStyle = hexToRgba(kcol, kra * 0.95);
-        ctx.shadowColor = kcol; ctx.shadowBlur = 16 + kri * 5;
-        ctx.lineWidth = Math.max(1.4, (6.2 - kri * 1.2) * (1 - kbk) + 0.9);
+        ctx.shadowColor = kcol; ctx.shadowBlur = (16 + kri * 5) * (0.7 + 0.3 * kwm);
+        ctx.lineWidth = Math.max(1.1, ((6.2 - kri * 1.2) * (1 - kbk) + 0.9) * kwm);
         ctx.beginPath(); ctx.arc(kx, ky, krpx, 0, 6.3); ctx.stroke();
         ctx.strokeStyle = 'rgba(255,255,255,' + (kra * 0.6) + ')';
-        ctx.lineWidth = Math.max(0.8, 1.6 * kra);
+        ctx.lineWidth = Math.max(0.7, 1.6 * kra * kwm);
         ctx.beginPath(); ctx.arc(kx, ky, krpx * (0.72 - kri * 0.05), 0, 6.3); ctx.stroke();
         continue;
       }
@@ -4036,13 +4049,24 @@ window.RA = window.RA || {};
       ctx.strokeStyle = hexToRgba(kcol, kba * 0.9);
       ctx.shadowColor = kcol; ctx.shadowBlur = 12;
       if (km2.shape === 'star') {
+        /* v31.0 — twinkling star gets a gentle spin + a thinner 45° secondary sparkle cross */
         var kst = ksz * (0.72 + 0.36 * Math.sin(km2.t * km2.tw + km2.rot));
+        ctx.save(); ctx.translate(kx, ky); ctx.rotate(km2.rot + km2.t * (km2.vr || 0) * 0.55);
         ctx.lineWidth = Math.max(1, kst * 0.28); ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(kx - kst, ky); ctx.lineTo(kx + kst, ky); ctx.moveTo(kx, ky - kst); ctx.lineTo(kx, ky + kst); ctx.stroke();
-        ctx.beginPath(); ctx.arc(kx, ky, Math.max(1, kst * 0.3), 0, 6.3); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-kst, 0); ctx.lineTo(kst, 0); ctx.moveTo(0, -kst); ctx.lineTo(0, kst); ctx.stroke();
+        var kst2 = kst * (0.44 + 0.18 * Math.sin(km2.t * km2.tw * 1.7 + km2.rot * 2));
+        ctx.rotate(Math.PI / 4);
+        ctx.lineWidth = Math.max(0.8, kst2 * 0.26);
+        ctx.beginPath(); ctx.moveTo(-kst2, 0); ctx.lineTo(kst2, 0); ctx.moveTo(0, -kst2); ctx.lineTo(0, kst2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, Math.max(1, kst * 0.3), 0, 6.3); ctx.fill();
+        ctx.restore();
       } else if (km2.shape === 'petal') {
-        ctx.save(); ctx.translate(kx, ky); ctx.rotate(km2.rot);
-        ctx.beginPath(); ctx.ellipse(0, 0, ksz * 1.05, ksz * 0.52, 0, 0, 6.3); ctx.fill();
+        /* v31.0 — sakura petal drifts with a soft spin, flutter and inner highlight */
+        ctx.save(); ctx.translate(kx, ky); ctx.rotate(km2.rot + km2.t * (km2.vr || 0) * 0.8);
+        var kpf = 0.86 + 0.14 * Math.sin(km2.t * km2.tw * 0.9 + km2.rot);
+        ctx.beginPath(); ctx.ellipse(0, 0, ksz * 1.05 * kpf, ksz * 0.52 * (1.9 - kpf), 0, 0, 6.3); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,' + (kba * 0.34) + ')';
+        ctx.beginPath(); ctx.ellipse(-ksz * 0.16, -ksz * 0.08, ksz * 0.34 * kpf, ksz * 0.15, 0, 0, 6.3); ctx.fill();
         ctx.restore();
       } else if (km2.shape === 'shard') {
         if (M4.project(r.vp, W, H, km2.x + km2.vx * 0.045, km2.y + km2.vy * 0.045, km2.z + km2.vz * 0.045, tmpP2)) {

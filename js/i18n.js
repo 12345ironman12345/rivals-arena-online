@@ -555,6 +555,66 @@ window.RA = window.RA || {};
     };
     for (var lg in V300) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V300[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V300[lg][k]; } }
   })();
+  /* v31.0 — effect quality presets · ring thickness · decal slot badge · ?set= settings backup link + PNG card · 12-month crate trend (4 languages) */
+  (function () {
+    var V310 = {
+      en: {
+        "⚡ 이펙트 품질": "⚡ Effect Quality",
+        "킬 버스트·킬 비네트·데칼·링을 한 번에 · 저 = 저사양/배터리 절약 · 중 = 기본 · 고 = 풀 이펙트": "Kill burst · kill vignette · decals · rings in one tap · Low = low-end/battery saver · Mid = default · High = full effects",
+        "저": "Low", "중": "Mid", "고": "High", "저사양": "Low-end", "풀 이펙트": "Full effects",
+        "쇼크웨이브 링 두께": "Shockwave Ring Thickness",
+        "처치 순간 퍼지는 충격파 링 굵기 · 얇게 / 기본 / 두껍게": "Shockwave ring thickness on a kill · Thin / Default / Thick",
+        "얇게": "Thin", "두껍게": "Thick",
+        "탄착 데칼 슬롯 사용률": "Decal slot usage", "켜짐": "On", "꺼짐": "Off",
+        "🔗 설정 백업 링크": "🔗 Settings Backup Link", "프리셋 포함됨": "presets included", "프리셋 없음": "no presets",
+        "개 항목이 적용됩니다 · 이 기기의 설정이 아래 값으로 바뀝니다": "items will be applied · this device's settings change to the values below",
+        "불러올 설정이 없습니다": "No settings to load",
+        "을 누르면 이 기기 설정이 위 값으로 바뀌고 주소의 링크가 제거됩니다.": "to change this device's settings to the values above · the link is then removed from the address.",
+        "설정 링크를 읽을 수 없습니다 · RA-SET:… 형식 확인": "Cannot read the settings link · check the RA-SET:… format",
+        "설정 백업 링크 복사 완료!": "Settings backup link copied!",
+        "설정 백업 이미지 저장 완료!": "Settings backup image saved!",
+        "QR · 백업 코드 · 설정 요약을 카드 PNG로 저장": "Save QR · backup code · settings summary as a card PNG",
+        "12개월": "12M", "📅 최근 12개월 월별 뽑기": "📅 Draws by Month (12 months)"
+      },
+      ja: {
+        "⚡ 이펙트 품질": "⚡ エフェクト品質",
+        "킬 버스트·킬 비네트·데칼·링을 한 번에 · 저 = 저사양/배터리 절약 · 중 = 기본 · 고 = 풀 이펙트": "キルバースト・キルビネット・デカール・リングを一括 · 低＝低スペック/省電力 · 中＝標準 · 高＝フルエフェクト",
+        "저": "低", "중": "中", "고": "高", "저사양": "低スペック", "풀 이펙트": "フルエフェクト",
+        "쇼크웨이브 링 두께": "ショックウェーブリングの太さ",
+        "처치 순간 퍼지는 충격파 링 굵기 · 얇게 / 기본 / 두껍게": "撃破瞬間に広がる衝撃波リングの太さ · 細い / 標準 / 太い",
+        "얇게": "細い", "두껍게": "太い",
+        "탄착 데칼 슬롯 사용률": "デカールスロット使用率", "켜짐": "オン", "꺼짐": "オフ",
+        "🔗 설정 백업 링크": "🔗 設定バックアップリンク", "프리셋 포함됨": "プリセット含む", "프리셋 없음": "プリセットなし",
+        "개 항목이 적용됩니다 · 이 기기의 설정이 아래 값으로 바뀝니다": "項目が適用されます · この端末の設定が下の値に変わります",
+        "불러올 설정이 없습니다": "読み込む設定がありません",
+        "을 누르면 이 기기 설정이 위 값으로 바뀌고 주소의 링크가 제거됩니다.": "を押すとこの端末の設定が上の値に変わり、アドレスのリンクが削除されます。",
+        "설정 링크를 읽을 수 없습니다 · RA-SET:… 형식 확인": "設定リンクを読み込めません · RA-SET:… 形式を確認",
+        "설정 백업 링크 복사 완료!": "設定バックアップリンクをコピーしました！",
+        "설정 백업 이미지 저장 완료!": "設定バックアップ画像を保存しました！",
+        "QR · 백업 코드 · 설정 요약을 카드 PNG로 저장": "QR・バックアップコード・設定概要をカードPNGで保存",
+        "12개월": "12ヶ月", "📅 최근 12개월 월별 뽑기": "📅 直近12ヶ月の月別ガチャ"
+      },
+      zh: {
+        "⚡ 이펙트 품질": "⚡ 特效品质",
+        "킬 버스트·킬 비네트·데칼·링을 한 번에 · 저 = 저사양/배터리 절약 · 중 = 기본 · 고 = 풀 이펙트": "击杀爆发·击杀暗角·弹痕·冲击环一键设置 · 低 = 低配/省电 · 中 = 默认 · 高 = 全特效",
+        "저": "低", "중": "中", "고": "高", "저사양": "低配", "풀 이펙트": "全特效",
+        "쇼크웨이브 링 두께": "冲击波环粗细",
+        "처치 순간 퍼지는 충격파 링 굵기 · 얇게 / 기본 / 두껍게": "击杀瞬间扩散的冲击波环粗细 · 细 / 默认 / 粗",
+        "얇게": "细", "두껍게": "粗",
+        "탄착 데칼 슬롯 사용률": "弹痕槽使用率", "켜짐": "开", "꺼짐": "关",
+        "🔗 설정 백업 링크": "🔗 设置备份链接", "프리셋 포함됨": "含预设", "프리셋 없음": "无预设",
+        "개 항목이 적용됩니다 · 이 기기의 설정이 아래 값으로 바뀝니다": "项将被应用 · 本设备设置将变为以下值",
+        "불러올 설정이 없습니다": "没有可读取的设置",
+        "을 누르면 이 기기 설정이 위 값으로 바뀌고 주소의 링크가 제거됩니다.": "后，本设备设置将变为以上值，地址中的链接会被移除。",
+        "설정 링크를 읽을 수 없습니다 · RA-SET:… 형식 확인": "无法读取设置链接 · 请确认 RA-SET:… 格式",
+        "설정 백업 링크 복사 완료!": "已复制设置备份链接！",
+        "설정 백업 이미지 저장 완료!": "已保存设置备份图片！",
+        "QR · 백업 코드 · 설정 요약을 카드 PNG로 저장": "将二维码·备份代码·设置摘要保存为卡片PNG",
+        "12개월": "12个月", "📅 최근 12개월 월별 뽑기": "📅 最近12个月每月抽取"
+      }
+    };
+    for (var lg in V310) { if (!DICT_EXTRA[lg]) DICT_EXTRA[lg] = {}; for (var k in V310[lg]) { if (!DICT_EXTRA[lg][k]) DICT_EXTRA[lg][k] = V310[lg][k]; } }
+  })();
   ['en', 'ja', 'zh'].forEach(function (lg) { var ex = DICT_EXTRA[lg] || {}, d = DICT[lg]; for (var kk in ex) { if (ex.hasOwnProperty(kk) && !d[kk]) d[kk] = ex[kk]; } });
   var PATTERNS = [
     { re: /^프리셋 (\d+) 공유 링크 복사 완료!$/, tr: [], out: {"en": "Preset $1 share link copied!", "ja": "プリセット$1共有リンクをコピーしました！", "zh": "已复制预设$1分享链接！"} },
@@ -635,7 +695,12 @@ window.RA = window.RA || {};
     /* v30.0 — weekday distribution summary · average gap · settings-backup QR code length */
     { re: /^총 (\d+)회 · 최다 (월요일|화요일|수요일|목요일|금요일|토요일|일요일) (\d+)회$/, tr: [2], out: {"en": "Total $1 draws · Busiest $2 ($3)", "ja": "合計$1回 · 最多$2 $3回", "zh": "共$1次 · 最多$2 $3次"} },
     { re: /^평균 ([\d.]+)회$/, tr: [], out: {"en": "Avg $1 draws", "ja": "平均$1回", "zh": "平均$1次"} },
-    { re: /^(\d+)자$/, tr: [], out: {"en": "$1 chars", "ja": "$1文字", "zh": "$1字"} }
+    { re: /^(\d+)자$/, tr: [], out: {"en": "$1 chars", "ja": "$1文字", "zh": "$1字"} },
+    /* v31.0 — effect quality toast · settings backup link modal · skin-preset chip summary · 12-month crate total */
+    { re: /^이펙트 품질 · (.+) 적용$/, tr: [1], out: {"en": "Effect quality · $1 applied", "ja": "エフェクト品質 · $1 適用", "zh": "特效品质 · 已应用$1"} },
+    { re: /^설정 (\d+)개 항목 · (프리셋 포함됨|프리셋 없음)$/, tr: [2], out: {"en": "Settings $1 items · $2", "ja": "設定$1項目 · $2", "zh": "设置$1项 · $2"} },
+    { re: /^스킨 프리셋 · (\d+)개 슬롯 · (\d+)개 무기 스킨$/, tr: [], out: {"en": "Skin presets · $1 slots · $2 weapon skins", "ja": "スキンプリセット · $1枠 · $2武器スキン", "zh": "皮肤预设 · $1个槽 · $2件武器皮肤"} },
+    { re: /^12개월 합계 (\d+)회 · 이번 달 (\d+)회$/, tr: [], out: {"en": "12-month total $1 draws · this month $2", "ja": "12ヶ月合計$1回 · 今月$2回", "zh": "12个月合计$1次 · 本月$2次"} }
 
   ];
 

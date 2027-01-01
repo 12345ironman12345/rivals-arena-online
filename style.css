@@ -4864,3 +4864,38 @@ button.ch-heat-cell:focus-visible { outline: 2px solid #2f6bd8; outline-offset: 
   .set-langs.set-krsp-row { max-width: 168px; }
   .set-krsp-btn { min-width: 40px; padding: 0 6px; font-size: 10.5px; }
 }
+/* ===================== v35.0 — 쇼크웨이브 링 대시 간격 · 히트맵 커스텀 색 선택기 · 백업 카드 네온 글로우 테마 ===================== */
+.ch-heat-accent-wrap { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 20px; border-radius: 999px; border: 2px solid rgba(27, 43, 69, .18); background: #fff; overflow: hidden; cursor: pointer; padding: 0; }
+.ch-heat-accent-wrap.on { border-color: #0f172a; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #0f172a; }
+.ch-heat-accent { width: 36px; height: 30px; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.ch-heat.theme-custom .ch-heat-d.best { color: var(--heat-accent, #2f6bd8); }
+.ch-heat.theme-custom .ch-heat-detail[data-mode="mult"], .ch-heat.theme-custom .ch-heat-detail[data-mode="pct"] { border-color: var(--heat-accent, #2f6bd8); background: rgba(0, 0, 0, .045); color: var(--heat-accent, #2f6bd8); }
+.qr-box.qrt-glow { background: linear-gradient(180deg, #0a0524, #170a3c 55%, #090f2e); border-color: #7af6ff; box-shadow: 0 0 0 2px rgba(57, 246, 255, .35), 0 0 18px rgba(57, 246, 255, .55), 0 0 34px rgba(178, 107, 255, .5), 0 3px 0 rgba(5, 2, 20, .6); }
+.qr-box.qrt-glow .qr-theme-btn { background: #1a1048; border-color: rgba(122, 246, 255, .42); color: #eaf7ff; }
+.qr-box.qrt-glow .qr-theme-btn.on { background: linear-gradient(180deg, #39f6ff, #b26bff); border-color: #d9c6ff; color: #0a0524; }
+.qr-box.qrt-glow svg.qr-svg { border-radius: 10px; box-shadow: 0 0 0 3px #ffffff, 0 0 16px #39f6ff, 0 0 34px rgba(178, 107, 255, .7); }
+.qr-box.qrt-glow .qr-chip { background: #1a1048; border-color: rgba(122, 246, 255, .3); color: #eaf7ff; }
+.qr-box.qrt-glow .qr-chip b { color: #eaf7ff; }
+.qr-box.qrt-glow .qr-chip em { color: #bca9ec; }
+.qr-box.qrt-glow .qr-chip-bk { border-left-color: #39f6ff; }
+.qr-box.qrt-glow .qr-chip-more, .qr-box.qrt-glow .qr-chip-empty { color: #bca9ec; border-left-color: rgba(122, 246, 255, .3); }
+.qr-box.qrt-glow .qr-res { background: rgba(57, 246, 255, .14); }
+.qr-box.qrt-glow .qr-res-btn { color: #bca9ec; }
+.qr-box.qrt-glow .qr-res-btn.on { background: #1a1048; border-color: #39f6ff; color: #eaf7ff; }
+.qr-box.qrt-glow .qr-layout { background: rgba(57, 246, 255, .14); }
+.qr-box.qrt-glow .qr-layout-btn { color: #bca9ec; }
+.qr-box.qrt-glow .qr-layout-btn.on { background: #1a1048; border-color: #39f6ff; color: #eaf7ff; }
+.qr-box.qrt-glow .qr-note-in { background: #1a1048; border-color: rgba(122, 246, 255, .42); color: #eaf7ff; }
+.qr-box.qrt-glow .qr-note-count { color: #bca9ec; }
+.qr-box.qrt-glow .qr-accent-wrap { background: #1a1048; border-color: rgba(122, 246, 255, .42); }
+.qr-box.qrt-glow .qrt-glow-btn { box-shadow: 0 0 8px rgba(57, 246, 255, .55); }
+/* settings v35 — shockwave ring dash spacing (촘촘하게 / 기본 / 넓게) */
+.set-langs.set-krd-row { flex: none; max-width: 220px; }
+.set-krd-btn { min-width: 50px; padding: 0 8px; justify-content: center; text-align: center; }
+.set-krd-btn.on { background: linear-gradient(180deg, #e2d6ff, #b79bff); border-color: #5b3fd6; color: #1b0b4a; }
+@media (max-width: 760px) {
+  .ch-heat-accent-wrap { width: 24px; height: 17px; }
+  .ch-heat-accent { width: 32px; height: 26px; }
+  .set-langs.set-krd-row { max-width: 176px; }
+  .set-krd-btn { min-width: 42px; padding: 0 6px; font-size: 10.5px; }
+}
